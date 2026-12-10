@@ -11,6 +11,8 @@ Sur le rapport d'évènements d'un personnage (`kraland.org/report`), chaque ent
 - **▸ Texte** : ce que dit ou écrit le personnage, s'il y en a ;
 - **▸ Effets (N)** : la liste à puces des effets (par exemple qui a apprécié la tournée), avec leur nombre.
 
+Les boutons reprennent le style des boutons du site et suivent donc le thème choisi. Si la page ne fournit pas ce style, ils prennent un style neutre.
+
 Au-dessus du rapport, **Déplier tous les textes** et **Déplier tous les effets** ouvrent ou ferment tout d'un coup. Ce choix est mémorisé dans le navigateur et s'applique aux pages suivantes. Le script traite aussi les entrées ajoutées pendant le défilement, par exemple par le script Eleven.
 
 ### Installation

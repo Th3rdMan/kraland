@@ -1,12 +1,14 @@
 // ==UserScript==
 // @name         Kraland – Rapport repliable
 // @namespace    https://github.com/Th3rdMan/kraland
-// @version      1.0.0
+// @author       Th3rD
+// @version      1.1.0
 // @description  Rapport d'évènements : l'action et sa date restent visibles, le texte et les effets se déplient avec deux boutons.
 // @match        http://www.kraland.org/report*
 // @match        https://www.kraland.org/report*
 // @match        http://kraland.org/report*
 // @match        https://kraland.org/report*
+// @icon         data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADXUlEQVR4AcyVT0tUURjG3zdXfoDaVLowoT+0C9om7VoIugzUUfoOQWFIUtAncBM640TtHHLRIkijVkG7IApxoZkLyUUFCcIw3d91nuO5tzvTpEkN/u57zvOec97nvvfOeMz+8ef/MrCwsNAYHBw8UqgRNz10gES5XLZSqXSkUINaMhEMkCglxfv7+uwooQa1fjEggXiqp8fgdG+v5UE/KJydJ3Qgn2DeaDRMjI6OGoyNjRmQ/xu0NaAC7p4OK5WKCUxAmmhzcd/b22pJoQF3N3cPe+gCE3e35eVlhh0b0d50U8Gl0ADrtJG7BDQewcDAQDCB9qcdYU9MSwPuHrpAkfn5+fSuMaO3WN3gQNYAeUCLcfd4GsYZA93d3SFBB0DC0tJSOqQIUAQjMqFIDshDuqnNJWNgZ2cnLJ2YmDDQYa1ajwkK5fMcxHeeHONWZAzEHWDDyMhI+MptrK8jpehumWAQKIQZtBhMcCOxFo8zBuIOzM3NWbVaDT/LtycnjQIY4ZdSJhQxARhBY8x6itXrdUJK/iYzBtIV0SXeWEp+pgEjwLK8GbQiurq6ghzfJGKhAb18vPm6CxYDJojoMsI8D+akxTfSUQfc974yMqKD4nhvetogNpFvvdYfuAPubvFma37oggpjgm7Ed9xcFkLcgSA2B4WPwH2/A7Ozs0aB5voQSsk7gQkIYjLIG+FF5lEmqcK/QgNa6e7h11BaHDEBsXZnairtmiK58fFxAzQM0dWhoaEGuYyB/AvCOwAsbAcm4k7cPXfBYvrfvM3Myem8jAF9RVTU3Y2W6jkXPQodFMfG128mquWK3Xj5wojSiFqfMSDR3dPhp7W1NHLBBGAC0FpR/7Jt8KhWs1vv36XLrj2uGnN0SMXkUmgg0S0uzlxgAjAB0nkMmm9vbdmT169Cca3BBDp5aRkDegdaFdcmIiaAogIdnn/8YA8+7//vQBOYIK95xoDeASU7iZiI0Z6bJ3vs/vmLmqbx2fURg3TSvGQMNLVDh4HjJwyKDkIH5YIBPcOV1VUTG5ubYSztd5GDv+/uGjDOgw7Sg4Hh4WGXCT3TmZkZ07jTyME/kgskwXgMD69cDa1HB3IQDDDBxOLioh8Gznl69ozByuVLlgcdWAcZAwiHpVareUy7MbV+AgAA//+yckmvAAAABklEQVQDAP8+qF/bmN+BAAAAAElFTkSuQmCC
 // @run-at       document-idle
 // @grant        none
 // @downloadURL  https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js
@@ -233,7 +235,7 @@
   // ---------------------------------------------------------------- boutons
 
   function toggleButton(kind, panelId, label) {
-    const btn = el('button', 'krr-btn');
+    const btn = el('button', 'krr-btn btn btn-default btn-xs');
     btn.type = 'button';
     btn.dataset.krrKind = kind;
     btn.dataset.krrLabel = label;
@@ -243,6 +245,7 @@
 
   function setOpen(btn, open) {
     btn.setAttribute('aria-expanded', String(open));
+    btn.classList.toggle('active', open);
     btn.textContent = (open ? '▾ ' : '▸ ') + btn.dataset.krrLabel;
     const panel = document.getElementById(btn.getAttribute('aria-controls'));
     if (panel) panel.classList.toggle('krr-open', open);
@@ -271,7 +274,7 @@
     const table = document.querySelector('tr[data-krr="1"]').closest('table');
     const bar = el('div', 'krr-global');
     for (const [kind, noun] of [['text', 'textes'], ['effects', 'effets']]) {
-      const btn = el('button', 'krr-all');
+      const btn = el('button', 'krr-all btn btn-default btn-sm');
       btn.type = 'button';
       btn.dataset.krrKind = kind;
       btn.dataset.krrNoun = noun;
@@ -285,6 +288,7 @@
     const open = defaults[btn.dataset.krrKind];
     btn.textContent = (open ? 'Replier tous les ' : 'Déplier tous les ') + btn.dataset.krrNoun;
     btn.setAttribute('aria-pressed', String(open));
+    btn.classList.toggle('active', open);
   }
 
   // ---------------------------------------------------------------- outils
@@ -339,22 +343,40 @@
     return rangeBetween(point.node, point.offset, point.node, point.offset);
   }
 
+  // Les boutons portent les classes Bootstrap du site (btn btn-default) : ils prennent
+  // l'apparence du thème choisi. Si la page ne les met pas en forme, un style neutre
+  // les remplace (classe krr-sans-theme sur <html>).
   function injectStyle() {
     const style = document.createElement('style');
     style.textContent = `
       .krr-bar { display: inline-flex; gap: .3em; margin-left: .4em; vertical-align: baseline; white-space: nowrap; }
-      .krr-btn, .krr-all {
-        font: inherit; font-size: 85%; font-weight: normal; line-height: 1.3;
-        padding: 0 .45em; border: 1px solid currentColor; border-radius: 3px;
-        background: rgba(0, 0, 0, .08); color: inherit; cursor: pointer; opacity: .8;
-      }
-      .krr-btn:hover, .krr-btn:focus-visible, .krr-all:hover, .krr-all:focus-visible { opacity: 1; }
-      .krr-btn[aria-expanded="true"] { background: rgba(0, 0, 0, .2); }
+      .krr-bar .btn, .krr-global .btn { margin: 0; }
+      .krr-bar .btn:focus:not(:focus-visible), .krr-global .btn:focus:not(:focus-visible) { outline: none; }
       .krr-panel { margin: .3em 0 .2em; }
       .krr-panel:not(.krr-open) { display: none; }
       .krr-text { padding-left: .6em; border-left: 2px solid rgba(127, 127, 127, .5); }
       .krr-global { display: flex; flex-wrap: wrap; gap: .4em; margin: .4em 0; }
+
+      .krr-sans-theme .krr-btn, .krr-sans-theme .krr-all {
+        font: inherit; font-size: 85%; font-weight: normal; line-height: 1.3;
+        padding: 0 .45em; border: 1px solid currentColor; border-radius: 3px;
+        background: rgba(0, 0, 0, .08); color: inherit; cursor: pointer; opacity: .8;
+      }
+      .krr-sans-theme .krr-btn:hover, .krr-sans-theme .krr-btn:focus-visible,
+      .krr-sans-theme .krr-all:hover, .krr-sans-theme .krr-all:focus-visible { opacity: 1; }
+      .krr-sans-theme .krr-btn.active, .krr-sans-theme .krr-all.active { background: rgba(0, 0, 0, .2); }
     `;
     document.head.appendChild(style);
+    if (!siteStylesButtons()) document.documentElement.classList.add('krr-sans-theme');
+  }
+
+  // Bootstrap affiche .btn en inline-block ; sans sa feuille de style, un <span> reste inline.
+  function siteStylesButtons() {
+    const probe = el('span', 'btn btn-default btn-xs');
+    probe.style.visibility = 'hidden'; // pas de position absolue : elle forcerait display à block
+    document.body.appendChild(probe);
+    const styled = getComputedStyle(probe).display === 'inline-block';
+    probe.remove();
+    return styled;
   }
 })();

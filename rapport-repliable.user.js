@@ -1,0 +1,360 @@
+// ==UserScript==
+// @name         Kraland – Rapport repliable
+// @namespace    https://github.com/Th3rdMan/kraland
+// @version      1.0.0
+// @description  Rapport d'évènements : l'action et sa date restent visibles, le texte et les effets se déplient avec deux boutons.
+// @match        http://www.kraland.org/report*
+// @match        https://www.kraland.org/report*
+// @match        http://kraland.org/report*
+// @match        https://kraland.org/report*
+// @run-at       document-idle
+// @grant        none
+// @downloadURL  https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js
+// @updateURL    https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js
+// ==/UserScript==
+
+(function () {
+  'use strict';
+
+  const STORE_KEY = 'krr-defauts';
+
+  // Deux-points suivis d'un guillemet : début d'une réplique (X a payé une tournée : « Bonjour ! »).
+  const QUOTE_RE = /:\s*«/;
+  // La première cellule d'une ligne d'évènement contient une date « 10/12 (18:27) ».
+  const DATE_RE = /\d{1,2}\/\d{1,2}|\d{1,2}[:h]\d{2}/;
+  // Enveloppes qu'on peut supprimer si elles deviennent vides après découpage
+  // (seulement sans classe : <i class="fa …"> vide est une icône).
+  const WRAPPERS = new Set(['B', 'STRONG', 'I', 'EM', 'SPAN', 'FONT', 'U', 'SMALL', 'P', 'DIV']);
+
+  let uid = 0;
+  const defaults = loadDefaults();
+  // Lignes laissées telles quelles → longueur de leur texte à ce moment-là. Si leur contenu
+  // change ensuite, elles sont réexaminées.
+  const skipped = new WeakMap();
+
+  injectStyle();
+  scan();
+  // Les scripts qui chargent la page suivante au défilement ajoutent des tables : on les traite aussi.
+  // Les changements internes aux boutons ne relancent pas l'examen.
+  let pending = false;
+  new MutationObserver((mutations) => {
+    if (pending || mutations.every((m) => isOwnUi(m.target))) return;
+    pending = true;
+    setTimeout(() => { pending = false; scan(); }, 50);
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+
+  // Phase de capture : le clic sur nos boutons ne déclenche pas les actions éventuelles de la ligne.
+  document.addEventListener('click', onClick, true);
+
+  // ---------------------------------------------------------------- repérage
+
+  function scan() {
+    for (const row of reportRows()) {
+      if (row.dataset.krr === '1') continue;
+      const size = row.textContent.length;
+      if (skipped.get(row) === size) continue;
+      if (isEventRow(row) && enhance(row.cells[row.cells.length - 1])) {
+        row.dataset.krr = '1';
+        skipped.delete(row);
+      } else {
+        skipped.set(row, size);
+      }
+    }
+    if (document.querySelector('tr[data-krr="1"]')) ensureGlobalBar();
+  }
+
+  // Le rapport est une table « table-condensed » (structure relevée dans le script Eleven).
+  // Si la page n'en contient aucune, on se rabat sur toutes ses tables.
+  function reportRows() {
+    const report = document.querySelectorAll('table.table-condensed');
+    const tables = report.length ? report : document.querySelectorAll('table');
+    return [...tables].flatMap((t) => [...t.rows]);
+  }
+
+  function isOwnUi(node) {
+    const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+    return !!(element && element.closest('.krr-bar, .krr-global'));
+  }
+
+  function isEventRow(row) {
+    const table = row.closest('table');
+    // Une table imbriquée dans une cellule fait partie du contenu d'un évènement.
+    if (table.parentElement && table.parentElement.closest('td, th')) return false;
+    if (row.cells.length < 2) return false;
+    const first = row.cells[0].textContent.trim();
+    return first.length > 0 && first.length < 40 && DATE_RE.test(first);
+  }
+
+  // ---------------------------------------------------------------- découpage
+
+  function enhance(cell) {
+    const lists = effectLists(cell);
+    const effectCount = lists.reduce((n, l) => n + l.querySelectorAll(':scope > li').length, 0);
+    lists.forEach((l) => l.remove());
+
+    const textFragment = extractText(cell);
+    if (!lists.length && !textFragment) return false;
+
+    trimEdge(cell, 'end');
+    const id = ++uid;
+    const bar = el('span', 'krr-bar');
+    const panels = [];
+
+    if (textFragment) {
+      const panel = el('div', 'krr-panel krr-text');
+      panel.id = 'krr-text-' + id;
+      panel.appendChild(textFragment);
+      bar.appendChild(toggleButton('text', panel.id, 'Texte'));
+      panels.push(panel);
+    }
+    if (lists.length) {
+      const panel = el('div', 'krr-panel krr-effects');
+      panel.id = 'krr-effects-' + id;
+      lists.forEach((l) => panel.appendChild(l));
+      bar.appendChild(toggleButton('effects', panel.id, 'Effets (' + effectCount + ')'));
+      panels.push(panel);
+    }
+
+    placeBar(cell, bar);
+    panels.forEach((p) => cell.appendChild(p));
+    for (const kind of ['text', 'effects']) {
+      const btn = bar.querySelector('[data-krr-kind="' + kind + '"]');
+      if (btn) setOpen(btn, defaults[kind]);
+    }
+    return true;
+  }
+
+  // Listes à puces de premier niveau, hors citations : ce sont les effets de l'action.
+  function effectLists(cell) {
+    return [...cell.querySelectorAll('ul, ol')].filter((l) => {
+      const outer = l.parentElement.closest('ul, ol, blockquote');
+      return !(outer && cell.contains(outer));
+    });
+  }
+
+  // Retire de la cellule tout ce qui suit l'action et le renvoie (ou null s'il n'y a rien).
+  function extractText(cell) {
+    const point = splitPoint(cell);
+    if (!point) return null;
+    const range = document.createRange();
+    range.setStart(point.node, point.offset);
+    range.setEnd(cell, cell.childNodes.length);
+    const fragment = range.extractContents();
+    trimEdge(fragment, 'start');
+    trimEdge(fragment, 'end');
+    return hasContent(fragment) ? fragment : null;
+  }
+
+  // Le texte commence au premier de ces repères, à condition qu'il reste une action avant
+  // et du contenu après : la réplique « … », une citation, ou un retour à la ligne.
+  function splitPoint(cell) {
+    const candidates = [];
+
+    const quote = findQuote(cell);
+    if (quote) candidates.push(quote);
+
+    const bq = [...cell.querySelectorAll('blockquote')].find((b) => !isInside(b.parentElement, 'blockquote', cell));
+    if (bq) candidates.push(before(bq));
+
+    const br = [...cell.querySelectorAll('br')].find((b) => {
+      if (isInside(b, 'blockquote', cell)) return false;
+      const p = before(b);
+      return hasContent(rangeBetween(cell, 0, p.node, p.offset).cloneContents())
+        && hasContent(rangeBetween(b.parentNode, indexOf(b) + 1, cell, cell.childNodes.length).cloneContents());
+    });
+    if (br) candidates.push(before(br));
+
+    const valid = candidates.filter((c) => {
+      const head = rangeBetween(cell, 0, c.node, c.offset).toString().replace(/[\s:]+$/, '');
+      return head.length > 0 && hasContent(rangeBetween(c.node, c.offset, cell, cell.childNodes.length).cloneContents());
+    });
+    if (!valid.length) return null;
+    valid.sort((a, b) => collapsed(a).compareBoundaryPoints(Range.START_TO_START, collapsed(b)));
+    return valid[0];
+  }
+
+  // Position du « qui suit « : », même si les deux sont dans des nœuds texte différents.
+  function findQuote(cell) {
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (isInside(n.parentElement, 'blockquote, script, style', cell)
+        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    const nodes = [];
+    let text = '';
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      nodes.push({ node: n, start: text.length });
+      text += n.data;
+    }
+    const m = QUOTE_RE.exec(text);
+    if (!m) return null;
+    const idx = m.index + m[0].length - 1;
+    const hit = nodes.find((n) => idx >= n.start && idx < n.start + n.node.data.length);
+    return hit ? { node: hit.node, offset: idx - hit.start } : null;
+  }
+
+  // Les boutons se placent juste après le dernier mot de l'action, sur la même ligne.
+  function placeBar(cell, bar) {
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    let last = null;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.data.trim()) last = n;
+    if (!last) { cell.appendChild(bar); return; }
+    const link = last.parentElement.closest('a');
+    const anchor = link && cell.contains(link) ? link : last;
+    anchor.after(bar);
+  }
+
+  // Supprime espaces, <br> et enveloppes vides au début ou à la fin d'un conteneur.
+  function trimEdge(root, side) {
+    const start = side === 'start';
+    let node = start ? root.firstChild : root.lastChild;
+    while (node) {
+      const next = start ? node.nextSibling : node.previousSibling;
+      if (node.nodeType === Node.TEXT_NODE) {
+        if (node.data.trim()) {
+          node.data = start ? node.data.replace(/^\s+/, '') : node.data.replace(/\s+$/, '');
+          return;
+        }
+        node.remove();
+      } else if (node.nodeName === 'BR') {
+        node.remove();
+      } else if (node.nodeType === Node.ELEMENT_NODE && WRAPPERS.has(node.nodeName) && !node.className) {
+        trimEdge(node, side);
+        if (node.firstChild) return;
+        node.remove();
+      } else if (node.nodeType === Node.COMMENT_NODE) {
+        node.remove();
+      } else {
+        return;
+      }
+      node = next;
+    }
+  }
+
+  // ---------------------------------------------------------------- boutons
+
+  function toggleButton(kind, panelId, label) {
+    const btn = el('button', 'krr-btn');
+    btn.type = 'button';
+    btn.dataset.krrKind = kind;
+    btn.dataset.krrLabel = label;
+    btn.setAttribute('aria-controls', panelId);
+    return btn;
+  }
+
+  function setOpen(btn, open) {
+    btn.setAttribute('aria-expanded', String(open));
+    btn.textContent = (open ? '▾ ' : '▸ ') + btn.dataset.krrLabel;
+    const panel = document.getElementById(btn.getAttribute('aria-controls'));
+    if (panel) panel.classList.toggle('krr-open', open);
+  }
+
+  function onClick(e) {
+    const btn = e.target.closest && e.target.closest('.krr-btn, .krr-all');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (btn.classList.contains('krr-btn')) {
+      setOpen(btn, btn.getAttribute('aria-expanded') !== 'true');
+      return;
+    }
+    const kind = btn.dataset.krrKind;
+    defaults[kind] = !defaults[kind];
+    saveDefault(kind, defaults[kind]);
+    document.querySelectorAll('.krr-btn[data-krr-kind="' + kind + '"]').forEach((b) => setOpen(b, defaults[kind]));
+    labelGlobal(btn);
+  }
+
+  // Barre au-dessus du rapport : tout déplier ou tout replier. Le choix est mémorisé
+  // et s'applique aux pages suivantes.
+  function ensureGlobalBar() {
+    if (document.querySelector('.krr-global')) return;
+    const table = document.querySelector('tr[data-krr="1"]').closest('table');
+    const bar = el('div', 'krr-global');
+    for (const [kind, noun] of [['text', 'textes'], ['effects', 'effets']]) {
+      const btn = el('button', 'krr-all');
+      btn.type = 'button';
+      btn.dataset.krrKind = kind;
+      btn.dataset.krrNoun = noun;
+      labelGlobal(btn);
+      bar.appendChild(btn);
+    }
+    table.before(bar);
+  }
+
+  function labelGlobal(btn) {
+    const open = defaults[btn.dataset.krrKind];
+    btn.textContent = (open ? 'Replier tous les ' : 'Déplier tous les ') + btn.dataset.krrNoun;
+    btn.setAttribute('aria-pressed', String(open));
+  }
+
+  // ---------------------------------------------------------------- outils
+
+  function loadDefaults() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+      return { text: saved.text === true, effects: saved.effects === true };
+    } catch (_) {
+      return { text: false, effects: false };
+    }
+  }
+
+  // Relit ce qui est enregistré avant d'écrire : un autre onglet a pu changer l'autre réglage.
+  function saveDefault(kind, value) {
+    const saved = loadDefaults();
+    saved[kind] = value;
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(saved)); } catch (_) { /* stockage indisponible */ }
+  }
+
+  function el(tag, className) {
+    const node = document.createElement(tag);
+    node.className = className;
+    return node;
+  }
+
+  function hasContent(node) {
+    return node.textContent.trim().length > 0 || !!(node.querySelector && node.querySelector('img'));
+  }
+
+  function isInside(node, selector, cell) {
+    const hit = node && node.closest(selector);
+    return !!(hit && cell.contains(hit));
+  }
+
+  function indexOf(node) {
+    return Array.prototype.indexOf.call(node.parentNode.childNodes, node);
+  }
+
+  function before(node) {
+    return { node: node.parentNode, offset: indexOf(node) };
+  }
+
+  function rangeBetween(startNode, startOffset, endNode, endOffset) {
+    const r = document.createRange();
+    r.setStart(startNode, startOffset);
+    r.setEnd(endNode, endOffset);
+    return r;
+  }
+
+  function collapsed(point) {
+    return rangeBetween(point.node, point.offset, point.node, point.offset);
+  }
+
+  function injectStyle() {
+    const style = document.createElement('style');
+    style.textContent = `
+      .krr-bar { display: inline-flex; gap: .3em; margin-left: .4em; vertical-align: baseline; white-space: nowrap; }
+      .krr-btn, .krr-all {
+        font: inherit; font-size: 85%; font-weight: normal; line-height: 1.3;
+        padding: 0 .45em; border: 1px solid currentColor; border-radius: 3px;
+        background: rgba(0, 0, 0, .08); color: inherit; cursor: pointer; opacity: .8;
+      }
+      .krr-btn:hover, .krr-btn:focus-visible, .krr-all:hover, .krr-all:focus-visible { opacity: 1; }
+      .krr-btn[aria-expanded="true"] { background: rgba(0, 0, 0, .2); }
+      .krr-panel { margin: .3em 0 .2em; }
+      .krr-panel:not(.krr-open) { display: none; }
+      .krr-text { padding-left: .6em; border-left: 2px solid rgba(127, 127, 127, .5); }
+      .krr-global { display: flex; flex-wrap: wrap; gap: .4em; margin: .4em 0; }
+    `;
+    document.head.appendChild(style);
+  }
+})();

@@ -1,0 +1,12 @@
+{
+  "name": "kraland-userscripts",
+  "private": true,
+  "description": "Userscripts pour kraland.org",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "test": "node test/rapport.test.cjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}

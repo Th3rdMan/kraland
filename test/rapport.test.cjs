@@ -196,6 +196,28 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await other.close();
   });
 
+  await test('boutons aux classes Bootstrap du site, « active » quand déplié', async () => {
+    const classes = () => page.$eval('#r-tournee .krr-btn[data-krr-kind="text"]', (b) => b.className);
+    assert.equal(await classes(), 'krr-btn btn btn-default btn-xs');
+    await page.click('#r-tournee .krr-btn[data-krr-kind="text"]');
+    assert.equal(await classes(), 'krr-btn btn btn-default btn-xs active');
+    assert.match(await page.$eval('.krr-all[data-krr-kind="effects"]', (b) => b.className), /\bbtn btn-default btn-sm\b/);
+  });
+
+  await test('page sans Bootstrap : style de secours', async () => {
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('krr-sans-theme')), true);
+  });
+
+  await test('page avec Bootstrap : pas de style de secours', async () => {
+    const other = await context.newPage();
+    await other.goto(url);
+    await other.addStyleTag({ content: '.btn { display: inline-block; }' });
+    await other.addScriptTag({ path: SCRIPT });
+    assert.equal(await other.evaluate(() => document.documentElement.classList.contains('krr-sans-theme')), false);
+    assert.equal(await other.$$eval('.krr-btn', (bs) => bs.length > 0), true);
+    await other.close();
+  });
+
   await test('aucune erreur JavaScript', async () => {
     assert.deepEqual(errors.map(String), []);
   });

@@ -17,9 +17,8 @@
   'use strict';
 
   const STORE_KEY = 'krr-defauts';
-  const DONE = 'krr'; // data-krr posé sur chaque ligne déjà traitée
 
-  // « : «  » qui ouvre une réplique : « X a payé une tournée : « Bonjour ! » »
+  // Deux-points suivis d'un guillemet : début d'une réplique (X a payé une tournée : « Bonjour ! »).
   const QUOTE_RE = /:\s*«/;
   // La première cellule d'une ligne d'évènement contient une date « 10/12 (18:27) ».
   const DATE_RE = /\d{1,2}\/\d{1,2}|\d{1,2}[:h]\d{2}/;
@@ -29,16 +28,20 @@
 
   let uid = 0;
   const defaults = loadDefaults();
+  // Lignes laissées telles quelles → longueur de leur texte à ce moment-là. Si leur contenu
+  // change ensuite, elles sont réexaminées.
+  const skipped = new WeakMap();
 
   injectStyle();
   scan();
   // Les scripts qui chargent la page suivante au défilement ajoutent des tables : on les traite aussi.
+  // Les changements internes aux boutons ne relancent pas l'examen.
   let pending = false;
-  new MutationObserver(() => {
-    if (pending) return;
+  new MutationObserver((mutations) => {
+    if (pending || mutations.every((m) => isOwnUi(m.target))) return;
     pending = true;
     setTimeout(() => { pending = false; scan(); }, 50);
-  }).observe(document.body, { childList: true, subtree: true });
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
 
   // Phase de capture : le clic sur nos boutons ne déclenche pas les actions éventuelles de la ligne.
   document.addEventListener('click', onClick, true);
@@ -46,13 +49,31 @@
   // ---------------------------------------------------------------- repérage
 
   function scan() {
-    for (const row of document.querySelectorAll('table tr')) {
-      if (row.dataset[DONE]) continue;
-      row.dataset[DONE] = '0';
-      if (!isEventRow(row)) continue;
-      if (enhance(row.cells[row.cells.length - 1])) row.dataset[DONE] = '1';
+    for (const row of reportRows()) {
+      if (row.dataset.krr === '1') continue;
+      const size = row.textContent.length;
+      if (skipped.get(row) === size) continue;
+      if (isEventRow(row) && enhance(row.cells[row.cells.length - 1])) {
+        row.dataset.krr = '1';
+        skipped.delete(row);
+      } else {
+        skipped.set(row, size);
+      }
     }
     if (document.querySelector('tr[data-krr="1"]')) ensureGlobalBar();
+  }
+
+  // Le rapport est une table « table-condensed » (structure relevée dans le script Eleven).
+  // Si la page n'en contient aucune, on se rabat sur toutes ses tables.
+  function reportRows() {
+    const report = document.querySelectorAll('table.table-condensed');
+    const tables = report.length ? report : document.querySelectorAll('table');
+    return [...tables].flatMap((t) => [...t.rows]);
+  }
+
+  function isOwnUi(node) {
+    const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+    return !!(element && element.closest('.krr-bar, .krr-global'));
   }
 
   function isEventRow(row) {
@@ -238,7 +259,7 @@
     }
     const kind = btn.dataset.krrKind;
     defaults[kind] = !defaults[kind];
-    saveDefaults();
+    saveDefault(kind, defaults[kind]);
     document.querySelectorAll('.krr-btn[data-krr-kind="' + kind + '"]').forEach((b) => setOpen(b, defaults[kind]));
     labelGlobal(btn);
   }
@@ -277,8 +298,11 @@
     }
   }
 
-  function saveDefaults() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(defaults)); } catch (_) { /* stockage indisponible */ }
+  // Relit ce qui est enregistré avant d'écrire : un autre onglet a pu changer l'autre réglage.
+  function saveDefault(kind, value) {
+    const saved = loadDefaults();
+    saved[kind] = value;
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(saved)); } catch (_) { /* stockage indisponible */ }
   }
 
   function el(tag, className) {

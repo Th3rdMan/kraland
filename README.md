@@ -22,7 +22,7 @@ Au-dessus du rapport, **Déplier tous les textes** et **Déplier tous les effets
 
 ### Découpage d'une entrée
 
-Le script traite les lignes de tableau dont la première cellule contient une date (`10/12 (18:27)`). Dans la dernière cellule :
+Le script traite les lignes du tableau du rapport (`table.table-condensed`, ou toutes les tables de la page s'il n'y en a aucune) dont la première cellule contient une date (`10/12 (18:27)`). Dans la dernière cellule :
 
 - les **listes à puces** sont les effets ;
 - le **texte** commence au premier de ces repères, s'il reste une action avant : la réplique `: « …`, une citation (`blockquote`), ou un retour à la ligne ;

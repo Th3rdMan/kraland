@@ -40,7 +40,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   const url = `http://127.0.0.1:${server.address().port}/report`;
 
   const browser = await chromium.launch();
-  const page = await browser.newPage();
+  const context = await browser.newContext();
+  const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e));
 
@@ -130,7 +131,12 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   });
 
   await test("ligne d'en-tête ignorée", async () => {
-    assert.equal(await page.$eval('#r-head', (r) => r.dataset.krr), '0');
+    assert.equal(await page.$eval('#r-head', (r) => r.dataset.krr), undefined);
+    assert.deepEqual(await buttons(page, 'r-head'), []);
+  });
+
+  await test('table hors du rapport : intacte', async () => {
+    assert.equal(await page.$eval('#r-autre', (r) => r.cells[1].innerHTML), 'Agenda<br>Réunion du conseil');
   });
 
   await test('barre globale unique, placée avant le rapport', async () => {
@@ -152,6 +158,20 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.deepEqual(await buttons(page, 'r-suite'), ['▸ Texte', '▸ Effets (2)']);
   });
 
+  await test('ligne complétée après un premier examen : traitée', async () => {
+    await page.evaluate(() => {
+      const row = document.querySelector('#r-vote').cloneNode(true);
+      row.id = 'r-tardive';
+      row.cells[1].textContent = 'Pépin Lefort chante';
+      document.querySelector('#r-vote').after(row);
+    });
+    await page.waitForTimeout(200);
+    assert.deepEqual(await buttons(page, 'r-tardive'), []);
+    await page.evaluate(() => document.querySelector('#r-tardive').cells[1].append(' : « La la la ! »'));
+    await page.waitForSelector('#r-tardive .krr-btn', { timeout: 2000 });
+    assert.equal(await visibleText(page, 'r-tardive'), 'Pépin Lefort chante :');
+  });
+
   await test('« Déplier tous les effets » : appliqué partout et mémorisé', async () => {
     await page.click('.krr-all[data-krr-kind="effects"]');
     assert.deepEqual(await page.$$eval('.krr-effects', (ps) => ps.map((p) => getComputedStyle(p).display !== 'none')),
@@ -163,6 +183,17 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await isShown(page, '#r-tournee .krr-effects'), true);
     assert.equal(await isShown(page, '#r-tournee .krr-text'), false);
     assert.deepEqual(await buttons(page, 'r-tournee'), ['▸ Texte', '▾ Effets (8)']);
+  });
+
+  await test("deux onglets : le réglage de l'un n'efface pas celui de l'autre", async () => {
+    const other = await context.newPage();
+    await other.goto(url);
+    await other.addScriptTag({ path: SCRIPT });
+    await other.click('.krr-all[data-krr-kind="text"]');
+    await page.click('.krr-all[data-krr-kind="effects"]');
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('krr-defauts')));
+    assert.deepEqual(saved, { text: true, effects: false });
+    await other.close();
   });
 
   await test('aucune erreur JavaScript', async () => {

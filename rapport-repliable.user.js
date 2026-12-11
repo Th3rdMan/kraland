@@ -27,6 +27,8 @@
   // Une énumération entre parenthèses passe dans Détails à partir de ce nombre d'éléments
   // (les spectateurs d'un spectacle, par exemple).
   const LONG_LIST_MIN = 6;
+  // … et si chaque élément est court : au-delà, c'est une phrase, pas une liste de noms.
+  const LIST_ITEM_MAX = 40;
   // Enveloppes qu'on peut supprimer si elles deviennent vides après découpage
   // (seulement sans classe : <i class="fa …"> vide est une icône).
   const WRAPPERS = new Set(['B', 'STRONG', 'I', 'EM', 'SPAN', 'FONT', 'U', 'SMALL', 'P', 'DIV']);
@@ -202,12 +204,12 @@
     const groups = [];
     const open = [];
     for (let i = 0; i < text.length; i++) {
-      const c = text[i];
-      if (c === '(') open.push({ start: i, commas: 0 });
-      else if (c === ',' && open.length) open[open.length - 1].commas++;
-      else if (c === ')' && open.length) {
-        const g = open.pop();
-        if (!open.length && g.commas + 1 >= LONG_LIST_MIN) groups.push({ start: g.start, end: i, count: g.commas + 1 });
+      if (text[i] === '(') open.push(i);
+      else if (text[i] === ')' && open.length) {
+        const start = open.pop();
+        if (open.length) continue;
+        const items = splitTopLevel(text.slice(start + 1, i));
+        if (isNameList(items)) groups.push({ start, end: i, count: items.length });
       }
     }
     // De la dernière à la première : extraire une liste ne décale pas les positions qui la précèdent.
@@ -224,6 +226,27 @@
       lists.unshift({ fragment, count: g.count });
     }
     return lists;
+  }
+
+  // Découpe aux virgules qui ne sont pas elles-mêmes entre parenthèses.
+  function splitTopLevel(inner) {
+    const items = [];
+    let depth = 0;
+    let from = 0;
+    for (let i = 0; i < inner.length; i++) {
+      if (inner[i] === '(') depth++;
+      else if (inner[i] === ')') depth--;
+      else if (inner[i] === ',' && depth === 0) {
+        items.push(inner.slice(from, i));
+        from = i + 1;
+      }
+    }
+    items.push(inner.slice(from));
+    return items;
+  }
+
+  function isNameList(items) {
+    return items.length >= LONG_LIST_MIN && items.every((item) => item.trim().length <= LIST_ITEM_MAX);
   }
 
   // Texte d'un conteneur mis bout à bout (citations exclues), avec pour chaque position
@@ -252,9 +275,12 @@
     let last = null;
     for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.data.trim()) last = n;
     if (!last) { cell.appendChild(bar); return; }
-    const host = last.parentElement.closest('a, .krr-compte');
-    const anchor = host && cell.contains(host) ? host : last;
-    anchor.after(bar);
+    // Un lien englobe le résumé « N noms » s'il y en a un dedans : on se place après le lien.
+    const outer = (selector) => {
+      const hit = last.parentElement.closest(selector);
+      return hit && cell.contains(hit) ? hit : null;
+    };
+    (outer('a') || outer('.krr-compte') || last).after(bar);
   }
 
   // Supprime espaces, <br> et enveloppes vides au début ou à la fin d'un conteneur.
@@ -360,6 +386,9 @@
   function saveDefault(kind, value) {
     const saved = loadDefaults();
     saved[kind] = value;
+    // « effects » recopie « details » : un onglet resté en 1.1.0 lit et réécrit ce nom-là
+    // sans effacer le choix fait ici.
+    saved.effects = saved.details;
     try { localStorage.setItem(STORE_KEY, JSON.stringify(saved)); } catch (_) { /* stockage indisponible */ }
   }
 

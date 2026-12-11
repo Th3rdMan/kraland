@@ -140,6 +140,17 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await page.$eval('#r-spectacle .krr-text', (n) => n.textContent.trim()), 'Votre moral ne remonte pas.');
   });
 
+  await test('phrase entre parenthèses (éléments longs) : intacte', async () => {
+    assert.deepEqual(await buttons(page, 'r-prose'), []);
+    assert.match(await visibleText(page, 'r-prose'), /^Le barde chante \(une très longue ballade/);
+  });
+
+  await test('liste dans un lien : bouton placé après le lien', async () => {
+    assert.deepEqual(await buttons(page, 'r-lien'), ['▸ Détails (6)']);
+    assert.equal(await page.$eval('#r-lien .krr-bar', (b) => !b.closest('a')), true);
+    assert.equal(await page.$eval('#r-lien a', (a) => a.textContent), '(6 noms)');
+  });
+
   await test('courte énumération entre parenthèses : intacte', async () => {
     assert.deepEqual(await buttons(page, 'r-courte'), []);
     assert.equal(await visibleText(page, 'r-courte'), 'Ophélie Durand a acheté trois objets (Pain, Vin, Fromage).');
@@ -195,7 +206,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   await test('« Déplier tous les détails » : appliqué partout et mémorisé', async () => {
     await page.click('.krr-all[data-krr-kind="details"]');
     const shown = await page.$$eval('.krr-details', (ps) => ps.map((p) => getComputedStyle(p).display !== 'none'));
-    assert.equal(shown.length, 4);
+    assert.equal(shown.length, 5);
     assert.equal(shown.every(Boolean), true);
     assert.equal(await page.$eval('.krr-all[data-krr-kind="details"]', (b) => b.textContent), 'Replier tous les détails');
 
@@ -213,7 +224,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await other.click('.krr-all[data-krr-kind="text"]');
     await page.click('.krr-all[data-krr-kind="details"]');
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('krr-defauts')));
-    assert.deepEqual(saved, { text: true, details: false });
+    assert.deepEqual(saved, { text: true, details: false, effects: false });
     await other.close();
   });
 

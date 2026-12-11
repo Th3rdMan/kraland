@@ -1,13 +1,13 @@
-# 📜 Kraland – Rapport repliable
+# 🧹 Kraland – Rapport épuré
 
-![Version](https://img.shields.io/badge/Version-1.5.0-blue)
+![Version](https://img.shields.io/badge/Version-1.5.1-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer le script](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
 [![Author: Th3rD](https://img.shields.io/badge/github-Th3rdMan-181717?logo=github)](https://github.com/Th3rdMan)
 
-**Rapport repliable** est un userscript pour [Kraland Interactif](http://www.kraland.org) qui allège le rapport d’évènements.
+**Rapport épuré** est un userscript pour [Kraland Interactif](http://www.kraland.org) qui nettoie le rapport privé.
 
-Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets et les longues listes de noms se déplient à la demande. Un onglet **Seulement moi** ne garde que ce qui concerne ton personnage.
+Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets et les longues listes de noms se déplient à la demande. Un onglet **Seulement moi** ne garde que ce qui concerne ton personnage, et tes déplacements peuvent être masqués. Rien n’est supprimé : tout se réaffiche d’un clic.
 
 ---
 
@@ -43,7 +43,7 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
 
 ## 🎯 Objectif
 
-Rapport repliable ne touche qu’à l’affichage du rapport. Il reste volontairement simple et passif :
+Rapport épuré ne touche qu’à l’affichage du rapport. Il reste volontairement simple et passif :
 
 - pas de requête réseau ;
 - pas d’action en jeu ;

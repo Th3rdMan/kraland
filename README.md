@@ -9,11 +9,11 @@ Fichier : [`rapport-repliable.user.js`](rapport-repliable.user.js)
 Sur le rapport d'évènements d'un personnage (`kraland.org/report`), chaque entrée n'affiche plus que sa date et l'action. Le reste se déplie à la demande :
 
 - **▸ Texte** : ce que dit ou écrit le personnage, s'il y en a ;
-- **▸ Effets (N)** : la liste à puces des effets (par exemple qui a apprécié la tournée), avec leur nombre.
+- **▸ Détails (N)** : la liste à puces des effets (par exemple qui a apprécié la tournée) et les longues listes de noms (par exemple les spectateurs d'un spectacle), avec le nombre d'éléments.
 
 Les boutons reprennent le style des boutons du site et suivent donc le thème choisi. Si la page ne fournit pas ce style, ils prennent un style neutre.
 
-Au-dessus du rapport, **Déplier tous les textes** et **Déplier tous les effets** ouvrent ou ferment tout d'un coup. Ce choix est mémorisé dans le navigateur et s'applique aux pages suivantes. Le script traite aussi les entrées ajoutées pendant le défilement, par exemple par le script Eleven.
+Au-dessus du rapport, **Déplier tous les textes** et **Déplier tous les détails** ouvrent ou ferment tout d'un coup. Ce choix est mémorisé dans le navigateur et s'applique aux pages suivantes. Le script traite aussi les entrées ajoutées pendant le défilement, par exemple par le script Eleven.
 
 ### Installation
 
@@ -26,11 +26,12 @@ Au-dessus du rapport, **Déplier tous les textes** et **Déplier tous les effets
 
 Le script traite les lignes du tableau du rapport (`table.table-condensed`, ou toutes les tables de la page s'il n'y en a aucune) dont la première cellule contient une date (`10/12 (18:27)`). Dans la dernière cellule :
 
-- les **listes à puces** sont les effets ;
+- les **listes à puces** (effets) vont dans Détails ;
+- une **énumération entre parenthèses** d'au moins 6 éléments séparés par des virgules va aussi dans Détails, et l'action affiche à sa place leur nombre : « applaudi (147 noms) » ; les énumérations plus courtes, comme « (Jus de Fruit) », restent en place ;
 - le **texte** commence au premier de ces repères, s'il reste une action avant : la réplique `: « …`, une citation (`blockquote`), ou un retour à la ligne ;
 - tout ce qui précède reste visible, et les deux boutons se placent juste après.
 
-Une entrée sans texte ni effets n'est pas modifiée.
+Une entrée sans texte ni détails n'est pas modifiée.
 
 Ces règles ont été écrites à partir d'une capture d'écran, pas du HTML réel du site. Si une entrée est mal découpée, copier son HTML (clic droit sur l'entrée → Inspecter → sur la ligne `<tr>` : Copy → Copy outerHTML) et ouvrir une issue avec.
 

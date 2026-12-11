@@ -1,5 +1,3 @@
-// Vérifie le userscript sur une page reconstituée (test/fixture-rapport.html).
-// Lancement : npm test   (Playwright et Chromium requis)
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -22,7 +20,6 @@ async function test(name, fn) {
   }
 }
 
-// Texte visible d'une cellule, boutons exclus.
 const visibleText = (page, id) => page.$eval(`#${id} td:last-child`, (td) => {
   const clone = td.cloneNode(true);
   clone.querySelectorAll('.krr-bar, .krr-panel:not(.krr-open)').forEach((n) => n.remove());
@@ -46,8 +43,6 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   page.on('pageerror', (e) => errors.push(e));
 
   await page.goto(url);
-  // Caractères de chaque ligne, sans espaces et triés : rien ne doit être perdu ni dupliqué.
-  // (Triés, car une longue liste de noms quitte l'action pour Détails.)
   const chars = (s) => [...s.replace(/\s+/g, '')].sort().join('');
   const original = await page.$$eval('tr', (rows) => rows.map((r) => [r.id, r.cells[r.cells.length - 1].textContent]));
   await page.addScriptTag({ path: SCRIPT });
@@ -105,7 +100,6 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
 
   await test('réplique dans une autre balise que les deux-points', async () => {
     assert.equal(await visibleText(page, 'r-cri'), 'Hector Lune crie :');
-    // L'enveloppe <i> vidée par le découpage ne doit pas rester dans l'action.
     assert.equal(await page.$eval('#r-cri td:last-child', (td) => td.innerHTML.split('<span class="krr-bar">')[0]),
       '<b>Hector Lune</b> crie :');
     assert.equal(await page.$eval('#r-cri .krr-text', (n) => n.innerHTML.trim()), "<i>« À l'aide ! »</i>");
@@ -261,7 +255,6 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await other.close();
   });
 
-  // ------------------------------------------------------------ « Seulement moi »
   const hidden = (pg, id) => pg.$eval(`#${id}`, (r) => getComputedStyle(r).display === 'none');
   const openPage = async (setup) => {
     const p = await context.newPage();
@@ -297,7 +290,6 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await hidden(page, 'r-fouille'), false);
     assert.equal(await hidden(page, 'r-attaque'), false);
     assert.equal(await hidden(page, 'r-head'), false);
-    // Tournée d'un autre où vous êtes dans les effets : seulement votre ligne, déjà visible.
     assert.equal(await hidden(page, 'r-tournee'), false);
     assert.deepEqual(await page.$$eval('#r-tournee .krr-details li',
       (lis) => lis.filter((li) => getComputedStyle(li).display !== 'none').map((li) => li.textContent)),
@@ -371,7 +363,6 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       };
       const other = add('r-ajout-autre', 'Lina Cœurdor est partie.');
       const mine = add('r-ajout-moi', 'Lina Cœurdor vous a salué.');
-      // Les observateurs passent avant cette tâche-ci, donc avant tout affichage.
       await new Promise((r) => queueMicrotask(r));
       return [getComputedStyle(other).display, getComputedStyle(mine).display];
     });
@@ -412,7 +403,6 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   await test('hors de la page du rapport (pas d\'onglet « Rapport ») : aucun filtre', async () => {
     const p = await openPage(() => {
       localStorage.setItem('krr-seulement-moi', '1');
-      // Un menu « Rapport » dans une barre de navigation n'est pas l'onglet du rapport.
       const tabs = document.getElementById('myTab');
       tabs.className = 'nav navbar-nav';
       tabs.querySelector('li:last-child').remove();
@@ -423,6 +413,20 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await p.$$eval('tr[data-krr-moi]', (rs) => rs.length), 0);
     assert.equal(await p.$$eval('#r-tournee .krr-btn', (bs) => bs.length), 2, 'le repli fonctionne toujours');
     assert.equal(await p.evaluate(() => localStorage.getItem('krr-seulement-moi')), '1', 'choix conservé pour le rapport');
+    await p.evaluate(() => localStorage.setItem('krr-seulement-moi', '0'));
+    await p.close();
+  });
+
+  await test('page Combats (onglet « Rapport » présent mais pas actif) : aucun filtre', async () => {
+    const p = await openPage(() => {
+      localStorage.setItem('krr-seulement-moi', '1');
+      const [rapport, combats] = document.querySelectorAll('#myTab > li');
+      rapport.classList.remove('active');
+      combats.classList.add('active');
+    });
+    assert.equal(await p.$$eval('.krr-moi-tab', (ns) => ns.length), 0);
+    assert.equal(await p.evaluate(() => document.documentElement.classList.contains('krr-seulement-moi')), false);
+    assert.equal(await hidden(p, 'r-arrivee'), false);
     await p.evaluate(() => localStorage.setItem('krr-seulement-moi', '0'));
     await p.close();
   });

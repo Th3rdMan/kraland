@@ -18,23 +18,35 @@
 (function () {
   'use strict';
 
+  // Clés localStorage
   const STORE_KEY = 'krr-defauts';
   const ONLY_ME_KEY = 'krr-seulement-moi';
 
+  // "X a dit : « ... »" : le texte commence au guillemet
   const QUOTE_RE = /:\s*«/;
+  // Date du rapport, ex. "11/12 (11:13)". Format strict car le script tourne sur tout le site.
   const DATE_RE = /^\d{1,2}\/\d{1,2}\s*\(\d{1,2}[:h]\d{2}\)/;
+  // Liste entre parenthèses repliée à partir de 6 éléments (spectateurs d'un spectacle...)
   const LONG_LIST_MIN = 6;
+  // Au-delà de 40 caractères c'est une phrase, pas un nom
   const LIST_ITEM_MAX = 40;
+  // vous / votre / vos en mot entier (\b ne gère pas les lettres accentuées en JS)
   const SECOND_PERSON_RE = /(^|[^\p{L}])(vous|votre|vos)(?!\p{L})/iu;
+  // "(dans la même pièce que vous)" dit juste qu'on était là
   const PRESENCE_RE = /\(\s*dans\s[^()]*\sque\s+vous\s*\)/giu;
+  // Bilan chiffré : [PM] -10, [Co] 342 - 13 = 329...
   const STAT_RE = /\[[^\]]+\]/g;
+  // Balises supprimables si elles se retrouvent vides après découpage.
+  // Seulement sans classe : un <i class="fa ..."> vide est une icône.
   const WRAPPERS = new Set(['B', 'STRONG', 'I', 'EM', 'SPAN', 'FONT', 'U', 'SMALL', 'P', 'DIV']);
 
   let uid = 0;
   const defaults = loadDefaults();
+  // Ligne -> longueur de son texte au dernier passage, pour ne la revoir que si elle change
   const skipped = new WeakMap();
   const classified = new WeakMap();
 
+  // "Seulement moi" n'existe que sur la page Rapport
   const tabs = reportTabs();
   const myName = characterName(tabs);
   const myNameRe = myName
@@ -46,15 +58,18 @@
   addOnlyMeTab();
   scan();
   applyOnlyMe();
+  // Le rapport peut changer après coup (défilement infini, scripts du site)
   let pending = false;
   new MutationObserver((mutations) => {
     if (mutations.every((m) => isOwnUi(m.target))) return;
+    // Filtre actif : on classe tout de suite, sinon les lignes masquées clignotent
     if (onlyMe) { scan(); return; }
     if (pending) return;
     pending = true;
     setTimeout(() => { pending = false; scan(); }, 50);
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
 
+  // En capture, pour que nos boutons ne déclenchent pas les actions de la ligne
   document.addEventListener('click', onClick, true);
 
   function scan() {
@@ -99,22 +114,27 @@
 
   function isEventRow(row) {
     const table = row.closest('table');
+    // Une table dans une cellule fait partie du contenu, pas du rapport
     if (table.parentElement && table.parentElement.closest('td, th')) return false;
     if (row.cells.length < 2) return false;
     const first = row.cells[0].textContent.trim();
     return first.length > 0 && first.length < 40 && DATE_RE.test(first);
   }
 
+  // Découpe une entrée : l'action reste visible, le reste passe sous Texte / Détails.
+  // Renvoie false s'il n'y a rien à replier.
   function enhance(cell) {
     const lists = effectLists(cell);
     const effectCount = lists.reduce((n, l) => n + l.querySelectorAll(':scope > li').length, 0);
     lists.forEach((l) => l.remove());
 
+    // À sortir avant de chercher le texte, sinon un simple [PM] -10 devient un "texte"
     const stats = statBlocks(cell);
     const statCount = stats.reduce((n, s) => n + Math.max(1, (s.textContent.match(STAT_RE) || []).length), 0);
     stats.forEach((s) => s.remove());
 
     const textFragment = extractText(cell);
+    // Seulement dans l'action : une liste dans le texte est déjà repliée avec lui
     const nameLists = extractLongLists(cell);
     if (!lists.length && !textFragment && !nameLists.length && !stats.length) return false;
 
@@ -159,6 +179,7 @@
     return true;
   }
 
+  // Listes à puces des effets, hors citations
   function effectLists(cell) {
     return [...cell.querySelectorAll('ul, ol')].filter((l) => {
       const outer = l.parentElement.closest('ul, ol, blockquote');
@@ -166,6 +187,7 @@
     });
   }
 
+  // Bilans chiffrés de Kraland : <div class="text-muted mini">
   function statBlocks(cell) {
     return [...cell.querySelectorAll('.text-muted.mini')].filter((d) => {
       if (!d.textContent.trim()) return false;
@@ -186,6 +208,8 @@
     return hasContent(fragment) ? fragment : null;
   }
 
+  // Début du texte : premier guillemet après ":", première citation ou premier retour à la ligne.
+  // Il doit rester une action avant et du contenu après.
   function splitPoint(cell) {
     const candidates = [];
 
@@ -212,12 +236,14 @@
     return valid[0];
   }
 
+  // Le ":" et le "«" peuvent être dans deux nœuds texte différents
   function findQuote(cell) {
     const { text, pointAt } = textIndex(cell);
     const m = QUOTE_RE.exec(text);
     return m ? pointAt(m.index + m[0].length - 1) : null;
   }
 
+  // "applaudi (Léa, Hugo, ...)" devient "applaudi (147 noms)", la liste part dans Détails
   function extractLongLists(cell) {
     const { text, pointAt } = textIndex(cell);
     const groups = [];
@@ -266,6 +292,7 @@
     return items.length >= LONG_LIST_MIN && items.every((item) => item.trim().length <= LIST_ITEM_MAX);
   }
 
+  // Texte de la cellule (hors citations) et moyen de retrouver le nœud à une position donnée
   function textIndex(root) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode: (n) => (isInside(n.parentElement, 'blockquote, script, style', root)
@@ -284,6 +311,7 @@
     return { text, pointAt };
   }
 
+  // Boutons juste après le dernier mot, mais pas au milieu d'un lien
   function placeBar(cell, bar) {
     const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
     let last = null;
@@ -296,6 +324,7 @@
     (outer('a') || outer('.krr-compte') || last).after(bar);
   }
 
+  // Enlève espaces, <br> et balises vides au début ou à la fin
   function trimEdge(root, side) {
     const start = side === 'start';
     let node = start ? root.firstChild : root.lastChild;
@@ -342,6 +371,7 @@
   function onClick(e) {
     if (!e.target.closest) return;
     const mine = e.target.closest('.krr-moi-tab a');
+    // Filtre actif : cliquer sur Rapport réaffiche tout, sans recharger
     const backToReport = onlyMe && tabs && tabs.rapport.contains(e.target);
     if (mine || backToReport) {
       e.preventDefault();
@@ -364,6 +394,7 @@
     labelGlobal(btn);
   }
 
+  // Barre "Déplier tous..." au-dessus du rapport. Le choix est mémorisé.
   function ensureGlobalBar(table) {
     if (document.querySelector('.krr-global')) return;
     const bar = el('div', 'krr-global');
@@ -385,6 +416,8 @@
     btn.classList.toggle('active', open);
   }
 
+  // Onglets Rapport / Combats. La page Combats a les mêmes onglets, avec Combats actif :
+  // il faut que Rapport soit l'onglet actif.
   function reportTabs() {
     for (const list of document.querySelectorAll('ul.nav-tabs')) {
       const rapport = [...list.children].find((li) => li.textContent.replace(/\s+/g, ' ').trim() === 'Rapport');
@@ -399,6 +432,8 @@
     return null;
   }
 
+  // Nom du personnage : option choisie dans <select name="top">.
+  // À défaut, le dernier menu avant les onglets.
   function characterName(tabsFound) {
     let select = document.querySelector('select[name="top"]');
     if (!select) {
@@ -413,6 +448,9 @@
     return name.length >= 2 ? name : null;
   }
 
+  // '1'     : l'entrée me concerne
+  // 'effet' : je ne suis que dans les effets (la tournée d'un autre) -> on n'affiche que ma ligne
+  // '0'     : rien, ou juste mon nom dans une longue liste
   function concernsMe(cell) {
     const clone = cell.cloneNode(true);
     clone.querySelectorAll('.krr-bar, .krr-compte, .krr-details').forEach((n) => n.remove());
@@ -426,6 +464,8 @@
     return found ? 'effet' : '0';
   }
 
+  // Mon nom, ou "vous" ailleurs que dans une réplique, une citation ou "(dans ... que vous)".
+  // "Je vous salue tous !" s'adresse à tout le monde.
   function mentionsMe(node) {
     const clone = node.cloneNode(true);
     if (myNameRe && myNameRe.test(clone.textContent)) return true;
@@ -433,6 +473,7 @@
     return SECOND_PERSON_RE.test(withoutQuotes(clone.textContent).replace(PRESENCE_RE, ' '));
   }
 
+  // Retire les répliques « ... », même imbriquées. Une réplique pas refermée va jusqu'au bout.
   function withoutQuotes(text) {
     let previous;
     do {
@@ -455,6 +496,7 @@
     const link = document.createElement('a');
     const model = tabs.rapport.querySelector('a');
     if (model) link.className = model.className.replace(/\bactive\b/g, '').trim();
+    // La page a une balise <base> : un simple "#" renverrait vers l'accueil du site
     link.href = location.href.replace(/#.*$/, '') + '#';
     link.setAttribute('role', 'button');
     link.title = onlyMeTitle();
@@ -465,7 +507,7 @@
 
   function setOnlyMe(on) {
     onlyMe = on;
-    try { localStorage.setItem(ONLY_ME_KEY, on ? '1' : '0'); } catch (_) {}
+    try { localStorage.setItem(ONLY_ME_KEY, on ? '1' : '0'); } catch (_) {} // stockage bloqué : tant pis
     applyOnlyMe();
   }
 
@@ -484,6 +526,7 @@
     updateNotice();
   }
 
+  // Message quand le filtre vide la page
   function updateNotice() {
     let notice = document.querySelector('.krr-vide');
     const rows = document.querySelectorAll('tr[data-krr-moi]');
@@ -511,6 +554,7 @@
   function loadDefaults() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+      // "effects" : ancien nom du réglage, avant la 1.2.0
       const details = 'details' in saved ? saved.details : saved.effects;
       return { text: saved.text === true, details: details === true };
     } catch (_) {
@@ -518,10 +562,11 @@
     }
   }
 
+  // On relit le stockage pour ne pas écraser le réglage changé dans un autre onglet
   function saveDefault(kind, value) {
     const saved = loadDefaults();
     saved[kind] = value;
-    saved.effects = saved.details;
+    saved.effects = saved.details; // pour un onglet resté en 1.1
     try { localStorage.setItem(STORE_KEY, JSON.stringify(saved)); } catch (_) {}
   }
 
@@ -559,6 +604,8 @@
     return rangeBetween(point.node, point.offset, point.node, point.offset);
   }
 
+  // Les boutons reprennent les classes Bootstrap du site, donc son thème.
+  // Si le site ne stylise pas .btn, on leur donne un style neutre.
   function injectStyle() {
     const style = document.createElement('style');
     style.textContent = `
@@ -571,6 +618,7 @@
       .krr-text { padding-left: .6em; border-left: 2px solid rgba(127, 127, 127, .5); }
       .krr-liste { margin-bottom: .3em; }
       .krr-compte { font-style: italic; opacity: .8; }
+      /* Seulement moi */
       .krr-seulement-moi tr[data-krr-moi="0"] { display: none; }
       .krr-seulement-moi tr[data-krr-moi="effet"] .krr-details { display: block; }
       .krr-seulement-moi tr[data-krr-moi="effet"] .krr-details > ul > li:not(.krr-moi),
@@ -580,6 +628,7 @@
       .krr-vide { margin: .4em 0; font-style: italic; opacity: .8; }
       .krr-global { display: flex; flex-wrap: wrap; gap: .4em; margin: .4em 0; }
 
+      /* Site sans Bootstrap */
       .krr-sans-theme .krr-btn, .krr-sans-theme .krr-all {
         font: inherit; font-size: 85%; font-weight: normal; line-height: 1.3;
         padding: 0 .45em; border: 1px solid currentColor; border-radius: 3px;
@@ -595,7 +644,7 @@
 
   function siteStylesButtons() {
     const probe = el('span', 'btn btn-default btn-xs');
-    probe.style.visibility = 'hidden';
+    probe.style.visibility = 'hidden'; // pas de position: absolute, ça forcerait display: block
     document.body.appendChild(probe);
     const styled = getComputedStyle(probe).display === 'inline-block';
     probe.remove();

@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.5.2
+// @version      1.5.3
 // @description  Nettoie le rapport privé : texte et détails repliés, onglet « Seulement moi », déplacements masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -36,10 +36,12 @@
   const SECOND_PERSON_RE = /(^|[^\p{L}])(vous|votre|vos)(?!\p{L})/iu;
   // "(dans la même pièce que vous)" dit juste qu'on était là
   const PRESENCE_RE = /\(\s*dans\s[^()]*\sque\s+vous\s*\)/giu;
-  // Déplacements : "Vous êtes entré dans le bureau.", "Vous êtes sorti du bâtiment X.",
+  // Déplacements : "Vous êtes entré dans le bureau.", "Vous êtes allé à l'extérieur.",
   // et ceux du groupe : "X, qui dirige votre groupe, est entrée dans le commerce."
   // Une seule phrase : s'il se passe autre chose sur la ligne, on la garde.
-  const MOVE_RE = /^(vous\s+êtes|[^,«»]+,\s+qui\s[^,]*\svotre\s+groupe,\s+est)\s+(entré|sorti)e?s?\s[^.!?]*[.!?]?$/iu;
+  const MOVE_RE = /^(vous\s+êtes|[^,«»]+,\s+qui\s[^,]*\svotre\s+groupe,\s+est)\s+((entré|sorti)e?s?\s[^.!?]*|allée?s?\s+à\s+l['’]extérieur)[.!?]?$/iu;
+  // Entrer dans un bâtiment ou en sortir, ça se garde : on veut savoir où on est
+  const BUILDING_RE = /\s(dans\s+le|du)\s+bâtiment\s/iu;
   // Bilan chiffré : [PM] -10, [Co] 342 - 13 = 329...
   const STAT_RE = /\[[^\]]+\]/g;
   // Balises supprimables si elles se retrouvent vides après découpage.
@@ -112,11 +114,15 @@
       row.dataset.krrMoi = concernsMe(cell);
       // Une ligne repliée a du texte ou des détails : ce n'est pas qu'un déplacement
       row.toggleAttribute('data-krr-deplacement',
-        row.dataset.krr !== '1' && MOVE_RE.test(cell.textContent.replace(/\s+/g, ' ').trim()));
+        row.dataset.krr !== '1' && isMove(cell.textContent.replace(/\s+/g, ' ').trim()));
     } else {
       delete row.dataset.krrMoi;
       row.removeAttribute('data-krr-deplacement');
     }
+  }
+
+  function isMove(text) {
+    return MOVE_RE.test(text) && !BUILDING_RE.test(text);
   }
 
   function reportRows() {
@@ -456,7 +462,8 @@
     if (!btn) return;
     const count = document.querySelectorAll('tr[data-krr-deplacement]').length;
     btn.textContent = (hideMoves ? 'Afficher' : 'Masquer') + ' les déplacements (' + count + ')';
-    btn.title = '« Vous êtes entré dans… », « …, qui dirige votre groupe, est sorti du… »';
+    btn.title = 'Changements de pièce et « Vous êtes allé à l\'extérieur », les vôtres et ceux du chef de groupe. '
+      + 'Les entrées et sorties de bâtiment restent affichées.';
     btn.setAttribute('aria-pressed', String(hideMoves));
     btn.classList.toggle('active', hideMoves);
   }

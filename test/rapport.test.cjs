@@ -278,8 +278,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
 
   await test('repérage : votre nom (Détails compris) ou « vous » hors réplique', async () => {
     const mine = await page.$$eval('tr[data-krr-moi="1"]', (rs) => rs.map((r) => r.id));
-    assert.deepEqual(mine.sort(), ['r-attaque', 'r-dormir', 'r-entree', 'r-fouille', 'r-groupe-entree', 'r-groupe-sortie',
-      'r-oeuvre', 'r-rage', 'r-sortie', 'r-spectacle', 'r-tempete']);
+    assert.deepEqual(mine.sort(), ['r-attaque', 'r-batiment-entree', 'r-batiment-sortie', 'r-dormir', 'r-entree',
+      'r-exterieur', 'r-fouille', 'r-groupe-batiment', 'r-groupe-entree', 'r-oeuvre', 'r-rage', 'r-spectacle', 'r-tempete']);
     assert.equal(await page.$eval('#r-autre-entree', (r) => r.dataset.krrMoi), '0');
     assert.equal(await page.$eval('#r-tournee', (r) => r.dataset.krrMoi), 'effet', 'cité seulement dans les effets');
     assert.equal(await page.$eval('#r-public', (r) => r.dataset.krrMoi), '0', 'cité seulement parmi les spectateurs');
@@ -328,8 +328,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   await test('« Seulement moi » sans entrée vous concernant : message', async () => {
     const p = await openPage(() => {
       localStorage.setItem('krr-seulement-moi', '1');
-      ['r-tournee', 'r-fouille', 'r-spectacle', 'r-attaque', 'r-tempete', 'r-oeuvre', 'r-dormir', 'r-entree', 'r-sortie', 'r-rage',
-        'r-groupe-entree', 'r-groupe-sortie']
+      ['r-tournee', 'r-fouille', 'r-spectacle', 'r-attaque', 'r-tempete', 'r-oeuvre', 'r-dormir', 'r-entree', 'r-exterieur',
+        'r-batiment-sortie', 'r-batiment-entree', 'r-rage', 'r-groupe-entree', 'r-groupe-batiment']
         .forEach((id) => document.getElementById(id).remove());
     });
     assert.equal(await p.$eval('.krr-vide', (n) => !n.hidden && n.textContent), 'Aucun évènement de cette page ne vous concerne.');
@@ -409,9 +409,9 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await p.close();
   });
 
-  await test('déplacements : les miens et ceux du chef de groupe, sur une ligne seule', async () => {
+  await test('déplacements : pièces et extérieur, les miens et ceux du chef de groupe, pas les bâtiments', async () => {
     const moves = await page.$$eval('tr[data-krr-deplacement]', (rs) => rs.map((r) => r.id));
-    assert.deepEqual(moves, ['r-entree', 'r-sortie', 'r-groupe-entree', 'r-groupe-sortie']);
+    assert.deepEqual(moves, ['r-entree', 'r-exterieur', 'r-groupe-entree']);
   });
 
   await test('« Masquer les déplacements » : masque, compte, mémorisé', async () => {
@@ -422,15 +422,18 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     const label = () => p.$eval('.krr-moves', (b) => b.textContent);
     // Les deux premiers dépendent du réglage laissé par les tests précédents
     assert.deepEqual(await p.$$eval('.krr-global button', (bs) => bs.map((b) => b.textContent.replace(/^\S+ /, ''))),
-      ['tous les textes', 'tous les détails', 'les déplacements (4)']);
-    assert.equal(await label(), 'Masquer les déplacements (4)');
+      ['tous les textes', 'tous les détails', 'les déplacements (3)']);
+    assert.equal(await label(), 'Masquer les déplacements (3)');
     assert.equal(await hidden(p, 'r-entree'), false);
 
     await p.click('.krr-moves');
-    assert.equal(await label(), 'Afficher les déplacements (4)');
+    assert.equal(await label(), 'Afficher les déplacements (3)');
     assert.equal(await hidden(p, 'r-entree'), true);
-    assert.equal(await hidden(p, 'r-sortie'), true);
-    assert.equal(await hidden(p, 'r-groupe-sortie'), true);
+    assert.equal(await hidden(p, 'r-exterieur'), true);
+    assert.equal(await hidden(p, 'r-groupe-entree'), true);
+    assert.equal(await hidden(p, 'r-batiment-sortie'), false, 'sortie de bâtiment');
+    assert.equal(await hidden(p, 'r-batiment-entree'), false, 'entrée dans un bâtiment');
+    assert.equal(await hidden(p, 'r-groupe-batiment'), false, 'le chef de groupe sort du bâtiment');
     assert.equal(await hidden(p, 'r-rage'), false);
     assert.equal(await hidden(p, 'r-autre-entree'), false, 'déplacement de quelqu\'un hors du groupe');
     assert.equal(await hidden(p, 'r-arrivee'), false);
@@ -445,7 +448,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await p.click('ul.nav-tabs > li:first-child a');
 
     await p.click('.krr-moves');
-    assert.equal(await label(), 'Masquer les déplacements (4)');
+    assert.equal(await label(), 'Masquer les déplacements (3)');
     assert.equal(await hidden(p, 'r-entree'), false);
     assert.equal(await p.evaluate(() => localStorage.getItem('krr-sans-deplacements')), '0');
     await p.close();
@@ -462,7 +465,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       return getComputedStyle(row).display;
     });
     assert.equal(display, 'none');
-    assert.equal(await p.$eval('.krr-moves', (b) => b.textContent), 'Afficher les déplacements (5)');
+    assert.equal(await p.$eval('.krr-moves', (b) => b.textContent), 'Afficher les déplacements (4)');
     await p.evaluate(() => localStorage.setItem('krr-sans-deplacements', '0'));
     await p.close();
   });
@@ -471,7 +474,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     const p = await openPage(() => {
       localStorage.setItem('krr-sans-deplacements', '1');
       document.querySelectorAll('tr[id^="r-"]').forEach((r) => {
-        if (!['r-head', 'r-entree', 'r-sortie', 'r-fiche'].includes(r.id)) r.remove();
+        if (!['r-head', 'r-entree', 'r-exterieur', 'r-fiche'].includes(r.id)) r.remove();
       });
     });
     assert.equal(await p.$$eval('.krr-moves', (bs) => bs.length), 1, 'bouton présent sans rien à replier');

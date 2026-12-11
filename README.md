@@ -1,6 +1,6 @@
 # 🧹 Kraland – Rapport épuré
 
-![Version](https://img.shields.io/badge/Version-1.5.2-blue)
+![Version](https://img.shields.io/badge/Version-1.5.3-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer le script](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
 [![Author: Th3rD](https://img.shields.io/badge/github-Th3rdMan-181717?logo=github)](https://github.com/Th3rdMan)
@@ -28,7 +28,8 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
   Le nom est lu dans le menu déroulant des personnages. « Rapport » réaffiche tout, et le choix est mémorisé.
 
 - 🚪 **Masquer les déplacements**  
-  Un bouton cache les lignes « Vous êtes entré dans le bureau. », « Vous êtes sorti du bâtiment… », ainsi que les déplacements du chef de ton groupe (« X, qui dirige votre groupe, est entrée dans le commerce. »), et affiche leur nombre. Une ligne où il se passe autre chose reste visible. Le choix est mémorisé, et vaut aussi dans **Seulement moi**.
+  Un bouton cache les changements de pièce (« Vous êtes entré dans le bureau. », « Vous êtes allé à l’extérieur. »), les tiens et ceux du chef de ton groupe (« X, qui dirige votre groupe, est entrée dans le commerce. »), et affiche leur nombre.  
+  Les entrées et sorties de bâtiment restent affichées, comme toute ligne où il se passe autre chose. Le choix est mémorisé, et vaut aussi dans **Seulement moi**.
 
 - ↕️ **Tout déplier, tout replier**  
   **Déplier tous les textes** et **Déplier tous les détails** ouvrent ou ferment tout d’un coup. Le choix est mémorisé pour les pages suivantes.
@@ -70,7 +71,7 @@ Une entrée sans texte ni détails n’est pas modifiée.
 ## ⚠️ Limites connues
 
 - Les règles de découpage viennent de captures d’écran et d’une page du rapport : tous les types d’évènements n’ont pas été vus.
-- Seuls « Vous êtes entré / sorti… » et « X, qui dirige votre groupe, est entré / sorti… » comptent comme déplacements : ce sont les seules formes vues jusqu’ici. Les déplacements des autres restent affichés.
+- Comptent comme déplacements : « entré dans… », « sorti du… » et « allé à l’extérieur », pour toi ou pour le chef de ton groupe, sauf s’il s’agit d’un bâtiment. Ce sont les seules formes vues jusqu’ici. Les déplacements des autres restent affichés.
 - Le filtre reconnaît des mots, pas le sens. Un surnom, un prénom seul ou « les occupants du commerce » ne sont pas reconnus, et « rendez-vous » compte comme « vous ».
 - Comme le script est actif sur tout le site, un autre tableau `table-condensed` dont les lignes commencent par une date `jj/mm (hh:mm)` serait replié lui aussi.
 
@@ -93,7 +94,7 @@ Une entrée mal découpée ou mal filtrée ? Copie son HTML (clic droit sur l’
 1. Ouvre ton rapport sur Kraland : chaque entrée n’affiche plus que la date et l’action.
 2. Clique sur **▸ Texte** ou **▸ Détails (N)** pour déplier une entrée, ou sur les boutons du haut pour tout déplier.
 3. Clique sur l’onglet **Seulement moi** pour ne garder que ce qui te concerne ; **Rapport** réaffiche tout.
-4. Clique sur **Masquer les déplacements** pour cacher tes entrées et sorties de pièces et de bâtiments.
+4. Clique sur **Masquer les déplacements** pour cacher les changements de pièce ; les entrées et sorties de bâtiment restent affichées.
 
 ![Aperçu du rapport replié](apercu.png)
 

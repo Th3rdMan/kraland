@@ -206,7 +206,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   await test('« Déplier tous les détails » : appliqué partout et mémorisé', async () => {
     await page.click('.krr-all[data-krr-kind="details"]');
     const shown = await page.$$eval('.krr-details', (ps) => ps.map((p) => getComputedStyle(p).display !== 'none'));
-    assert.equal(shown.length, 5);
+    assert.equal(shown.length, 7);
     assert.equal(shown.every(Boolean), true);
     assert.equal(await page.$eval('.krr-all[data-krr-kind="details"]', (b) => b.textContent), 'Replier tous les détails');
 
@@ -281,8 +281,10 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
 
   await test('repérage : votre nom (Détails compris) ou « vous » hors réplique', async () => {
     const mine = await page.$$eval('tr[data-krr-moi="1"]', (rs) => rs.map((r) => r.id));
-    assert.deepEqual(mine.sort(), ['r-attaque', 'r-fouille', 'r-spectacle', 'r-tempete', 'r-tournee']);
+    assert.deepEqual(mine.sort(), ['r-attaque', 'r-dormir', 'r-fouille', 'r-oeuvre', 'r-spectacle', 'r-tempete', 'r-tournee']);
     assert.equal(await page.$eval('#r-discours', (r) => r.dataset.krrMoi), '0');
+    assert.equal(await page.$eval('#r-piece', (r) => r.dataset.krrMoi), '0', '« (dans la même pièce que vous) »');
+    assert.equal(await page.$eval('#r-imbrique', (r) => r.dataset.krrMoi), '0', 'réplique imbriquée');
     assert.equal(await page.$eval('#r-homonyme', (r) => r.dataset.krrMoi), '0');
   });
 
@@ -316,7 +318,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   await test('« Seulement moi » sans entrée vous concernant : message', async () => {
     const p = await openPage(() => {
       localStorage.setItem('krr-seulement-moi', '1');
-      ['r-tournee', 'r-fouille', 'r-spectacle', 'r-attaque', 'r-tempete'].forEach((id) => document.getElementById(id).remove());
+      ['r-tournee', 'r-fouille', 'r-spectacle', 'r-attaque', 'r-tempete', 'r-oeuvre', 'r-dormir'].forEach((id) => document.getElementById(id).remove());
     });
     assert.equal(await p.$eval('.krr-vide', (n) => !n.hidden && n.textContent), 'Aucun évènement de cette page ne vous concerne.');
     await p.click('ul.nav-tabs > li:first-child a');
@@ -388,6 +390,36 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await p.click('.krr-all-moi');
     assert.equal(await hidden(p, 'r-arrivee'), true);
     assert.equal(await hidden(p, 'r-attaque'), false);
+    await p.close();
+  });
+
+  await test('bilan chiffré « [PM] -10 » : dans Détails, pas dans Texte', async () => {
+    const labels = async (id) => (await buttons(page, id)).map((b) => b.slice(2));
+    assert.deepEqual(await labels('r-oeuvre'), ['Détails (1)']);
+    assert.equal(await page.$eval('#r-oeuvre .krr-details', (n) => n.textContent.trim()), '[PM] -10');
+    assert.equal(await page.$$eval('#r-oeuvre td:last-child > .text-muted', (ns) => ns.length), 0, 'pas de bloc vide laissé');
+    assert.deepEqual(await labels('r-dormir'), ['Texte', 'Détails (4)']);
+    assert.equal(await page.$eval('#r-dormir .krr-text', (n) => n.textContent.trim()), '« Bonsoir ! »');
+    assert.match(await page.$eval('#r-dormir .krr-details', (n) => n.textContent), /\[CT\] \+20:00/);
+  });
+
+  await test('menu du personnage : <select name="top">, même avec un autre menu avant les onglets', async () => {
+    const p = await openPage(() => {
+      const leurre = document.createElement('select');
+      leurre.innerHTML = '<option selected>Tri par date</option>';
+      document.getElementById('myTab').before(leurre);
+    });
+    assert.match(await p.$eval('.krr-moi-tab a', (a) => a.title), /citant Gaspard Tournesol$/);
+    await p.close();
+  });
+
+  await test('onglet « Seulement moi » : lien vers la page elle-même malgré <base>', async () => {
+    const p = await openPage(() => {
+      const base = document.createElement('base');
+      base.href = 'http://exemple.invalid/';
+      document.head.prepend(base);
+    });
+    assert.equal(await p.$eval('.krr-moi-tab a', (a) => a.href), url + '#');
     await p.close();
   });
 

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Rapport (page de test reconstituée)</title>
-<!-- Page reconstituée à partir d’une capture d’écran du rapport : ce n’est pas le HTML réel de kraland.org.
-     Noms et textes inventés. -->
+<!-- Page reconstituée : structure relevée sur le rapport de kraland.org (menu, onglets, lignes,
+     bilans « text-muted mini »), noms et textes inventés. -->
 <style>
   body { font-family: sans-serif; background: #fff; }
   table { border-collapse: collapse; width: 100%; }
@@ -16,10 +16,15 @@
 <!-- Table sans rapport avec les évènements : le script ne doit pas y toucher. -->
 <table id="autre"><tr id="r-autre"><td>10/12</td><td>Agenda<br>Réunion du conseil</td></tr></table>
 <div id="content">
-<select id="perso"><option>Ophélie Durand</option><option selected>Gaspard Tournesol</option></select>
-<ul class="nav nav-tabs">
+<div class="bg-primary"><form><select id="perso" name="top" class="form-control">
+<optgroup label="Personnage">
+<option value="ophelie-durand-1">Ophélie Durand</option>
+<option value="gaspard-tournesol-2" selected>Gaspard Tournesol</option>
+</optgroup>
+</select></form></div>
+<ul id="myTab" class="nav nav-tabs">
   <li class="active"><a href="#rapport"><i class="fa fa-star"></i> Rapport</a></li>
-  <li><a href="#combats"><i class="fa fa-hand-rock-o"></i> Combats</a></li>
+  <li><a href="#combats"><i class="fa fa-fist-raised"></i> Combats</a></li>
 </ul>
 <table class="table table-condensed">
   <tr id="r-head"><th>Date</th><th>Évènement</th></tr>
@@ -58,6 +63,12 @@ Et si je me retrouve ici, c&#39;est par pur hasard ! <img src="data:image/gif;ba
   <tr id="r-discours"><td>10/12 (17:25)</td><td>Hector Lune a dit à tous ceux présents : « Je vous salue tous ! »</td></tr>
   <tr id="r-attaque"><td>10/12 (17:20)</td><td>Igor de Valbrume vous a attaqué.</td></tr>
   <tr id="r-tempete"><td>10/12 (17:18)</td><td>Une tempête s&#39;abat sur la zone.<br>Vous perdez 2 points de vie.</td></tr>
+  <tr id="r-piece" class="bg-info" style="font-weight: bold;"><td>10/12 (17:14)</td><td>Hector Lune a dit à Lina Cœurdor (dans la même pièce que vous) :« Bonjour ! »</td></tr>
+  <tr id="r-imbrique"><td>10/12 (17:13)</td><td>Lina Cœurdor a dit à  tous ceux présents :« Il m&#39;a dit « bonjour » et vous a salués. »</td></tr>
+  <tr id="r-oeuvre"><td>10/12 (17:12)
+    <span data-toggle="tooltip" data-placement="bottom" class="text-primary" title="84/75%"><i class="fas fa-percentage"></i></span>
+    </td><td>Vous avez achevé l&#39;œuvre Sculpture « Le Penseur » (la qualité baisse de 1%).<div class="text-muted mini"><br>[PM] -10</div></td></tr>
+  <tr id="r-dormir"><td>10/12 (17:11)</td><td>Vous avez dormi. Vous payez 13 Co comme taxe foncière. Vos antennes grésillent et vous percevez ces mots :« Bonsoir ! »<div class="text-muted mini">[CT] +20:00 [PV] +0 [PM] +6 [Co] 342 - 13 =  329</div></td></tr>
   <tr id="r-homonyme"><td>10/12 (17:15)</td><td>Gaspard Tournesolier est arrivé dans la zone.</td></tr>
   <tr id="r-courte"><td>10/12 (17:40)</td><td>Ophélie Durand a acheté trois objets (Pain, Vin, Fromage).</td></tr>
 </table>

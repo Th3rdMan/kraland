@@ -32,6 +32,10 @@
   const LIST_ITEM_MAX = 40;
   // « vous », « votre », « vos » hors réplique : l'évènement vous concerne.
   const SECOND_PERSON_RE = /(^|[^\p{L}])(vous|votre|vos)(?!\p{L})/iu;
+  // « (dans la même pièce que vous) » dit seulement où vous êtes, pas que l'action vous vise.
+  const PRESENCE_RE = /\(\s*dans\s[^()]*\sque\s+vous\s*\)/giu;
+  // Bilan chiffré de Kraland sous l'évènement : « [PM] -10 », « [Co] 342 - 13 = 329 ».
+  const STAT_RE = /\[[^\]]+\]/g;
   // Enveloppes qu'on peut supprimer si elles deviennent vides après découpage
   // (seulement sans classe : <i class="fa …"> vide est une icône).
   const WRAPPERS = new Set(['B', 'STRONG', 'I', 'EM', 'SPAN', 'FONT', 'U', 'SMALL', 'P', 'DIV']);
@@ -136,10 +140,15 @@
     const effectCount = lists.reduce((n, l) => n + l.querySelectorAll(':scope > li').length, 0);
     lists.forEach((l) => l.remove());
 
+    // Le bilan chiffré est un détail, pas du texte : on le sort avant de chercher le texte.
+    const stats = statBlocks(cell);
+    const statCount = stats.reduce((n, s) => n + Math.max(1, (s.textContent.match(STAT_RE) || []).length), 0);
+    stats.forEach((s) => s.remove());
+
     const textFragment = extractText(cell);
     // Seulement dans l'action : une liste dans le texte est déjà repliée avec lui.
     const nameLists = extractLongLists(cell);
-    if (!lists.length && !textFragment && !nameLists.length) return false;
+    if (!lists.length && !textFragment && !nameLists.length && !stats.length) return false;
 
     trimEdge(cell, 'end');
     const id = ++uid;
@@ -153,7 +162,7 @@
       bar.appendChild(toggleButton('text', panel.id, 'Texte'));
       panels.push(panel);
     }
-    if (lists.length || nameLists.length) {
+    if (lists.length || nameLists.length || stats.length) {
       const panel = el('div', 'krr-panel krr-details');
       panel.id = 'krr-details-' + id;
       for (const { fragment } of nameLists) {
@@ -164,7 +173,11 @@
         panel.appendChild(block);
       }
       lists.forEach((l) => panel.appendChild(l));
-      const count = effectCount + nameLists.reduce((n, l) => n + l.count, 0);
+      stats.forEach((s) => {
+        trimEdge(s, 'start');
+        panel.appendChild(s);
+      });
+      const count = effectCount + statCount + nameLists.reduce((n, l) => n + l.count, 0);
       bar.appendChild(toggleButton('details', panel.id, 'Détails (' + count + ')'));
       panels.push(panel);
     }
@@ -182,6 +195,15 @@
   function effectLists(cell) {
     return [...cell.querySelectorAll('ul, ol')].filter((l) => {
       const outer = l.parentElement.closest('ul, ol, blockquote');
+      return !(outer && cell.contains(outer));
+    });
+  }
+
+  // Bilans chiffrés (<div class="text-muted mini">) de premier niveau, hors citations.
+  function statBlocks(cell) {
+    return [...cell.querySelectorAll('.text-muted.mini')].filter((d) => {
+      if (!d.textContent.trim()) return false;
+      const outer = d.parentElement.closest('.text-muted.mini, blockquote');
       return !(outer && cell.contains(outer));
     });
   }
@@ -443,27 +465,42 @@
     return null;
   }
 
-  // Nom du personnage actif : l'option choisie dans le menu déroulant placé au-dessus des onglets.
+  // Nom du personnage actif : l'option choisie dans le menu déroulant au-dessus des onglets
+  // (<select name="top"> sur Kraland). À défaut, le dernier menu avant les onglets.
   function characterName(tabsFound) {
-    let selects = [...document.querySelectorAll('select')];
-    if (tabsFound) {
-      selects = selects.filter((s) => s.compareDocumentPosition(tabsFound.list) & Node.DOCUMENT_POSITION_FOLLOWING);
+    let select = document.querySelector('select[name="top"]');
+    if (!select) {
+      let selects = [...document.querySelectorAll('select')];
+      if (tabsFound) {
+        selects = selects.filter((s) => s.compareDocumentPosition(tabsFound.list) & Node.DOCUMENT_POSITION_FOLLOWING);
+      }
+      select = tabsFound ? selects[selects.length - 1] : selects[0];
     }
-    const select = tabsFound ? selects[selects.length - 1] : selects[0];
     const option = select && select.selectedOptions[0];
     const name = option ? option.textContent.replace(/\s+/g, ' ').trim() : '';
     return name.length >= 2 ? name : null;
   }
 
   // Votre nom n'importe où dans l'entrée (effets et listes compris), ou la 2ᵉ personne
-  // ailleurs que dans une réplique ou une citation (« je vous salue » s'adresse à tout le monde).
+  // ailleurs que dans une réplique ou une citation (« je vous salue » s'adresse à tout le monde)
+  // et que dans « (dans la même pièce que vous) ».
   // Le récit replié dans « Texte » compte : « Une tempête éclate. Vous perdez 2 PdV. »
   function concernsMe(cell) {
     const clone = cell.cloneNode(true);
     clone.querySelectorAll('.krr-bar, .krr-compte').forEach((n) => n.remove());
     if (myNameRe && myNameRe.test(clone.textContent)) return true;
     clone.querySelectorAll('blockquote').forEach((n) => n.remove());
-    return SECOND_PERSON_RE.test(clone.textContent.replace(/«[^»]*(»|$)/g, ''));
+    return SECOND_PERSON_RE.test(withoutQuotes(clone.textContent).replace(PRESENCE_RE, ' '));
+  }
+
+  // Retire les répliques « … », imbriquées comprises ; une réplique non refermée court jusqu'au bout.
+  function withoutQuotes(text) {
+    let previous;
+    do {
+      previous = text;
+      text = text.replace(/«[^«»]*»/g, ' ');
+    } while (text !== previous);
+    return text.replace(/«[\s\S]*$/, ' ');
   }
 
   function onlyMeTitle() {
@@ -479,7 +516,8 @@
     const link = document.createElement('a');
     const model = tabs.rapport.querySelector('a');
     if (model) link.className = model.className.replace(/\bactive\b/g, '').trim();
-    link.href = '#';
+    // Adresse complète : la page a une balise <base>, « # » mènerait à l'accueil du site.
+    link.href = location.href.replace(/#.*$/, '') + '#';
     link.setAttribute('role', 'button');
     link.title = onlyMeTitle();
     link.append(el('i', 'fa fa-user'), ' Seulement moi');

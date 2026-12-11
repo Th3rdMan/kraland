@@ -9,11 +9,11 @@ Fichier : [`rapport-repliable.user.js`](rapport-repliable.user.js)
 Sur le rapport d'évènements d'un personnage (`kraland.org/report`), chaque entrée n'affiche plus que sa date et l'action. Le reste se déplie à la demande :
 
 - **▸ Texte** : ce que dit ou écrit le personnage, s'il y en a ;
-- **▸ Détails (N)** : la liste à puces des effets (par exemple qui a apprécié la tournée) et les longues listes de noms (par exemple les spectateurs d'un spectacle), avec le nombre d'éléments.
+- **▸ Détails (N)** : la liste à puces des effets (par exemple qui a apprécié la tournée), le bilan chiffré (`[PM] -10`, `[Co] 342 - 13 = 329`) et les longues listes de noms (par exemple les spectateurs d'un spectacle), avec le nombre d'éléments.
 
 Les boutons reprennent le style des boutons du site et suivent donc le thème choisi. Si la page ne fournit pas ce style, ils prennent un style neutre.
 
-L'onglet **Seulement moi**, ajouté entre « Rapport » et « Combats », ne garde que les entrées qui vous concernent : celles qui citent votre personnage (y compris dans les effets et les listes de noms) et celles écrites à la 2ᵉ personne (« vous », « votre », « vos ») ailleurs que dans une réplique. Le nom du personnage est lu dans le menu déroulant au-dessus des onglets. L'onglet « Rapport » réaffiche tout ; le choix est mémorisé.
+L'onglet **Seulement moi**, ajouté entre « Rapport » et « Combats », ne garde que les entrées qui vous concernent : celles qui citent votre personnage (y compris dans les effets et les listes de noms) et celles écrites à la 2ᵉ personne (« vous », « votre », « vos ») ailleurs que dans une réplique. « (dans la même pièce que vous) » ne compte pas : cela dit seulement que vous étiez là. Le nom du personnage est lu dans le menu déroulant au-dessus des onglets. L'onglet « Rapport » réaffiche tout ; le choix est mémorisé.
 
 Au-dessus du rapport, **Déplier tous les textes** et **Déplier tous les détails** ouvrent ou ferment tout d'un coup. Ce choix est mémorisé dans le navigateur et s'applique aux pages suivantes. Le script traite aussi les entrées ajoutées pendant le défilement, par exemple par le script Eleven.
 
@@ -28,18 +28,18 @@ Au-dessus du rapport, **Déplier tous les textes** et **Déplier tous les détai
 
 Le script traite les lignes du tableau du rapport (`table.table-condensed`, ou toutes les tables de la page s'il n'y en a aucune) dont la première cellule contient une date (`10/12 (18:27)`). Dans la dernière cellule :
 
-- les **listes à puces** (effets) vont dans Détails ;
+- les **listes à puces** (effets) et le **bilan chiffré** (`<div class="text-muted mini">`) vont dans Détails ;
 - une **énumération entre parenthèses** d'au moins 6 éléments séparés par des virgules va aussi dans Détails, et l'action affiche à sa place leur nombre : « applaudi (147 noms) » ; les énumérations plus courtes, comme « (Jus de Fruit) », restent en place ;
 - le **texte** commence au premier de ces repères, s'il reste une action avant : la réplique `: « …`, une citation (`blockquote`), ou un retour à la ligne ;
 - tout ce qui précède reste visible, et les deux boutons se placent juste après.
 
 Une entrée sans texte ni détails n'est pas modifiée.
 
-Ces règles ont été écrites à partir d'une capture d'écran, pas du HTML réel du site. Si une entrée est mal découpée, copier son HTML (clic droit sur l'entrée → Inspecter → sur la ligne `<tr>` : Copy → Copy outerHTML) et ouvrir une issue avec.
+Ces règles ont été écrites à partir de captures d'écran et d'une page du rapport ; tous les types d'évènements n'ont pas été vus. Si une entrée est mal découpée, copier son HTML (clic droit sur l'entrée → Inspecter → sur la ligne `<tr>` : Copy → Copy outerHTML) et ouvrir une issue avec.
 
 ### Tests
 
-Les tests tournent sur une page reconstituée (`test/fixture-rapport.html`, noms et textes inventés) :
+Les tests tournent sur une page reconstituée (`test/fixture-rapport.html` : structure relevée sur le site, noms et textes inventés) :
 
 ```bash
 npm install

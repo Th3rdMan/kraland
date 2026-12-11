@@ -105,7 +105,7 @@
     if (classified.get(row) === size) return;
     classified.set(row, size);
     if (row.dataset.krr === '1' || isEventRow(row)) {
-      row.dataset.krrMoi = concernsMe(row.cells[row.cells.length - 1]) ? '1' : '0';
+      row.dataset.krrMoi = concernsMe(row.cells[row.cells.length - 1]);
     } else {
       delete row.dataset.krrMoi;
     }
@@ -481,13 +481,28 @@
     return name.length >= 2 ? name : null;
   }
 
-  // Votre nom n'importe où dans l'entrée (effets et listes compris), ou la 2ᵉ personne
-  // ailleurs que dans une réplique ou une citation (« je vous salue » s'adresse à tout le monde)
-  // et que dans « (dans la même pièce que vous) ».
-  // Le récit replié dans « Texte » compte : « Une tempête éclate. Vous perdez 2 PdV. »
+  // '1'     : l'action ou son texte vous concerne ;
+  // 'effet' : vous n'apparaissez que dans la liste des effets (la tournée d'un autre, par exemple) :
+  //           « Seulement moi » n'en garde que votre ligne et le bilan chiffré ;
+  // '0'     : rien, ou seulement votre nom dans une longue liste (les spectateurs d'un autre).
   function concernsMe(cell) {
     const clone = cell.cloneNode(true);
-    clone.querySelectorAll('.krr-bar, .krr-compte').forEach((n) => n.remove());
+    clone.querySelectorAll('.krr-bar, .krr-compte, .krr-details').forEach((n) => n.remove());
+    if (mentionsMe(clone)) return '1';
+    let found = false;
+    cell.querySelectorAll('.krr-details > ul > li, .krr-details > ol > li').forEach((li) => {
+      const mine = mentionsMe(li);
+      li.classList.toggle('krr-moi', mine);
+      found = found || mine;
+    });
+    return found ? 'effet' : '0';
+  }
+
+  // Votre nom, ou la 2ᵉ personne ailleurs que dans une réplique ou une citation (« je vous
+  // salue » s'adresse à tout le monde) et que dans « (dans la même pièce que vous) ».
+  // Le récit replié dans « Texte » compte : « Une tempête éclate. Vous perdez 2 PdV. »
+  function mentionsMe(node) {
+    const clone = node.cloneNode(true);
     if (myNameRe && myNameRe.test(clone.textContent)) return true;
     clone.querySelectorAll('blockquote').forEach((n) => n.remove());
     return SECOND_PERSON_RE.test(withoutQuotes(clone.textContent).replace(PRESENCE_RE, ' '));
@@ -555,7 +570,7 @@
   function updateNotice() {
     let notice = document.querySelector('.krr-vide');
     const rows = document.querySelectorAll('tr[data-krr-moi]');
-    const empty = onlyMe && rows.length > 0 && !document.querySelector('tr[data-krr-moi="1"]');
+    const empty = onlyMe && rows.length > 0 && !document.querySelector('tr[data-krr-moi="1"], tr[data-krr-moi="effet"]');
     if (!empty) {
       if (notice) notice.hidden = true;
       return;
@@ -649,6 +664,11 @@
       .krr-liste { margin-bottom: .3em; }
       .krr-compte { font-style: italic; opacity: .8; }
       .krr-seulement-moi tr[data-krr-moi="0"] { display: none; }
+      .krr-seulement-moi tr[data-krr-moi="effet"] .krr-details { display: block; }
+      .krr-seulement-moi tr[data-krr-moi="effet"] .krr-details > ul > li:not(.krr-moi),
+      .krr-seulement-moi tr[data-krr-moi="effet"] .krr-details > ol > li:not(.krr-moi),
+      .krr-seulement-moi tr[data-krr-moi="effet"] .krr-liste,
+      .krr-seulement-moi tr[data-krr-moi="effet"] .krr-btn[data-krr-kind="details"] { display: none; }
       .krr-vide { margin: .4em 0; font-style: italic; opacity: .8; }
       .krr-global { display: flex; flex-wrap: wrap; gap: .4em; margin: .4em 0; }
 

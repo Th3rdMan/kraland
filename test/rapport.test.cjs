@@ -206,7 +206,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   await test('« Déplier tous les détails » : appliqué partout et mémorisé', async () => {
     await page.click('.krr-all[data-krr-kind="details"]');
     const shown = await page.$$eval('.krr-details', (ps) => ps.map((p) => getComputedStyle(p).display !== 'none'));
-    assert.equal(shown.length, 7);
+    assert.equal(shown.length, 8);
     assert.equal(shown.every(Boolean), true);
     assert.equal(await page.$eval('.krr-all[data-krr-kind="details"]', (b) => b.textContent), 'Replier tous les détails');
 
@@ -281,7 +281,9 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
 
   await test('repérage : votre nom (Détails compris) ou « vous » hors réplique', async () => {
     const mine = await page.$$eval('tr[data-krr-moi="1"]', (rs) => rs.map((r) => r.id));
-    assert.deepEqual(mine.sort(), ['r-attaque', 'r-dormir', 'r-fouille', 'r-oeuvre', 'r-spectacle', 'r-tempete', 'r-tournee']);
+    assert.deepEqual(mine.sort(), ['r-attaque', 'r-dormir', 'r-fouille', 'r-oeuvre', 'r-spectacle', 'r-tempete']);
+    assert.equal(await page.$eval('#r-tournee', (r) => r.dataset.krrMoi), 'effet', 'cité seulement dans les effets');
+    assert.equal(await page.$eval('#r-public', (r) => r.dataset.krrMoi), '0', 'cité seulement parmi les spectateurs');
     assert.equal(await page.$eval('#r-discours', (r) => r.dataset.krrMoi), '0');
     assert.equal(await page.$eval('#r-piece', (r) => r.dataset.krrMoi), '0', '« (dans la même pièce que vous) »');
     assert.equal(await page.$eval('#r-imbrique', (r) => r.dataset.krrMoi), '0', 'réplique imbriquée');
@@ -295,11 +297,21 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await hidden(page, 'r-fouille'), false);
     assert.equal(await hidden(page, 'r-attaque'), false);
     assert.equal(await hidden(page, 'r-head'), false);
+    // Tournée d'un autre où vous êtes dans les effets : seulement votre ligne, déjà visible.
+    assert.equal(await hidden(page, 'r-tournee'), false);
+    assert.deepEqual(await page.$$eval('#r-tournee .krr-details li',
+      (lis) => lis.filter((li) => getComputedStyle(li).display !== 'none').map((li) => li.textContent)),
+    ['Gaspard Tournesol : C\'était délicieux et remonte le moral.']);
+    assert.equal(await isShown(page, '#r-tournee .krr-details'), true);
+    assert.equal(await isShown(page, '#r-tournee .krr-btn[data-krr-kind="details"]'), false);
+    assert.equal(await isShown(page, '#r-tournee .krr-btn[data-krr-kind="text"]'), true);
     assert.deepEqual(await page.$$eval('ul.nav-tabs > li', (lis) => lis.map((li) => li.classList.contains('active'))),
       [false, true, false]);
 
     await page.click('ul.nav-tabs > li:first-child a');
     assert.equal(await hidden(page, 'r-arrivee'), false);
+    assert.equal(await page.$$eval('#r-tournee .krr-details li', (lis) => lis.every((li) => getComputedStyle(li).display !== 'none')), true);
+    assert.equal(await isShown(page, '#r-tournee .krr-btn[data-krr-kind="details"]'), true);
     assert.deepEqual(await page.$$eval('ul.nav-tabs > li', (lis) => lis.map((li) => li.classList.contains('active'))),
       [true, false, false]);
     assert.equal(await page.evaluate(() => location.hash), '');

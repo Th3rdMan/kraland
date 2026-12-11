@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.4.2
+// @version      1.5.0
 // @description  Rapport d'évènements : l'action et sa date restent visibles, le texte et les détails (effets, longues listes de noms) se déplient avec deux boutons ; un onglet « Seulement moi » filtre ce qui vous concerne.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -22,6 +22,7 @@
   // Clés localStorage
   const STORE_KEY = 'krr-defauts';
   const ONLY_ME_KEY = 'krr-seulement-moi';
+  const MOVES_KEY = 'krr-sans-deplacements';
 
   // "X a dit : « ... »" : le texte commence au guillemet
   const QUOTE_RE = /:\s*«/;
@@ -35,6 +36,9 @@
   const SECOND_PERSON_RE = /(^|[^\p{L}])(vous|votre|vos)(?!\p{L})/iu;
   // "(dans la même pièce que vous)" dit juste qu'on était là
   const PRESENCE_RE = /\(\s*dans\s[^()]*\sque\s+vous\s*\)/giu;
+  // Déplacements : "Vous êtes entré dans le bureau.", "Vous êtes sorti du bâtiment X."
+  // Une seule phrase : s'il se passe autre chose sur la ligne, on la garde.
+  const MOVE_RE = /^Vous\s+êtes\s+(entré|sorti)e?s?\s[^.!?]*[.!?]?$/iu;
   // Bilan chiffré : [PM] -10, [Co] 342 - 13 = 329...
   const STAT_RE = /\[[^\]]+\]/g;
   // Balises supprimables si elles se retrouvent vides après découpage.
@@ -47,24 +51,25 @@
   const skipped = new WeakMap();
   const classified = new WeakMap();
 
-  // "Seulement moi" n'existe que sur la page Rapport
+  // "Seulement moi" et "Masquer les déplacements" n'existent que sur la page Rapport
   const tabs = reportTabs();
   const myName = characterName(tabs);
   const myNameRe = myName
     ? new RegExp('(^|[^\\p{L}])' + escapeRegExp(myName).replace(/ /g, '\\s+') + '(?!\\p{L})', 'iu')
     : null;
-  let onlyMe = tabs ? loadOnlyMe() : false;
+  let onlyMe = tabs ? loadFlag(ONLY_ME_KEY) : false;
+  let hideMoves = tabs ? loadFlag(MOVES_KEY) : false;
 
   injectStyle();
   addOnlyMeTab();
   scan();
-  applyOnlyMe();
+  applyFilters();
   // Le rapport peut changer après coup (défilement infini, scripts du site)
   let pending = false;
   new MutationObserver((mutations) => {
     if (mutations.every((m) => isOwnUi(m.target))) return;
     // Filtre actif : on classe tout de suite, sinon les lignes masquées clignotent
-    if (onlyMe) { scan(); return; }
+    if (onlyMe || hideMoves) { scan(); return; }
     if (pending) return;
     pending = true;
     setTimeout(() => { pending = false; scan(); }, 50);
@@ -88,8 +93,10 @@
       }
       if (tabs) classify(row);
     }
-    const anchor = document.querySelector('tr[data-krr="1"]');
+    // Sur le rapport, la barre sert aussi s'il n'y a rien à replier (que des déplacements)
+    const anchor = document.querySelector('tr[data-krr="1"]') || (tabs && document.querySelector('tr[data-krr-moi]'));
     if (anchor) ensureGlobalBar(anchor.closest('table'));
+    labelMoves();
     updateNotice();
   }
 
@@ -98,9 +105,14 @@
     if (classified.get(row) === size) return;
     classified.set(row, size);
     if (row.dataset.krr === '1' || isEventRow(row)) {
-      row.dataset.krrMoi = concernsMe(row.cells[row.cells.length - 1]);
+      const cell = row.cells[row.cells.length - 1];
+      row.dataset.krrMoi = concernsMe(cell);
+      // Une ligne repliée a du texte ou des détails : ce n'est pas qu'un déplacement
+      row.toggleAttribute('data-krr-deplacement',
+        row.dataset.krr !== '1' && MOVE_RE.test(cell.textContent.replace(/\s+/g, ' ').trim()));
     } else {
       delete row.dataset.krrMoi;
+      row.removeAttribute('data-krr-deplacement');
     }
   }
 
@@ -380,6 +392,14 @@
       setOnlyMe(!!mine && !onlyMe);
       return;
     }
+    if (e.target.closest('.krr-moves')) {
+      e.preventDefault();
+      e.stopPropagation();
+      hideMoves = !hideMoves;
+      saveFlag(MOVES_KEY, hideMoves);
+      applyFilters();
+      return;
+    }
     const btn = e.target.closest('.krr-btn, .krr-all');
     if (!btn) return;
     e.preventDefault();
@@ -407,7 +427,13 @@
       labelGlobal(btn);
       bar.appendChild(btn);
     }
+    if (tabs) {
+      const btn = el('button', 'krr-moves btn btn-default btn-sm');
+      btn.type = 'button';
+      bar.appendChild(btn);
+    }
     table.before(bar);
+    labelMoves();
   }
 
   function labelGlobal(btn) {
@@ -415,6 +441,16 @@
     btn.textContent = (open ? 'Replier tous les ' : 'Déplier tous les ') + btn.dataset.krrNoun;
     btn.setAttribute('aria-pressed', String(open));
     btn.classList.toggle('active', open);
+  }
+
+  function labelMoves() {
+    const btn = document.querySelector('.krr-moves');
+    if (!btn) return;
+    const count = document.querySelectorAll('tr[data-krr-deplacement]').length;
+    btn.textContent = (hideMoves ? 'Afficher' : 'Masquer') + ' les déplacements (' + count + ')';
+    btn.title = '« Vous êtes entré dans… », « Vous êtes sorti du… »';
+    btn.setAttribute('aria-pressed', String(hideMoves));
+    btn.classList.toggle('active', hideMoves);
   }
 
   // Onglets Rapport / Combats. La page Combats a les mêmes onglets, avec Combats actif :
@@ -508,12 +544,13 @@
 
   function setOnlyMe(on) {
     onlyMe = on;
-    try { localStorage.setItem(ONLY_ME_KEY, on ? '1' : '0'); } catch (_) {} // stockage bloqué : tant pis
-    applyOnlyMe();
+    saveFlag(ONLY_ME_KEY, on);
+    applyFilters();
   }
 
-  function applyOnlyMe() {
+  function applyFilters() {
     document.documentElement.classList.toggle('krr-seulement-moi', onlyMe);
+    document.documentElement.classList.toggle('krr-sans-deplacements', hideMoves);
     if (tabs) {
       const li = tabs.list.querySelector('.krr-moi-tab');
       const link = li.querySelector('a');
@@ -524,28 +561,37 @@
       const rapportLink = tabs.rapport.querySelector('a');
       if (rapportLink) rapportLink.classList.toggle('active', !onlyMe && tabs.activeLink);
     }
+    labelMoves();
     updateNotice();
   }
 
-  // Message quand le filtre vide la page
+  // Message quand les filtres vident la page
   function updateNotice() {
     let notice = document.querySelector('.krr-vide');
-    const rows = document.querySelectorAll('tr[data-krr-moi]');
-    const empty = onlyMe && rows.length > 0 && !document.querySelector('tr[data-krr-moi="1"], tr[data-krr-moi="effet"]');
-    if (!empty) {
+    const rows = [...document.querySelectorAll('tr[data-krr-moi]')];
+    const moves = rows.filter((r) => r.hasAttribute('data-krr-deplacement'));
+    const shown = (r) => !(hideMoves && moves.includes(r)) && !(onlyMe && r.dataset.krrMoi === '0');
+    if (!rows.length || rows.some(shown)) {
       if (notice) notice.hidden = true;
       return;
     }
     if (!notice) {
       notice = el('p', 'krr-vide');
-      notice.textContent = 'Aucun évènement de cette page ne vous concerne.';
       rows[0].closest('table').before(notice);
     }
+    // Un déplacement commence par "Vous" : s'il y en a, c'est tout ce qui restait
+    notice.textContent = hideMoves && moves.length
+      ? 'Rien d\'autre que des déplacements sur cette page.'
+      : 'Aucun évènement de cette page ne vous concerne.';
     notice.hidden = false;
   }
 
-  function loadOnlyMe() {
-    try { return localStorage.getItem(ONLY_ME_KEY) === '1'; } catch (_) { return false; }
+  function loadFlag(key) {
+    try { return localStorage.getItem(key) === '1'; } catch (_) { return false; }
+  }
+
+  function saveFlag(key, on) {
+    try { localStorage.setItem(key, on ? '1' : '0'); } catch (_) {} // stockage bloqué : tant pis
   }
 
   function escapeRegExp(text) {
@@ -612,6 +658,7 @@
     style.textContent = `
       .krr-bar { display: inline-flex; gap: .3em; margin-left: .4em; vertical-align: baseline; white-space: nowrap; }
       .krr-bar .btn, .krr-global .btn { margin: 0; }
+      .krr-global .krr-moves { margin-left: auto; }
       .krr-bar .btn:focus:not(:focus-visible), .krr-global .btn:focus:not(:focus-visible),
       .krr-moi-tab a:focus:not(:focus-visible) { outline: none; }
       .krr-panel { margin: .3em 0 .2em; }
@@ -626,18 +673,21 @@
       .krr-seulement-moi tr[data-krr-moi="effet"] .krr-details > ol > li:not(.krr-moi),
       .krr-seulement-moi tr[data-krr-moi="effet"] .krr-liste,
       .krr-seulement-moi tr[data-krr-moi="effet"] .krr-btn[data-krr-kind="details"] { display: none; }
+      .krr-sans-deplacements tr[data-krr-deplacement] { display: none; }
       .krr-vide { margin: .4em 0; font-style: italic; opacity: .8; }
       .krr-global { display: flex; flex-wrap: wrap; gap: .4em; margin: .4em 0; }
 
       /* Site sans Bootstrap */
-      .krr-sans-theme .krr-btn, .krr-sans-theme .krr-all {
+      .krr-sans-theme .krr-btn, .krr-sans-theme .krr-all, .krr-sans-theme .krr-moves {
         font: inherit; font-size: 85%; font-weight: normal; line-height: 1.3;
         padding: 0 .45em; border: 1px solid currentColor; border-radius: 3px;
         background: rgba(0, 0, 0, .08); color: inherit; cursor: pointer; opacity: .8;
       }
       .krr-sans-theme .krr-btn:hover, .krr-sans-theme .krr-btn:focus-visible,
-      .krr-sans-theme .krr-all:hover, .krr-sans-theme .krr-all:focus-visible { opacity: 1; }
-      .krr-sans-theme .krr-btn.active, .krr-sans-theme .krr-all.active { background: rgba(0, 0, 0, .2); }
+      .krr-sans-theme .krr-all:hover, .krr-sans-theme .krr-all:focus-visible,
+      .krr-sans-theme .krr-moves:hover, .krr-sans-theme .krr-moves:focus-visible { opacity: 1; }
+      .krr-sans-theme .krr-btn.active, .krr-sans-theme .krr-all.active,
+      .krr-sans-theme .krr-moves.active { background: rgba(0, 0, 0, .2); }
     `;
     document.head.appendChild(style);
     if (!siteStylesButtons()) document.documentElement.classList.add('krr-sans-theme');

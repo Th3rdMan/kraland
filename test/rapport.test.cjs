@@ -1,3 +1,4 @@
+// Tests du userscript sur test/fixture-rapport.html. Lancement : npm test
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -20,6 +21,7 @@ async function test(name, fn) {
   }
 }
 
+// Texte visible d'une cellule, sans les boutons ni les panneaux fermés
 const visibleText = (page, id) => page.$eval(`#${id} td:last-child`, (td) => {
   const clone = td.cloneNode(true);
   clone.querySelectorAll('.krr-bar, .krr-panel:not(.krr-open)').forEach((n) => n.remove());
@@ -43,6 +45,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   page.on('pageerror', (e) => errors.push(e));
 
   await page.goto(url);
+  // Rien ne doit être perdu ni dupliqué. On compare les caractères triés,
+  // car une longue liste de noms change de place (de l'action vers Détails).
   const chars = (s) => [...s.replace(/\s+/g, '')].sort().join('');
   const original = await page.$$eval('tr', (rows) => rows.map((r) => [r.id, r.cells[r.cells.length - 1].textContent]));
   await page.addScriptTag({ path: SCRIPT });
@@ -363,6 +367,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       };
       const other = add('r-ajout-autre', 'Lina Cœurdor est partie.');
       const mine = add('r-ajout-moi', 'Lina Cœurdor vous a salué.');
+      // L'observateur passe avant cette microtâche, donc avant l'affichage
       await new Promise((r) => queueMicrotask(r));
       return [getComputedStyle(other).display, getComputedStyle(mine).display];
     });

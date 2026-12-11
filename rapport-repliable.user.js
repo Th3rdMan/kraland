@@ -41,6 +41,8 @@
   // Lignes laissées telles quelles → longueur de leur texte à ce moment-là. Si leur contenu
   // change ensuite, elles sont réexaminées.
   const skipped = new WeakMap();
+  // Lignes classées pour « Seulement moi » → longueur de leur texte à ce moment-là.
+  const classified = new WeakMap();
 
   // « Seulement moi » : onglets du rapport, nom du personnage actif, filtre mémorisé.
   const tabs = reportTabs();
@@ -58,7 +60,10 @@
   // Les changements internes aux boutons ne relancent pas l'examen.
   let pending = false;
   new MutationObserver((mutations) => {
-    if (pending || mutations.every((m) => isOwnUi(m.target))) return;
+    if (mutations.every((m) => isOwnUi(m.target))) return;
+    // Filtre actif : classer tout de suite, avant que les nouvelles lignes s'affichent.
+    if (onlyMe) { scan(); return; }
+    if (pending) return;
     pending = true;
     setTimeout(() => { pending = false; scan(); }, 50);
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
@@ -70,20 +75,36 @@
 
   function scan() {
     for (const row of reportRows()) {
-      if (row.dataset.krr === '1') continue;
-      const size = row.textContent.length;
-      if (skipped.get(row) === size) continue;
-      const event = isEventRow(row);
-      if (event && enhance(row.cells[row.cells.length - 1])) {
-        row.dataset.krr = '1';
-        skipped.delete(row);
-      } else {
-        skipped.set(row, size);
+      if (row.dataset.krr !== '1') {
+        const size = row.textContent.length;
+        if (skipped.get(row) !== size) {
+          if (isEventRow(row) && enhance(row.cells[row.cells.length - 1])) {
+            row.dataset.krr = '1';
+            skipped.delete(row);
+          } else {
+            skipped.set(row, size);
+          }
+        }
       }
-      if (event) row.dataset.krrMoi = concernsMe(row.cells[row.cells.length - 1]) ? '1' : '0';
+      classify(row);
     }
-    if (document.querySelector('tr[data-krr="1"]')) ensureGlobalBar();
+    // Sans onglets reconnus, la barre porte le bouton « Seulement moi » : elle est utile
+    // même quand rien n'est à replier.
+    const anchor = document.querySelector('tr[data-krr="1"]') || (!tabs && document.querySelector('tr[data-krr-moi]'));
+    if (anchor) ensureGlobalBar(anchor.closest('table'));
     updateNotice();
+  }
+
+  // Classe (ou reclasse, si son texte a changé) une ligne pour « Seulement moi ».
+  function classify(row) {
+    const size = row.textContent.length;
+    if (classified.get(row) === size) return;
+    classified.set(row, size);
+    if (row.dataset.krr === '1' || isEventRow(row)) {
+      row.dataset.krrMoi = concernsMe(row.cells[row.cells.length - 1]) ? '1' : '0';
+    } else {
+      delete row.dataset.krrMoi;
+    }
   }
 
   // Le rapport est une table « table-condensed » (structure relevée dans le script Eleven).
@@ -373,9 +394,8 @@
 
   // Barre au-dessus du rapport : tout déplier ou tout replier. Le choix est mémorisé
   // et s'applique aux pages suivantes.
-  function ensureGlobalBar() {
+  function ensureGlobalBar(table) {
     if (document.querySelector('.krr-global')) return;
-    const table = document.querySelector('tr[data-krr="1"]').closest('table');
     const bar = el('div', 'krr-global');
     for (const [kind, noun] of [['text', 'textes'], ['details', 'détails']]) {
       const btn = el('button', 'krr-all btn btn-default btn-sm');
@@ -436,13 +456,14 @@
   }
 
   // Votre nom n'importe où dans l'entrée (effets et listes compris), ou la 2ᵉ personne
-  // ailleurs que dans une réplique (« je vous salue » s'adresse à tout le monde).
+  // ailleurs que dans une réplique ou une citation (« je vous salue » s'adresse à tout le monde).
+  // Le récit replié dans « Texte » compte : « Une tempête éclate. Vous perdez 2 PdV. »
   function concernsMe(cell) {
     const clone = cell.cloneNode(true);
     clone.querySelectorAll('.krr-bar, .krr-compte').forEach((n) => n.remove());
     if (myNameRe && myNameRe.test(clone.textContent)) return true;
-    clone.querySelectorAll('.krr-text, blockquote').forEach((n) => n.remove());
-    return SECOND_PERSON_RE.test(clone.textContent.replace(/«[^»]*»/g, ''));
+    clone.querySelectorAll('blockquote').forEach((n) => n.remove());
+    return SECOND_PERSON_RE.test(clone.textContent.replace(/«[^»]*(»|$)/g, ''));
   }
 
   function onlyMeTitle() {

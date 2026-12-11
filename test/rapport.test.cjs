@@ -281,7 +281,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
 
   await test('repérage : votre nom (Détails compris) ou « vous » hors réplique', async () => {
     const mine = await page.$$eval('tr[data-krr-moi="1"]', (rs) => rs.map((r) => r.id));
-    assert.deepEqual(mine.sort(), ['r-attaque', 'r-fouille', 'r-spectacle', 'r-tournee']);
+    assert.deepEqual(mine.sort(), ['r-attaque', 'r-fouille', 'r-spectacle', 'r-tempete', 'r-tournee']);
     assert.equal(await page.$eval('#r-discours', (r) => r.dataset.krrMoi), '0');
     assert.equal(await page.$eval('#r-homonyme', (r) => r.dataset.krrMoi), '0');
   });
@@ -316,7 +316,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   await test('« Seulement moi » sans entrée vous concernant : message', async () => {
     const p = await openPage(() => {
       localStorage.setItem('krr-seulement-moi', '1');
-      ['r-tournee', 'r-fouille', 'r-spectacle', 'r-attaque'].forEach((id) => document.getElementById(id).remove());
+      ['r-tournee', 'r-fouille', 'r-spectacle', 'r-attaque', 'r-tempete'].forEach((id) => document.getElementById(id).remove());
     });
     assert.equal(await p.$eval('.krr-vide', (n) => !n.hidden && n.textContent), 'Aucun évènement de cette page ne vous concerne.');
     await p.click('ul.nav-tabs > li:first-child a');
@@ -340,6 +340,54 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await p.$eval('.krr-all-moi', (b) => b.classList.contains('active')), true);
     await p.click('.krr-all-moi');
     assert.equal(await hidden(p, 'r-arrivee'), false);
+    await p.close();
+  });
+
+  await test('« vous » dans le récit replié sous « Texte » : vous concerne', async () => {
+    assert.match(await page.$eval('#r-tempete .krr-text', (n) => n.textContent), /Vous perdez/);
+    assert.equal(await page.$eval('#r-tempete', (r) => r.dataset.krrMoi), '1');
+  });
+
+  await test('entrée modifiée après coup : reclassée', async () => {
+    const p = await openPage();
+    assert.equal(await p.$eval('#r-cri', (r) => r.dataset.krr + r.dataset.krrMoi), '10');
+    await p.$eval('#r-cri td:last-child', (td) => td.append(' (pour Gaspard Tournesol)'));
+    await p.waitForFunction(() => document.getElementById('r-cri').dataset.krrMoi === '1');
+    await p.close();
+  });
+
+  await test('filtre actif : une entrée ajoutée est classée avant affichage', async () => {
+    const p = await openPage(() => localStorage.setItem('krr-seulement-moi', '1'));
+    const state = await p.evaluate(async () => {
+      const add = (id, text) => {
+        const row = document.querySelector('#r-courte').cloneNode(true);
+        row.id = id;
+        row.cells[1].textContent = text;
+        document.querySelector('#r-courte').after(row);
+        return row;
+      };
+      const other = add('r-ajout-autre', 'Lina Cœurdor est partie.');
+      const mine = add('r-ajout-moi', 'Lina Cœurdor vous a salué.');
+      // Les observateurs passent avant cette tâche-ci, donc avant tout affichage.
+      await new Promise((r) => queueMicrotask(r));
+      return [getComputedStyle(other).display, getComputedStyle(mine).display];
+    });
+    assert.deepEqual(state, ['none', 'table-row']);
+    await p.close();
+  });
+
+  await test('onglets introuvables, rien à replier : bouton « Seulement moi » quand même', async () => {
+    const p = await openPage(() => {
+      localStorage.setItem('krr-seulement-moi', '0');
+      document.querySelector('ul.nav-tabs').remove();
+      document.querySelectorAll('table.table-condensed tr').forEach((r) => {
+        if (!['r-head', 'r-arrivee', 'r-attaque'].includes(r.id)) r.remove();
+      });
+    });
+    assert.equal(await p.$$eval('tr[data-krr="1"]', (rs) => rs.length), 0);
+    await p.click('.krr-all-moi');
+    assert.equal(await hidden(p, 'r-arrivee'), true);
+    assert.equal(await hidden(p, 'r-attaque'), false);
     await p.close();
   });
 

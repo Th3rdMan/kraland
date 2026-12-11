@@ -392,7 +392,7 @@
         const link = rapport.querySelector('a');
         const activeLi = rapport.classList.contains('active');
         const activeLink = !!(link && link.classList.contains('active'));
-        if (!activeLi && !activeLink) return null;
+        if (!activeLi && !activeLink) continue;
         return { list, rapport, activeLi, activeLink };
       }
     }

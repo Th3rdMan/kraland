@@ -261,6 +261,88 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await other.close();
   });
 
+  // ------------------------------------------------------------ « Seulement moi »
+  const hidden = (pg, id) => pg.$eval(`#${id}`, (r) => getComputedStyle(r).display === 'none');
+  const openPage = async (setup) => {
+    const p = await context.newPage();
+    p.on('pageerror', (e) => errors.push(e));
+    await p.goto(url);
+    if (setup) await p.evaluate(setup);
+    await p.addScriptTag({ path: SCRIPT });
+    return p;
+  };
+
+  await test('onglet « Seulement moi » entre Rapport et Combats', async () => {
+    const labels = await page.$$eval('ul.nav-tabs > li', (lis) => lis.map((li) => li.textContent.trim()));
+    assert.deepEqual(labels, ['Rapport', 'Seulement moi', 'Combats']);
+    assert.equal(await page.$eval('.krr-moi-tab a', (a) => a.title),
+      'Évènements écrits à la 2ᵉ personne ou citant Gaspard Tournesol');
+  });
+
+  await test('repérage : votre nom (Détails compris) ou « vous » hors réplique', async () => {
+    const mine = await page.$$eval('tr[data-krr-moi="1"]', (rs) => rs.map((r) => r.id));
+    assert.deepEqual(mine.sort(), ['r-attaque', 'r-fouille', 'r-spectacle', 'r-tournee']);
+    assert.equal(await page.$eval('#r-discours', (r) => r.dataset.krrMoi), '0');
+    assert.equal(await page.$eval('#r-homonyme', (r) => r.dataset.krrMoi), '0');
+  });
+
+  await test('« Seulement moi » masque le reste, « Rapport » réaffiche tout', async () => {
+    await page.click('.krr-moi-tab a');
+    assert.equal(await hidden(page, 'r-arrivee'), true);
+    assert.equal(await hidden(page, 'r-discours'), true);
+    assert.equal(await hidden(page, 'r-fouille'), false);
+    assert.equal(await hidden(page, 'r-attaque'), false);
+    assert.equal(await hidden(page, 'r-head'), false);
+    assert.deepEqual(await page.$$eval('ul.nav-tabs > li', (lis) => lis.map((li) => li.classList.contains('active'))),
+      [false, true, false]);
+
+    await page.click('ul.nav-tabs > li:first-child a');
+    assert.equal(await hidden(page, 'r-arrivee'), false);
+    assert.deepEqual(await page.$$eval('ul.nav-tabs > li', (lis) => lis.map((li) => li.classList.contains('active'))),
+      [true, false, false]);
+    assert.equal(await page.evaluate(() => location.hash), '');
+  });
+
+  await test('« Seulement moi » : mémorisé au rechargement', async () => {
+    await page.click('.krr-moi-tab a');
+    await page.reload();
+    await page.addScriptTag({ path: SCRIPT });
+    assert.equal(await hidden(page, 'r-arrivee'), true);
+    assert.equal(await page.$eval('.krr-moi-tab', (li) => li.classList.contains('active')), true);
+    await page.click('ul.nav-tabs > li:first-child a');
+    assert.equal(await hidden(page, 'r-arrivee'), false);
+  });
+
+  await test('« Seulement moi » sans entrée vous concernant : message', async () => {
+    const p = await openPage(() => {
+      localStorage.setItem('krr-seulement-moi', '1');
+      ['r-tournee', 'r-fouille', 'r-spectacle', 'r-attaque'].forEach((id) => document.getElementById(id).remove());
+    });
+    assert.equal(await p.$eval('.krr-vide', (n) => !n.hidden && n.textContent), 'Aucun évènement de cette page ne vous concerne.');
+    await p.click('ul.nav-tabs > li:first-child a');
+    assert.equal(await p.$eval('.krr-vide', (n) => n.hidden), true);
+    await p.close();
+  });
+
+  await test('nom du personnage introuvable : seulement la 2ᵉ personne', async () => {
+    const p = await openPage(() => document.getElementById('perso').remove());
+    assert.equal(await p.$eval('#r-fouille', (r) => r.dataset.krrMoi), '0');
+    assert.equal(await p.$eval('#r-attaque', (r) => r.dataset.krrMoi), '1');
+    assert.match(await p.$eval('.krr-moi-tab a', (a) => a.title), /introuvable/);
+    await p.close();
+  });
+
+  await test('onglets introuvables : bouton « Seulement moi » dans la barre globale', async () => {
+    const p = await openPage(() => document.querySelector('ul.nav-tabs').remove());
+    assert.equal(await p.$$eval('.krr-global .krr-all-moi', (b) => b.length), 1);
+    await p.click('.krr-all-moi');
+    assert.equal(await hidden(p, 'r-arrivee'), true);
+    assert.equal(await p.$eval('.krr-all-moi', (b) => b.classList.contains('active')), true);
+    await p.click('.krr-all-moi');
+    assert.equal(await hidden(p, 'r-arrivee'), false);
+    await p.close();
+  });
+
   await test('aucune erreur JavaScript', async () => {
     assert.deepEqual(errors.map(String), []);
   });

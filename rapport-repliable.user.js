@@ -2,8 +2,8 @@
 // @name         Kraland – Rapport repliable
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
-// @version      1.2.0
-// @description  Rapport d'évènements : l'action et sa date restent visibles, le texte et les détails (effets, longues listes de noms) se déplient avec deux boutons.
+// @version      1.3.0
+// @description  Rapport d'évènements : l'action et sa date restent visibles, le texte et les détails (effets, longues listes de noms) se déplient avec deux boutons ; un onglet « Seulement moi » filtre ce qui vous concerne.
 // @match        http://www.kraland.org/report*
 // @match        https://www.kraland.org/report*
 // @match        http://kraland.org/report*
@@ -19,6 +19,7 @@
   'use strict';
 
   const STORE_KEY = 'krr-defauts';
+  const ONLY_ME_KEY = 'krr-seulement-moi';
 
   // Deux-points suivis d'un guillemet : début d'une réplique (X a payé une tournée : « Bonjour ! »).
   const QUOTE_RE = /:\s*«/;
@@ -29,6 +30,8 @@
   const LONG_LIST_MIN = 6;
   // … et si chaque élément est court : au-delà, c'est une phrase, pas une liste de noms.
   const LIST_ITEM_MAX = 40;
+  // « vous », « votre », « vos » hors réplique : l'évènement vous concerne.
+  const SECOND_PERSON_RE = /(^|[^\p{L}])(vous|votre|vos)(?!\p{L})/iu;
   // Enveloppes qu'on peut supprimer si elles deviennent vides après découpage
   // (seulement sans classe : <i class="fa …"> vide est une icône).
   const WRAPPERS = new Set(['B', 'STRONG', 'I', 'EM', 'SPAN', 'FONT', 'U', 'SMALL', 'P', 'DIV']);
@@ -39,8 +42,18 @@
   // change ensuite, elles sont réexaminées.
   const skipped = new WeakMap();
 
+  // « Seulement moi » : onglets du rapport, nom du personnage actif, filtre mémorisé.
+  const tabs = reportTabs();
+  const myName = characterName(tabs);
+  const myNameRe = myName
+    ? new RegExp('(^|[^\\p{L}])' + escapeRegExp(myName).replace(/ /g, '\\s+') + '(?!\\p{L})', 'iu')
+    : null;
+  let onlyMe = loadOnlyMe();
+
   injectStyle();
+  addOnlyMeTab();
   scan();
+  applyOnlyMe();
   // Les scripts qui chargent la page suivante au défilement ajoutent des tables : on les traite aussi.
   // Les changements internes aux boutons ne relancent pas l'examen.
   let pending = false;
@@ -60,14 +73,17 @@
       if (row.dataset.krr === '1') continue;
       const size = row.textContent.length;
       if (skipped.get(row) === size) continue;
-      if (isEventRow(row) && enhance(row.cells[row.cells.length - 1])) {
+      const event = isEventRow(row);
+      if (event && enhance(row.cells[row.cells.length - 1])) {
         row.dataset.krr = '1';
         skipped.delete(row);
       } else {
         skipped.set(row, size);
       }
+      if (event) row.dataset.krrMoi = concernsMe(row.cells[row.cells.length - 1]) ? '1' : '0';
     }
     if (document.querySelector('tr[data-krr="1"]')) ensureGlobalBar();
+    updateNotice();
   }
 
   // Le rapport est une table « table-condensed » (structure relevée dans le script Eleven).
@@ -80,7 +96,7 @@
 
   function isOwnUi(node) {
     const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
-    return !!(element && element.closest('.krr-bar, .krr-global'));
+    return !!(element && element.closest('.krr-bar, .krr-global, .krr-moi-tab, .krr-vide'));
   }
 
   function isEventRow(row) {
@@ -330,7 +346,17 @@
   }
 
   function onClick(e) {
-    const btn = e.target.closest && e.target.closest('.krr-btn, .krr-all');
+    if (!e.target.closest) return;
+    const mine = e.target.closest('.krr-moi-tab a, .krr-all-moi');
+    // Avec le filtre actif, l'onglet Rapport revient au rapport complet sans recharger la page.
+    const backToReport = onlyMe && tabs && tabs.rapport.contains(e.target);
+    if (mine || backToReport) {
+      e.preventDefault();
+      e.stopPropagation();
+      setOnlyMe(!!mine && !onlyMe);
+      return;
+    }
+    const btn = e.target.closest('.krr-btn, .krr-all');
     if (!btn) return;
     e.preventDefault();
     e.stopPropagation();
@@ -359,7 +385,16 @@
       labelGlobal(btn);
       bar.appendChild(btn);
     }
+    // Sans onglets reconnus, « Seulement moi » rejoint cette barre.
+    if (!tabs) {
+      const btn = el('button', 'krr-all-moi btn btn-default btn-sm');
+      btn.type = 'button';
+      btn.textContent = 'Seulement moi';
+      btn.title = onlyMeTitle();
+      bar.appendChild(btn);
+    }
     table.before(bar);
+    applyOnlyMe();
   }
 
   function labelGlobal(btn) {
@@ -369,7 +404,120 @@
     btn.classList.toggle('active', open);
   }
 
+  // ---------------------------------------------------------------- seulement moi
+
+  // Onglets « Rapport » / « Combats » au-dessus du rapport.
+  function reportTabs() {
+    for (const list of document.querySelectorAll('ul.nav')) {
+      const rapport = [...list.children].find((li) => li.textContent.replace(/\s+/g, ' ').trim() === 'Rapport');
+      if (rapport) {
+        const link = rapport.querySelector('a');
+        return {
+          list,
+          rapport,
+          activeLi: rapport.classList.contains('active'),
+          activeLink: !!(link && link.classList.contains('active')),
+        };
+      }
+    }
+    return null;
+  }
+
+  // Nom du personnage actif : l'option choisie dans le menu déroulant placé au-dessus des onglets.
+  function characterName(tabsFound) {
+    let selects = [...document.querySelectorAll('select')];
+    if (tabsFound) {
+      selects = selects.filter((s) => s.compareDocumentPosition(tabsFound.list) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }
+    const select = tabsFound ? selects[selects.length - 1] : selects[0];
+    const option = select && select.selectedOptions[0];
+    const name = option ? option.textContent.replace(/\s+/g, ' ').trim() : '';
+    return name.length >= 2 ? name : null;
+  }
+
+  // Votre nom n'importe où dans l'entrée (effets et listes compris), ou la 2ᵉ personne
+  // ailleurs que dans une réplique (« je vous salue » s'adresse à tout le monde).
+  function concernsMe(cell) {
+    const clone = cell.cloneNode(true);
+    clone.querySelectorAll('.krr-bar, .krr-compte').forEach((n) => n.remove());
+    if (myNameRe && myNameRe.test(clone.textContent)) return true;
+    clone.querySelectorAll('.krr-text, blockquote').forEach((n) => n.remove());
+    return SECOND_PERSON_RE.test(clone.textContent.replace(/«[^»]*»/g, ''));
+  }
+
+  function onlyMeTitle() {
+    return myName
+      ? 'Évènements écrits à la 2ᵉ personne ou citant ' + myName
+      : 'Évènements écrits à la 2ᵉ personne (nom du personnage introuvable)';
+  }
+
+  function addOnlyMeTab() {
+    if (!tabs) return;
+    const li = document.createElement('li');
+    li.className = (tabs.rapport.className.replace(/\bactive\b/g, '') + ' krr-moi-tab').trim();
+    const link = document.createElement('a');
+    const model = tabs.rapport.querySelector('a');
+    if (model) link.className = model.className.replace(/\bactive\b/g, '').trim();
+    link.href = '#';
+    link.setAttribute('role', 'button');
+    link.title = onlyMeTitle();
+    link.append(el('i', 'fa fa-user'), ' Seulement moi');
+    li.appendChild(link);
+    tabs.rapport.after(li);
+  }
+
+  function setOnlyMe(on) {
+    onlyMe = on;
+    try { localStorage.setItem(ONLY_ME_KEY, on ? '1' : '0'); } catch (_) { /* stockage indisponible */ }
+    applyOnlyMe();
+  }
+
+  function applyOnlyMe() {
+    document.documentElement.classList.toggle('krr-seulement-moi', onlyMe);
+    if (tabs) {
+      const li = tabs.list.querySelector('.krr-moi-tab');
+      const link = li.querySelector('a');
+      li.classList.toggle('active', onlyMe && tabs.activeLi);
+      link.classList.toggle('active', onlyMe && tabs.activeLink);
+      link.setAttribute('aria-pressed', String(onlyMe));
+      tabs.rapport.classList.toggle('active', !onlyMe && tabs.activeLi);
+      const rapportLink = tabs.rapport.querySelector('a');
+      if (rapportLink) rapportLink.classList.toggle('active', !onlyMe && tabs.activeLink);
+    }
+    const fallback = document.querySelector('.krr-all-moi');
+    if (fallback) {
+      fallback.classList.toggle('active', onlyMe);
+      fallback.setAttribute('aria-pressed', String(onlyMe));
+    }
+    updateNotice();
+  }
+
+  // Message quand le filtre ne laisse aucune entrée sur la page.
+  function updateNotice() {
+    let notice = document.querySelector('.krr-vide');
+    const rows = document.querySelectorAll('tr[data-krr-moi]');
+    const empty = onlyMe && rows.length > 0 && !document.querySelector('tr[data-krr-moi="1"]');
+    if (!empty) {
+      if (notice) notice.hidden = true;
+      return;
+    }
+    if (!notice) {
+      notice = el('p', 'krr-vide');
+      notice.textContent = 'Aucun évènement de cette page ne vous concerne.';
+      rows[0].closest('table').before(notice);
+    }
+    notice.hidden = false;
+  }
+
+  function loadOnlyMe() {
+    try { return localStorage.getItem(ONLY_ME_KEY) === '1'; } catch (_) { return false; }
+  }
+
   // ---------------------------------------------------------------- outils
+
+  function escapeRegExp(text) {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
 
   function loadDefaults() {
     try {
@@ -434,22 +582,27 @@
     style.textContent = `
       .krr-bar { display: inline-flex; gap: .3em; margin-left: .4em; vertical-align: baseline; white-space: nowrap; }
       .krr-bar .btn, .krr-global .btn { margin: 0; }
-      .krr-bar .btn:focus:not(:focus-visible), .krr-global .btn:focus:not(:focus-visible) { outline: none; }
+      .krr-bar .btn:focus:not(:focus-visible), .krr-global .btn:focus:not(:focus-visible),
+      .krr-moi-tab a:focus:not(:focus-visible) { outline: none; }
       .krr-panel { margin: .3em 0 .2em; }
       .krr-panel:not(.krr-open) { display: none; }
       .krr-text { padding-left: .6em; border-left: 2px solid rgba(127, 127, 127, .5); }
       .krr-liste { margin-bottom: .3em; }
       .krr-compte { font-style: italic; opacity: .8; }
+      .krr-seulement-moi tr[data-krr-moi="0"] { display: none; }
+      .krr-vide { margin: .4em 0; font-style: italic; opacity: .8; }
       .krr-global { display: flex; flex-wrap: wrap; gap: .4em; margin: .4em 0; }
 
-      .krr-sans-theme .krr-btn, .krr-sans-theme .krr-all {
+      .krr-sans-theme .krr-btn, .krr-sans-theme .krr-all, .krr-sans-theme .krr-all-moi {
         font: inherit; font-size: 85%; font-weight: normal; line-height: 1.3;
         padding: 0 .45em; border: 1px solid currentColor; border-radius: 3px;
         background: rgba(0, 0, 0, .08); color: inherit; cursor: pointer; opacity: .8;
       }
       .krr-sans-theme .krr-btn:hover, .krr-sans-theme .krr-btn:focus-visible,
-      .krr-sans-theme .krr-all:hover, .krr-sans-theme .krr-all:focus-visible { opacity: 1; }
-      .krr-sans-theme .krr-btn.active, .krr-sans-theme .krr-all.active { background: rgba(0, 0, 0, .2); }
+      .krr-sans-theme .krr-all:hover, .krr-sans-theme .krr-all:focus-visible,
+      .krr-sans-theme .krr-all-moi:hover, .krr-sans-theme .krr-all-moi:focus-visible { opacity: 1; }
+      .krr-sans-theme .krr-btn.active, .krr-sans-theme .krr-all.active,
+      .krr-sans-theme .krr-all-moi.active { background: rgba(0, 0, 0, .2); }
     `;
     document.head.appendChild(style);
     if (!siteStylesButtons()) document.documentElement.classList.add('krr-sans-theme');

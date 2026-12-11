@@ -13,6 +13,8 @@ Sur le rapport d'évènements d'un personnage (`kraland.org/report`), chaque ent
 
 Les boutons reprennent le style des boutons du site et suivent donc le thème choisi. Si la page ne fournit pas ce style, ils prennent un style neutre.
 
+L'onglet **Seulement moi**, ajouté entre « Rapport » et « Combats », ne garde que les entrées qui vous concernent : celles qui citent votre personnage (y compris dans les effets et les listes de noms) et celles écrites à la 2ᵉ personne (« vous », « votre », « vos ») ailleurs que dans une réplique. Le nom du personnage est lu dans le menu déroulant au-dessus des onglets. L'onglet « Rapport » réaffiche tout ; le choix est mémorisé.
+
 Au-dessus du rapport, **Déplier tous les textes** et **Déplier tous les détails** ouvrent ou ferment tout d'un coup. Ce choix est mémorisé dans le navigateur et s'applique aux pages suivantes. Le script traite aussi les entrées ajoutées pendant le défilement, par exemple par le script Eleven.
 
 ### Installation

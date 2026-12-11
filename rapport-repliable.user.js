@@ -3,8 +3,8 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.5.3
-// @description  Nettoie le rapport privé : texte et détails repliés, onglet « Seulement moi », déplacements masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
+// @version      1.5.4
+// @description  Nettoie le rapport privé : texte et détails repliés, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
 // @match        http://kraland.org/*
@@ -36,12 +36,13 @@
   const SECOND_PERSON_RE = /(^|[^\p{L}])(vous|votre|vos)(?!\p{L})/iu;
   // "(dans la même pièce que vous)" dit juste qu'on était là
   const PRESENCE_RE = /\(\s*dans\s[^()]*\sque\s+vous\s*\)/giu;
-  // Déplacements : "Vous êtes entré dans le bureau.", "Vous êtes allé à l'extérieur.",
+  // Changements de pièces : "Vous êtes entré dans le bureau.", "Vous êtes allé à l'extérieur.",
   // et ceux du groupe : "X, qui dirige votre groupe, est entrée dans le commerce."
   // Une seule phrase : s'il se passe autre chose sur la ligne, on la garde.
   const MOVE_RE = /^(vous\s+êtes|[^,«»]+,\s+qui\s[^,]*\svotre\s+groupe,\s+est)\s+((entré|sorti)e?s?\s[^.!?]*|allée?s?\s+à\s+l['’]extérieur)[.!?]?$/iu;
-  // Entrer dans un bâtiment ou en sortir, ça se garde : on veut savoir où on est
-  const BUILDING_RE = /\s(dans\s+le|du)\s+bâtiment\s/iu;
+  // Entrer dans un bâtiment, une ville ou une province, ou en sortir, ça se garde :
+  // on veut savoir où on est
+  const PLACE_RE = /(^|[^\p{L}])(bâtiment|ville|province)(?!\p{L})/iu;
   // Bilan chiffré : [PM] -10, [Co] 342 - 13 = 329...
   const STAT_RE = /\[[^\]]+\]/g;
   // Balises supprimables si elles se retrouvent vides après découpage.
@@ -98,7 +99,7 @@
       }
       if (tabs) classify(row);
     }
-    // Sur le rapport, la barre sert aussi s'il n'y a rien à replier (que des déplacements)
+    // Sur le rapport, la barre sert aussi s'il n'y a rien à replier (que des changements de pièces)
     const anchor = document.querySelector('tr[data-krr="1"]') || (tabs && document.querySelector('tr[data-krr-moi]'));
     if (anchor) ensureGlobalBar(anchor.closest('table'));
     labelMoves();
@@ -112,7 +113,7 @@
     if (row.dataset.krr === '1' || isEventRow(row)) {
       const cell = row.cells[row.cells.length - 1];
       row.dataset.krrMoi = concernsMe(cell);
-      // Une ligne repliée a du texte ou des détails : ce n'est pas qu'un déplacement
+      // Une ligne repliée a du texte ou des détails : ce n'est pas qu'un changement de pièce
       row.toggleAttribute('data-krr-deplacement',
         row.dataset.krr !== '1' && isMove(cell.textContent.replace(/\s+/g, ' ').trim()));
     } else {
@@ -122,7 +123,7 @@
   }
 
   function isMove(text) {
-    return MOVE_RE.test(text) && !BUILDING_RE.test(text);
+    return MOVE_RE.test(text) && !PLACE_RE.test(text);
   }
 
   function reportRows() {
@@ -461,9 +462,9 @@
     const btn = document.querySelector('.krr-moves');
     if (!btn) return;
     const count = document.querySelectorAll('tr[data-krr-deplacement]').length;
-    btn.textContent = (hideMoves ? 'Afficher' : 'Masquer') + ' les déplacements (' + count + ')';
-    btn.title = 'Changements de pièce et « Vous êtes allé à l\'extérieur », les vôtres et ceux du chef de groupe. '
-      + 'Les entrées et sorties de bâtiment restent affichées.';
+    btn.textContent = (hideMoves ? 'Afficher' : 'Masquer') + ' les changements de pièces (' + count + ')';
+    btn.title = '« Vous êtes entré dans le bureau », « Vous êtes allé à l\'extérieur »…, les vôtres et ceux du chef de groupe. '
+      + 'Les entrées et sorties de bâtiment, de ville et de province restent affichées.';
     btn.setAttribute('aria-pressed', String(hideMoves));
     btn.classList.toggle('active', hideMoves);
   }
@@ -599,9 +600,9 @@
       notice = el('p', 'krr-vide');
       rows[0].closest('table').before(notice);
     }
-    // Un déplacement commence par "Vous" : s'il y en a, c'est tout ce qui restait
+    // Un changement de pièce commence par "Vous" : s'il y en a, c'est tout ce qui restait
     notice.textContent = hideMoves && moves.length
-      ? 'Rien d\'autre que des déplacements sur cette page.'
+      ? 'Rien d\'autre que des changements de pièces sur cette page.'
       : 'Aucun évènement de cette page ne vous concerne.';
     notice.hidden = false;
   }

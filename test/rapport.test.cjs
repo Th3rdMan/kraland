@@ -46,25 +46,27 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   page.on('pageerror', (e) => errors.push(e));
 
   await page.goto(url);
-  // Contenu d'origine de chaque ligne, sans espaces : rien ne doit être perdu ni dupliqué.
-  const original = await page.$$eval('tr', (rows) => rows.map((r) => [r.id, r.cells[r.cells.length - 1].textContent.replace(/\s+/g, '')]));
+  // Caractères de chaque ligne, sans espaces et triés : rien ne doit être perdu ni dupliqué.
+  // (Triés, car une longue liste de noms quitte l'action pour Détails.)
+  const chars = (s) => [...s.replace(/\s+/g, '')].sort().join('');
+  const original = await page.$$eval('tr', (rows) => rows.map((r) => [r.id, r.cells[r.cells.length - 1].textContent]));
   await page.addScriptTag({ path: SCRIPT });
 
   await test('aucun texte perdu ni dupliqué', async () => {
     const after = await page.$$eval('tr', (rows) => rows.map((r) => {
       const clone = r.cells[r.cells.length - 1].cloneNode(true);
-      clone.querySelectorAll('.krr-bar').forEach((n) => n.remove());
-      return [r.id, clone.textContent.replace(/\s+/g, '')];
+      clone.querySelectorAll('.krr-bar, .krr-compte').forEach((n) => n.remove());
+      return [r.id, clone.textContent];
     }));
-    assert.deepEqual(after, original);
+    assert.deepEqual(after.map(([id, t]) => [id, chars(t)]), original.map(([id, t]) => [id, chars(t)]));
   });
 
-  await test('tournée : action visible, texte et effets repliés', async () => {
+  await test('tournée : action visible, texte et détails repliés', async () => {
     assert.equal(await visibleText(page, 'r-tournee'),
       "Barnabé le Repenti a payé une tournée générale dans l'auberge (Jus de Fruit) :");
-    assert.deepEqual(await buttons(page, 'r-tournee'), ['▸ Texte', '▸ Effets (8)']);
+    assert.deepEqual(await buttons(page, 'r-tournee'), ['▸ Texte', '▸ Détails (8)']);
     assert.equal(await isShown(page, '#r-tournee .krr-text'), false);
-    assert.equal(await isShown(page, '#r-tournee .krr-effects'), false);
+    assert.equal(await isShown(page, '#r-tournee .krr-details'), false);
   });
 
   await test('tournée : les boutons déplient puis replient', async () => {
@@ -75,14 +77,14 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.match(text, /par pur hasard !\s+»$/);
     assert.equal(await page.$eval('#r-tournee .krr-text', (n) => !!n.querySelector('img')), true);
 
-    await page.click('#r-tournee .krr-btn[data-krr-kind="effects"]');
-    assert.equal(await isShown(page, '#r-tournee .krr-effects'), true);
-    assert.equal(await page.$$eval('#r-tournee .krr-effects li', (l) => l.length), 8);
-    assert.deepEqual(await buttons(page, 'r-tournee'), ['▾ Texte', '▾ Effets (8)']);
+    await page.click('#r-tournee .krr-btn[data-krr-kind="details"]');
+    assert.equal(await isShown(page, '#r-tournee .krr-details'), true);
+    assert.equal(await page.$$eval('#r-tournee .krr-details li', (l) => l.length), 8);
+    assert.deepEqual(await buttons(page, 'r-tournee'), ['▾ Texte', '▾ Détails (8)']);
 
     await page.click('#r-tournee .krr-btn[data-krr-kind="text"]');
     assert.equal(await isShown(page, '#r-tournee .krr-text'), false);
-    assert.equal(await isShown(page, '#r-tournee .krr-effects'), true);
+    assert.equal(await isShown(page, '#r-tournee .krr-details'), true);
   });
 
   await test('action seule : rien ne change', async () => {
@@ -90,8 +92,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await visibleText(page, 'r-arrivee'), 'Ophélie Durand est arrivée dans la zone.');
   });
 
-  await test('effets sans texte : seulement le bouton Effets', async () => {
-    assert.deepEqual(await buttons(page, 'r-repas'), ['▸ Effets (1)']);
+  await test('effets sans texte : seulement le bouton Détails', async () => {
+    assert.deepEqual(await buttons(page, 'r-repas'), ['▸ Détails (1)']);
     assert.equal(await visibleText(page, 'r-repas'), 'Ophélie Durand a mangé un Ragoût.');
   });
 
@@ -125,6 +127,35 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await isShown(page, '#r-clic .krr-text'), true);
   });
 
+  await test('longue liste de noms entre parenthèses : résumée, et rangée dans Détails', async () => {
+    assert.deepEqual(await buttons(page, 'r-spectacle'), ['▸ Texte', '▸ Détails (10)']);
+    assert.equal(await visibleText(page, 'r-spectacle'),
+      'Vous avez donné un spectacle distrayant dans le bâtiment Hôtel « Chez Ophélie et Gaspard ». '
+      + "Vous avez gagné 151 Co. Les spectateurs ont applaudi (10 noms), mais vous avez déjà subi l'effet d'un spectacle :");
+    const list = await page.$eval('#r-spectacle .krr-details .krr-liste', (n) => ({
+      text: n.textContent, images: n.querySelectorAll('img').length,
+    }));
+    assert.match(list.text, /^Léa Rousseau, Hugo Martin, .*Femme de chambre, Maître d'Armes$/);
+    assert.equal(list.images, 2);
+    assert.equal(await page.$eval('#r-spectacle .krr-text', (n) => n.textContent.trim()), 'Votre moral ne remonte pas.');
+  });
+
+  await test('phrase entre parenthèses (éléments longs) : intacte', async () => {
+    assert.deepEqual(await buttons(page, 'r-prose'), []);
+    assert.match(await visibleText(page, 'r-prose'), /^Le barde chante \(une très longue ballade/);
+  });
+
+  await test('liste dans un lien : bouton placé après le lien', async () => {
+    assert.deepEqual(await buttons(page, 'r-lien'), ['▸ Détails (6)']);
+    assert.equal(await page.$eval('#r-lien .krr-bar', (b) => !b.closest('a')), true);
+    assert.equal(await page.$eval('#r-lien a', (a) => a.textContent), '(6 noms)');
+  });
+
+  await test('courte énumération entre parenthèses : intacte', async () => {
+    assert.deepEqual(await buttons(page, 'r-courte'), []);
+    assert.equal(await visibleText(page, 'r-courte'), 'Ophélie Durand a acheté trois objets (Pain, Vin, Fromage).');
+  });
+
   await test('deux-points sans réplique : rien ne change', async () => {
     assert.deepEqual(await buttons(page, 'r-vote'), []);
     assert.equal(await visibleText(page, 'r-vote'), 'Lina Cœurdor a voté : pour.');
@@ -143,7 +174,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await page.$$eval('.krr-global', (n) => n.length), 1);
     assert.equal(await page.$eval('.krr-global', (n) => n.nextElementSibling.tagName), 'TABLE');
     assert.deepEqual(await page.$$eval('.krr-all', (bs) => bs.map((b) => b.textContent)),
-      ['Déplier tous les textes', 'Déplier tous les effets']);
+      ['Déplier tous les textes', 'Déplier tous les détails']);
   });
 
   await test('table ajoutée après coup (page suivante) : traitée aussi', async () => {
@@ -155,7 +186,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       document.getElementById('content').appendChild(t);
     });
     await page.waitForSelector('#r-suite .krr-btn', { timeout: 2000 });
-    assert.deepEqual(await buttons(page, 'r-suite'), ['▸ Texte', '▸ Effets (2)']);
+    assert.deepEqual(await buttons(page, 'r-suite'), ['▸ Texte', '▸ Détails (2)']);
   });
 
   await test('ligne complétée après un premier examen : traitée', async () => {
@@ -172,17 +203,18 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await visibleText(page, 'r-tardive'), 'Pépin Lefort chante :');
   });
 
-  await test('« Déplier tous les effets » : appliqué partout et mémorisé', async () => {
-    await page.click('.krr-all[data-krr-kind="effects"]');
-    assert.deepEqual(await page.$$eval('.krr-effects', (ps) => ps.map((p) => getComputedStyle(p).display !== 'none')),
-      [true, true, true]);
-    assert.equal(await page.$eval('.krr-all[data-krr-kind="effects"]', (b) => b.textContent), 'Replier tous les effets');
+  await test('« Déplier tous les détails » : appliqué partout et mémorisé', async () => {
+    await page.click('.krr-all[data-krr-kind="details"]');
+    const shown = await page.$$eval('.krr-details', (ps) => ps.map((p) => getComputedStyle(p).display !== 'none'));
+    assert.equal(shown.length, 5);
+    assert.equal(shown.every(Boolean), true);
+    assert.equal(await page.$eval('.krr-all[data-krr-kind="details"]', (b) => b.textContent), 'Replier tous les détails');
 
     await page.reload();
     await page.addScriptTag({ path: SCRIPT });
-    assert.equal(await isShown(page, '#r-tournee .krr-effects'), true);
+    assert.equal(await isShown(page, '#r-tournee .krr-details'), true);
     assert.equal(await isShown(page, '#r-tournee .krr-text'), false);
-    assert.deepEqual(await buttons(page, 'r-tournee'), ['▸ Texte', '▾ Effets (8)']);
+    assert.deepEqual(await buttons(page, 'r-tournee'), ['▸ Texte', '▾ Détails (8)']);
   });
 
   await test("deux onglets : le réglage de l'un n'efface pas celui de l'autre", async () => {
@@ -190,9 +222,20 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await other.goto(url);
     await other.addScriptTag({ path: SCRIPT });
     await other.click('.krr-all[data-krr-kind="text"]');
-    await page.click('.krr-all[data-krr-kind="effects"]');
+    await page.click('.krr-all[data-krr-kind="details"]');
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('krr-defauts')));
-    assert.deepEqual(saved, { text: true, effects: false });
+    assert.deepEqual(saved, { text: true, details: false, effects: false });
+    await other.close();
+  });
+
+  await test('réglage enregistré avant la 1.2.0 (« effects ») : repris pour Détails', async () => {
+    const other = await context.newPage();
+    await other.goto(url);
+    await other.evaluate(() => localStorage.setItem('krr-defauts', JSON.stringify({ text: false, effects: true })));
+    await other.reload();
+    await other.addScriptTag({ path: SCRIPT });
+    assert.equal(await isShown(other, '#r-tournee .krr-details'), true);
+    assert.equal(await other.$eval('.krr-all[data-krr-kind="details"]', (b) => b.textContent), 'Replier tous les détails');
     await other.close();
   });
 
@@ -201,7 +244,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await classes(), 'krr-btn btn btn-default btn-xs');
     await page.click('#r-tournee .krr-btn[data-krr-kind="text"]');
     assert.equal(await classes(), 'krr-btn btn btn-default btn-xs active');
-    assert.match(await page.$eval('.krr-all[data-krr-kind="effects"]', (b) => b.className), /\bbtn btn-default btn-sm\b/);
+    assert.match(await page.$eval('.krr-all[data-krr-kind="details"]', (b) => b.className), /\bbtn btn-default btn-sm\b/);
   });
 
   await test('page sans Bootstrap : style de secours', async () => {
@@ -229,7 +272,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await page.setViewportSize({ width: 1000, height: 420 });
     await page.screenshot({ path: process.env.SCREENSHOT + '-replie.png' });
     await page.click('#r-tournee .krr-btn[data-krr-kind="text"]');
-    await page.click('#r-tournee .krr-btn[data-krr-kind="effects"]');
+    await page.click('#r-tournee .krr-btn[data-krr-kind="details"]');
     await page.setViewportSize({ width: 1000, height: 640 });
     await page.screenshot({ path: process.env.SCREENSHOT + '-deplie.png' });
   }

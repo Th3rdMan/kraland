@@ -2,8 +2,8 @@
 // @name         Kraland – Rapport repliable
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
-// @version      1.1.0
-// @description  Rapport d'évènements : l'action et sa date restent visibles, le texte et les effets se déplient avec deux boutons.
+// @version      1.2.0
+// @description  Rapport d'évènements : l'action et sa date restent visibles, le texte et les détails (effets, longues listes de noms) se déplient avec deux boutons.
 // @match        http://www.kraland.org/report*
 // @match        https://www.kraland.org/report*
 // @match        http://kraland.org/report*
@@ -24,6 +24,11 @@
   const QUOTE_RE = /:\s*«/;
   // La première cellule d'une ligne d'évènement contient une date « 10/12 (18:27) ».
   const DATE_RE = /\d{1,2}\/\d{1,2}|\d{1,2}[:h]\d{2}/;
+  // Une énumération entre parenthèses passe dans Détails à partir de ce nombre d'éléments
+  // (les spectateurs d'un spectacle, par exemple).
+  const LONG_LIST_MIN = 6;
+  // … et si chaque élément est court : au-delà, c'est une phrase, pas une liste de noms.
+  const LIST_ITEM_MAX = 40;
   // Enveloppes qu'on peut supprimer si elles deviennent vides après découpage
   // (seulement sans classe : <i class="fa …"> vide est une icône).
   const WRAPPERS = new Set(['B', 'STRONG', 'I', 'EM', 'SPAN', 'FONT', 'U', 'SMALL', 'P', 'DIV']);
@@ -95,7 +100,9 @@
     lists.forEach((l) => l.remove());
 
     const textFragment = extractText(cell);
-    if (!lists.length && !textFragment) return false;
+    // Seulement dans l'action : une liste dans le texte est déjà repliée avec lui.
+    const nameLists = extractLongLists(cell);
+    if (!lists.length && !textFragment && !nameLists.length) return false;
 
     trimEdge(cell, 'end');
     const id = ++uid;
@@ -109,17 +116,25 @@
       bar.appendChild(toggleButton('text', panel.id, 'Texte'));
       panels.push(panel);
     }
-    if (lists.length) {
-      const panel = el('div', 'krr-panel krr-effects');
-      panel.id = 'krr-effects-' + id;
+    if (lists.length || nameLists.length) {
+      const panel = el('div', 'krr-panel krr-details');
+      panel.id = 'krr-details-' + id;
+      for (const { fragment } of nameLists) {
+        const block = el('div', 'krr-liste');
+        block.appendChild(fragment);
+        trimEdge(block, 'start');
+        trimEdge(block, 'end');
+        panel.appendChild(block);
+      }
       lists.forEach((l) => panel.appendChild(l));
-      bar.appendChild(toggleButton('effects', panel.id, 'Effets (' + effectCount + ')'));
+      const count = effectCount + nameLists.reduce((n, l) => n + l.count, 0);
+      bar.appendChild(toggleButton('details', panel.id, 'Détails (' + count + ')'));
       panels.push(panel);
     }
 
     placeBar(cell, bar);
     panels.forEach((p) => cell.appendChild(p));
-    for (const kind of ['text', 'effects']) {
+    for (const kind of ['text', 'details']) {
       const btn = bar.querySelector('[data-krr-kind="' + kind + '"]');
       if (btn) setOpen(btn, defaults[kind]);
     }
@@ -177,8 +192,68 @@
 
   // Position du « qui suit « : », même si les deux sont dans des nœuds texte différents.
   function findQuote(cell) {
-    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT, {
-      acceptNode: (n) => (isInside(n.parentElement, 'blockquote, script, style', cell)
+    const { text, pointAt } = textIndex(cell);
+    const m = QUOTE_RE.exec(text);
+    return m ? pointAt(m.index + m[0].length - 1) : null;
+  }
+
+  // Remplace chaque longue énumération entre parenthèses par « N noms » et renvoie son contenu
+  // (images et liens compris) : « applaudi (Léa, Hugo, …) » devient « applaudi (147 noms) ».
+  function extractLongLists(cell) {
+    const { text, pointAt } = textIndex(cell);
+    const groups = [];
+    const open = [];
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === '(') open.push(i);
+      else if (text[i] === ')' && open.length) {
+        const start = open.pop();
+        if (open.length) continue;
+        const items = splitTopLevel(text.slice(start + 1, i));
+        if (isNameList(items)) groups.push({ start, end: i, count: items.length });
+      }
+    }
+    // De la dernière à la première : extraire une liste ne décale pas les positions qui la précèdent.
+    const lists = [];
+    for (const g of groups.reverse()) {
+      const start = pointAt(g.start);
+      const end = pointAt(g.end);
+      if (!start || !end) continue;
+      const range = rangeBetween(start.node, start.offset + 1, end.node, end.offset);
+      const fragment = range.extractContents();
+      const summary = el('span', 'krr-compte');
+      summary.textContent = g.count + ' noms';
+      range.insertNode(summary);
+      lists.unshift({ fragment, count: g.count });
+    }
+    return lists;
+  }
+
+  // Découpe aux virgules qui ne sont pas elles-mêmes entre parenthèses.
+  function splitTopLevel(inner) {
+    const items = [];
+    let depth = 0;
+    let from = 0;
+    for (let i = 0; i < inner.length; i++) {
+      if (inner[i] === '(') depth++;
+      else if (inner[i] === ')') depth--;
+      else if (inner[i] === ',' && depth === 0) {
+        items.push(inner.slice(from, i));
+        from = i + 1;
+      }
+    }
+    items.push(inner.slice(from));
+    return items;
+  }
+
+  function isNameList(items) {
+    return items.length >= LONG_LIST_MIN && items.every((item) => item.trim().length <= LIST_ITEM_MAX);
+  }
+
+  // Texte d'un conteneur mis bout à bout (citations exclues), avec pour chaque position
+  // le nœud texte et le décalage correspondants.
+  function textIndex(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (isInside(n.parentElement, 'blockquote, script, style', root)
         ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
     });
     const nodes = [];
@@ -187,11 +262,11 @@
       nodes.push({ node: n, start: text.length });
       text += n.data;
     }
-    const m = QUOTE_RE.exec(text);
-    if (!m) return null;
-    const idx = m.index + m[0].length - 1;
-    const hit = nodes.find((n) => idx >= n.start && idx < n.start + n.node.data.length);
-    return hit ? { node: hit.node, offset: idx - hit.start } : null;
+    const pointAt = (idx) => {
+      const hit = nodes.find((n) => idx >= n.start && idx < n.start + n.node.data.length);
+      return hit ? { node: hit.node, offset: idx - hit.start } : null;
+    };
+    return { text, pointAt };
   }
 
   // Les boutons se placent juste après le dernier mot de l'action, sur la même ligne.
@@ -200,9 +275,12 @@
     let last = null;
     for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.data.trim()) last = n;
     if (!last) { cell.appendChild(bar); return; }
-    const link = last.parentElement.closest('a');
-    const anchor = link && cell.contains(link) ? link : last;
-    anchor.after(bar);
+    // Un lien englobe le résumé « N noms » s'il y en a un dedans : on se place après le lien.
+    const outer = (selector) => {
+      const hit = last.parentElement.closest(selector);
+      return hit && cell.contains(hit) ? hit : null;
+    };
+    (outer('a') || outer('.krr-compte') || last).after(bar);
   }
 
   // Supprime espaces, <br> et enveloppes vides au début ou à la fin d'un conteneur.
@@ -273,7 +351,7 @@
     if (document.querySelector('.krr-global')) return;
     const table = document.querySelector('tr[data-krr="1"]').closest('table');
     const bar = el('div', 'krr-global');
-    for (const [kind, noun] of [['text', 'textes'], ['effects', 'effets']]) {
+    for (const [kind, noun] of [['text', 'textes'], ['details', 'détails']]) {
       const btn = el('button', 'krr-all btn btn-default btn-sm');
       btn.type = 'button';
       btn.dataset.krrKind = kind;
@@ -296,9 +374,11 @@
   function loadDefaults() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
-      return { text: saved.text === true, effects: saved.effects === true };
+      // « effects » : nom du réglage avant la version 1.2.0.
+      const details = 'details' in saved ? saved.details : saved.effects;
+      return { text: saved.text === true, details: details === true };
     } catch (_) {
-      return { text: false, effects: false };
+      return { text: false, details: false };
     }
   }
 
@@ -306,6 +386,9 @@
   function saveDefault(kind, value) {
     const saved = loadDefaults();
     saved[kind] = value;
+    // « effects » recopie « details » : un onglet resté en 1.1.0 lit et réécrit ce nom-là
+    // sans effacer le choix fait ici.
+    saved.effects = saved.details;
     try { localStorage.setItem(STORE_KEY, JSON.stringify(saved)); } catch (_) { /* stockage indisponible */ }
   }
 
@@ -355,6 +438,8 @@
       .krr-panel { margin: .3em 0 .2em; }
       .krr-panel:not(.krr-open) { display: none; }
       .krr-text { padding-left: .6em; border-left: 2px solid rgba(127, 127, 127, .5); }
+      .krr-liste { margin-bottom: .3em; }
+      .krr-compte { font-style: italic; opacity: .8; }
       .krr-global { display: flex; flex-wrap: wrap; gap: .4em; margin: .4em 0; }
 
       .krr-sans-theme .krr-btn, .krr-sans-theme .krr-all {

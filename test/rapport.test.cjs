@@ -427,6 +427,20 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await p.close();
   });
 
+  await test('page Combats (onglet « Rapport » présent mais pas actif) : aucun filtre', async () => {
+    const p = await openPage(() => {
+      localStorage.setItem('krr-seulement-moi', '1');
+      const [rapport, combats] = document.querySelectorAll('#myTab > li');
+      rapport.classList.remove('active');
+      combats.classList.add('active');
+    });
+    assert.equal(await p.$$eval('.krr-moi-tab', (ns) => ns.length), 0);
+    assert.equal(await p.evaluate(() => document.documentElement.classList.contains('krr-seulement-moi')), false);
+    assert.equal(await hidden(p, 'r-arrivee'), false);
+    await p.evaluate(() => localStorage.setItem('krr-seulement-moi', '0'));
+    await p.close();
+  });
+
   await test('autre tableau « table-condensed » sans date « jj/mm (hh:mm) » : intact', async () => {
     assert.equal(await page.$eval('#r-fiche', (r) => r.cells[1].innerHTML), 'Points de vie<br>stables');
     assert.equal(await page.$eval('#r-fiche', (r) => r.dataset.krr || r.dataset.krrMoi || ''), '');

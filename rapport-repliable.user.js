@@ -2,7 +2,7 @@
 // @name         Kraland – Rapport repliable
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
-// @version      1.4.0
+// @version      1.4.1
 // @description  Rapport d'évènements : l'action et sa date restent visibles, le texte et les détails (effets, longues listes de noms) se déplient avec deux boutons ; un onglet « Seulement moi » filtre ce qui vous concerne.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -442,12 +442,10 @@
       const rapport = [...list.children].find((li) => li.textContent.replace(/\s+/g, ' ').trim() === 'Rapport');
       if (rapport) {
         const link = rapport.querySelector('a');
-        return {
-          list,
-          rapport,
-          activeLi: rapport.classList.contains('active'),
-          activeLink: !!(link && link.classList.contains('active')),
-        };
+        const activeLi = rapport.classList.contains('active');
+        const activeLink = !!(link && link.classList.contains('active'));
+        if (!activeLi && !activeLink) return null;
+        return { list, rapport, activeLi, activeLink };
       }
     }
     return null;

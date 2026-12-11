@@ -1,6 +1,7 @@
 # 📜 Kraland – Rapport repliable
 
 ![Version](https://img.shields.io/badge/Version-1.4.2-blue)
+![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer le script](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
 [![Author: Th3rD](https://img.shields.io/badge/github-Th3rdMan-181717?logo=github)](https://github.com/Th3rdMan)
 
@@ -114,4 +115,4 @@ npm test
 
 ---
 
-> 📘 Suggestions et pull requests bienvenues.
+> 📘 Script libre sous licence GPLv3. Contributions, suggestions et pull requests bienvenues.

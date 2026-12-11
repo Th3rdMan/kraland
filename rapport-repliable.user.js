@@ -2,12 +2,12 @@
 // @name         Kraland – Rapport repliable
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
-// @version      1.3.0
+// @version      1.4.0
 // @description  Rapport d'évènements : l'action et sa date restent visibles, le texte et les détails (effets, longues listes de noms) se déplient avec deux boutons ; un onglet « Seulement moi » filtre ce qui vous concerne.
-// @match        http://www.kraland.org/report*
-// @match        https://www.kraland.org/report*
-// @match        http://kraland.org/report*
-// @match        https://kraland.org/report*
+// @match        http://www.kraland.org/*
+// @match        https://www.kraland.org/*
+// @match        http://kraland.org/*
+// @match        https://kraland.org/*
 // @icon         http://img7.kraland.org/2/mat/75/7567.gif
 // @run-at       document-idle
 // @grant        none
@@ -23,8 +23,9 @@
 
   // Deux-points suivis d'un guillemet : début d'une réplique (X a payé une tournée : « Bonjour ! »).
   const QUOTE_RE = /:\s*«/;
-  // La première cellule d'une ligne d'évènement contient une date « 10/12 (18:27) ».
-  const DATE_RE = /\d{1,2}\/\d{1,2}|\d{1,2}[:h]\d{2}/;
+  // La première cellule d'une ligne d'évènement commence par une date « 10/12 (18:27) ».
+  // Format strict : le script tourne sur tout le site, une fraction « 12/15 » ne doit pas compter.
+  const DATE_RE = /^\d{1,2}\/\d{1,2}\s*\(\d{1,2}[:h]\d{2}\)/;
   // Une énumération entre parenthèses passe dans Détails à partir de ce nombre d'éléments
   // (les spectateurs d'un spectacle, par exemple).
   const LONG_LIST_MIN = 6;
@@ -49,12 +50,13 @@
   const classified = new WeakMap();
 
   // « Seulement moi » : onglets du rapport, nom du personnage actif, filtre mémorisé.
+  // Seulement sur la page du rapport (onglet « Rapport ») : ailleurs, le filtre ne s'applique pas.
   const tabs = reportTabs();
   const myName = characterName(tabs);
   const myNameRe = myName
     ? new RegExp('(^|[^\\p{L}])' + escapeRegExp(myName).replace(/ /g, '\\s+') + '(?!\\p{L})', 'iu')
     : null;
-  let onlyMe = loadOnlyMe();
+  let onlyMe = tabs ? loadOnlyMe() : false;
 
   injectStyle();
   addOnlyMeTab();
@@ -90,11 +92,9 @@
           }
         }
       }
-      classify(row);
+      if (tabs) classify(row);
     }
-    // Sans onglets reconnus, la barre porte le bouton « Seulement moi » : elle est utile
-    // même quand rien n'est à replier.
-    const anchor = document.querySelector('tr[data-krr="1"]') || (!tabs && document.querySelector('tr[data-krr-moi]'));
+    const anchor = document.querySelector('tr[data-krr="1"]');
     if (anchor) ensureGlobalBar(anchor.closest('table'));
     updateNotice();
   }
@@ -111,12 +111,9 @@
     }
   }
 
-  // Le rapport est une table « table-condensed » (structure relevée dans le script Eleven).
-  // Si la page n'en contient aucune, on se rabat sur toutes ses tables.
+  // Le rapport est une table « table-condensed » (structure relevée sur le site).
   function reportRows() {
-    const report = document.querySelectorAll('table.table-condensed');
-    const tables = report.length ? report : document.querySelectorAll('table');
-    return [...tables].flatMap((t) => [...t.rows]);
+    return [...document.querySelectorAll('table.table-condensed')].flatMap((t) => [...t.rows]);
   }
 
   function isOwnUi(node) {
@@ -390,7 +387,7 @@
 
   function onClick(e) {
     if (!e.target.closest) return;
-    const mine = e.target.closest('.krr-moi-tab a, .krr-all-moi');
+    const mine = e.target.closest('.krr-moi-tab a');
     // Avec le filtre actif, l'onglet Rapport revient au rapport complet sans recharger la page.
     const backToReport = onlyMe && tabs && tabs.rapport.contains(e.target);
     if (mine || backToReport) {
@@ -427,16 +424,7 @@
       labelGlobal(btn);
       bar.appendChild(btn);
     }
-    // Sans onglets reconnus, « Seulement moi » rejoint cette barre.
-    if (!tabs) {
-      const btn = el('button', 'krr-all-moi btn btn-default btn-sm');
-      btn.type = 'button';
-      btn.textContent = 'Seulement moi';
-      btn.title = onlyMeTitle();
-      bar.appendChild(btn);
-    }
     table.before(bar);
-    applyOnlyMe();
   }
 
   function labelGlobal(btn) {
@@ -448,9 +436,9 @@
 
   // ---------------------------------------------------------------- seulement moi
 
-  // Onglets « Rapport » / « Combats » au-dessus du rapport.
+  // Onglets « Rapport » / « Combats » au-dessus du rapport (ul#myTab.nav-tabs sur Kraland).
   function reportTabs() {
-    for (const list of document.querySelectorAll('ul.nav')) {
+    for (const list of document.querySelectorAll('ul.nav-tabs')) {
       const rapport = [...list.children].find((li) => li.textContent.replace(/\s+/g, ' ').trim() === 'Rapport');
       if (rapport) {
         const link = rapport.querySelector('a');
@@ -557,11 +545,6 @@
       tabs.rapport.classList.toggle('active', !onlyMe && tabs.activeLi);
       const rapportLink = tabs.rapport.querySelector('a');
       if (rapportLink) rapportLink.classList.toggle('active', !onlyMe && tabs.activeLink);
-    }
-    const fallback = document.querySelector('.krr-all-moi');
-    if (fallback) {
-      fallback.classList.toggle('active', onlyMe);
-      fallback.setAttribute('aria-pressed', String(onlyMe));
     }
     updateNotice();
   }
@@ -672,16 +655,14 @@
       .krr-vide { margin: .4em 0; font-style: italic; opacity: .8; }
       .krr-global { display: flex; flex-wrap: wrap; gap: .4em; margin: .4em 0; }
 
-      .krr-sans-theme .krr-btn, .krr-sans-theme .krr-all, .krr-sans-theme .krr-all-moi {
+      .krr-sans-theme .krr-btn, .krr-sans-theme .krr-all {
         font: inherit; font-size: 85%; font-weight: normal; line-height: 1.3;
         padding: 0 .45em; border: 1px solid currentColor; border-radius: 3px;
         background: rgba(0, 0, 0, .08); color: inherit; cursor: pointer; opacity: .8;
       }
       .krr-sans-theme .krr-btn:hover, .krr-sans-theme .krr-btn:focus-visible,
-      .krr-sans-theme .krr-all:hover, .krr-sans-theme .krr-all:focus-visible,
-      .krr-sans-theme .krr-all-moi:hover, .krr-sans-theme .krr-all-moi:focus-visible { opacity: 1; }
-      .krr-sans-theme .krr-btn.active, .krr-sans-theme .krr-all.active,
-      .krr-sans-theme .krr-all-moi.active { background: rgba(0, 0, 0, .2); }
+      .krr-sans-theme .krr-all:hover, .krr-sans-theme .krr-all:focus-visible { opacity: 1; }
+      .krr-sans-theme .krr-btn.active, .krr-sans-theme .krr-all.active { background: rgba(0, 0, 0, .2); }
     `;
     document.head.appendChild(style);
     if (!siteStylesButtons()) document.documentElement.classList.add('krr-sans-theme');

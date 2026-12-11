@@ -346,17 +346,6 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await p.close();
   });
 
-  await test('onglets introuvables : bouton « Seulement moi » dans la barre globale', async () => {
-    const p = await openPage(() => document.querySelector('ul.nav-tabs').remove());
-    assert.equal(await p.$$eval('.krr-global .krr-all-moi', (b) => b.length), 1);
-    await p.click('.krr-all-moi');
-    assert.equal(await hidden(p, 'r-arrivee'), true);
-    assert.equal(await p.$eval('.krr-all-moi', (b) => b.classList.contains('active')), true);
-    await p.click('.krr-all-moi');
-    assert.equal(await hidden(p, 'r-arrivee'), false);
-    await p.close();
-  });
-
   await test('« vous » dans le récit replié sous « Texte » : vous concerne', async () => {
     assert.match(await page.$eval('#r-tempete .krr-text', (n) => n.textContent), /Vous perdez/);
     assert.equal(await page.$eval('#r-tempete', (r) => r.dataset.krrMoi), '1');
@@ -390,21 +379,6 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await p.close();
   });
 
-  await test('onglets introuvables, rien à replier : bouton « Seulement moi » quand même', async () => {
-    const p = await openPage(() => {
-      localStorage.setItem('krr-seulement-moi', '0');
-      document.querySelector('ul.nav-tabs').remove();
-      document.querySelectorAll('table.table-condensed tr').forEach((r) => {
-        if (!['r-head', 'r-arrivee', 'r-attaque'].includes(r.id)) r.remove();
-      });
-    });
-    assert.equal(await p.$$eval('tr[data-krr="1"]', (rs) => rs.length), 0);
-    await p.click('.krr-all-moi');
-    assert.equal(await hidden(p, 'r-arrivee'), true);
-    assert.equal(await hidden(p, 'r-attaque'), false);
-    await p.close();
-  });
-
   await test('bilan chiffré « [PM] -10 » : dans Détails, pas dans Texte', async () => {
     const labels = async (id) => (await buttons(page, id)).map((b) => b.slice(2));
     assert.deepEqual(await labels('r-oeuvre'), ['Détails (1)']);
@@ -433,6 +407,29 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     });
     assert.equal(await p.$eval('.krr-moi-tab a', (a) => a.href), url + '#');
     await p.close();
+  });
+
+  await test('hors de la page du rapport (pas d\'onglet « Rapport ») : aucun filtre', async () => {
+    const p = await openPage(() => {
+      localStorage.setItem('krr-seulement-moi', '1');
+      // Un menu « Rapport » dans une barre de navigation n'est pas l'onglet du rapport.
+      const tabs = document.getElementById('myTab');
+      tabs.className = 'nav navbar-nav';
+      tabs.querySelector('li:last-child').remove();
+    });
+    assert.equal(await p.$$eval('.krr-moi-tab, .krr-all-moi', (ns) => ns.length), 0);
+    assert.equal(await p.evaluate(() => document.documentElement.classList.contains('krr-seulement-moi')), false);
+    assert.equal(await hidden(p, 'r-arrivee'), false);
+    assert.equal(await p.$$eval('tr[data-krr-moi]', (rs) => rs.length), 0);
+    assert.equal(await p.$$eval('#r-tournee .krr-btn', (bs) => bs.length), 2, 'le repli fonctionne toujours');
+    assert.equal(await p.evaluate(() => localStorage.getItem('krr-seulement-moi')), '1', 'choix conservé pour le rapport');
+    await p.evaluate(() => localStorage.setItem('krr-seulement-moi', '0'));
+    await p.close();
+  });
+
+  await test('autre tableau « table-condensed » sans date « jj/mm (hh:mm) » : intact', async () => {
+    assert.equal(await page.$eval('#r-fiche', (r) => r.cells[1].innerHTML), 'Points de vie<br>stables');
+    assert.equal(await page.$eval('#r-fiche', (r) => r.dataset.krr || r.dataset.krrMoi || ''), '');
   });
 
   await test('aucune erreur JavaScript', async () => {

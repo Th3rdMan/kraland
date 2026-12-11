@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.5.1
+// @version      1.5.2
 // @description  Nettoie le rapport privé : texte et détails repliés, onglet « Seulement moi », déplacements masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -36,9 +36,10 @@
   const SECOND_PERSON_RE = /(^|[^\p{L}])(vous|votre|vos)(?!\p{L})/iu;
   // "(dans la même pièce que vous)" dit juste qu'on était là
   const PRESENCE_RE = /\(\s*dans\s[^()]*\sque\s+vous\s*\)/giu;
-  // Déplacements : "Vous êtes entré dans le bureau.", "Vous êtes sorti du bâtiment X."
+  // Déplacements : "Vous êtes entré dans le bureau.", "Vous êtes sorti du bâtiment X.",
+  // et ceux du groupe : "X, qui dirige votre groupe, est entrée dans le commerce."
   // Une seule phrase : s'il se passe autre chose sur la ligne, on la garde.
-  const MOVE_RE = /^Vous\s+êtes\s+(entré|sorti)e?s?\s[^.!?]*[.!?]?$/iu;
+  const MOVE_RE = /^(vous\s+êtes|[^,«»]+,\s+qui\s[^,]*\svotre\s+groupe,\s+est)\s+(entré|sorti)e?s?\s[^.!?]*[.!?]?$/iu;
   // Bilan chiffré : [PM] -10, [Co] 342 - 13 = 329...
   const STAT_RE = /\[[^\]]+\]/g;
   // Balises supprimables si elles se retrouvent vides après découpage.
@@ -51,9 +52,11 @@
   const skipped = new WeakMap();
   const classified = new WeakMap();
 
-  // "Seulement moi" et "Masquer les déplacements" n'existent que sur la page Rapport
-  const tabs = reportTabs();
-  const myName = characterName(tabs);
+  // Les filtres n'agissent que sur la page Rapport. Sur la page Combats,
+  // l'onglet "Seulement moi" est là aussi, mais ce n'est qu'un lien vers le rapport.
+  const tabList = findTabs();
+  const tabs = tabList && tabList.onReport ? tabList : null;
+  const myName = characterName(tabList);
   const myNameRe = myName
     ? new RegExp('(^|[^\\p{L}])' + escapeRegExp(myName).replace(/ /g, '\\s+') + '(?!\\p{L})', 'iu')
     : null;
@@ -384,6 +387,11 @@
   function onClick(e) {
     if (!e.target.closest) return;
     const mine = e.target.closest('.krr-moi-tab a');
+    // Page Combats : les deux onglets mènent au rapport, on retient juste la vue choisie
+    if (tabList && !tabs && (mine || tabList.rapport.contains(e.target))) {
+      saveFlag(ONLY_ME_KEY, !!mine);
+      return;
+    }
     // Filtre actif : cliquer sur Rapport réaffiche tout, sans recharger
     const backToReport = onlyMe && tabs && tabs.rapport.contains(e.target);
     if (mine || backToReport) {
@@ -448,23 +456,24 @@
     if (!btn) return;
     const count = document.querySelectorAll('tr[data-krr-deplacement]').length;
     btn.textContent = (hideMoves ? 'Afficher' : 'Masquer') + ' les déplacements (' + count + ')';
-    btn.title = '« Vous êtes entré dans… », « Vous êtes sorti du… »';
+    btn.title = '« Vous êtes entré dans… », « …, qui dirige votre groupe, est sorti du… »';
     btn.setAttribute('aria-pressed', String(hideMoves));
     btn.classList.toggle('active', hideMoves);
   }
 
-  // Onglets Rapport / Combats. La page Combats a les mêmes onglets, avec Combats actif :
-  // il faut que Rapport soit l'onglet actif.
-  function reportTabs() {
+  // Onglets Rapport / Combats. onReport : Rapport est l'onglet actif.
+  // La page Combats a les mêmes onglets, avec Combats actif.
+  function findTabs() {
     for (const list of document.querySelectorAll('ul.nav-tabs')) {
-      const rapport = [...list.children].find((li) => li.textContent.replace(/\s+/g, ' ').trim() === 'Rapport');
-      if (rapport) {
-        const link = rapport.querySelector('a');
-        const activeLi = rapport.classList.contains('active');
-        const activeLink = !!(link && link.classList.contains('active'));
-        if (!activeLi && !activeLink) continue;
-        return { list, rapport, activeLi, activeLink };
-      }
+      const tab = (label) => [...list.children].find((li) => li.textContent.replace(/\s+/g, ' ').trim() === label);
+      const isActive = (li) => !!li && (li.classList.contains('active') || !!li.querySelector('a.active'));
+      const rapport = tab('Rapport');
+      if (!rapport) continue;
+      const link = rapport.querySelector('a');
+      const activeLi = rapport.classList.contains('active');
+      const activeLink = !!(link && link.classList.contains('active'));
+      if (activeLi || activeLink) return { list, rapport, activeLi, activeLink, onReport: true };
+      if (link && link.href && isActive(tab('Combats'))) return { list, rapport, activeLi, activeLink, onReport: false };
     }
     return null;
   }
@@ -527,19 +536,23 @@
   }
 
   function addOnlyMeTab() {
-    if (!tabs) return;
+    if (!tabList) return;
     const li = document.createElement('li');
-    li.className = (tabs.rapport.className.replace(/\bactive\b/g, '') + ' krr-moi-tab').trim();
+    li.className = (tabList.rapport.className.replace(/\bactive\b/g, '') + ' krr-moi-tab').trim();
     const link = document.createElement('a');
-    const model = tabs.rapport.querySelector('a');
+    const model = tabList.rapport.querySelector('a');
     if (model) link.className = model.className.replace(/\bactive\b/g, '').trim();
-    // La page a une balise <base> : un simple "#" renverrait vers l'accueil du site
-    link.href = location.href.replace(/#.*$/, '') + '#';
-    link.setAttribute('role', 'button');
+    if (tabs) {
+      // La page a une balise <base> : un simple "#" renverrait vers l'accueil du site
+      link.href = location.href.replace(/#.*$/, '') + '#';
+      link.setAttribute('role', 'button');
+    } else {
+      link.href = model.href; // page Combats : même adresse que l'onglet Rapport
+    }
     link.title = onlyMeTitle();
     link.append(el('i', 'fa fa-user'), ' Seulement moi');
     li.appendChild(link);
-    tabs.rapport.after(li);
+    tabList.rapport.after(li);
   }
 
   function setOnlyMe(on) {

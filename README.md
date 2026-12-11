@@ -1,6 +1,6 @@
 # 🧹 Kraland – Rapport épuré
 
-![Version](https://img.shields.io/badge/Version-1.5.1-blue)
+![Version](https://img.shields.io/badge/Version-1.5.2-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer le script](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
 [![Author: Th3rD](https://img.shields.io/badge/github-Th3rdMan-181717?logo=github)](https://github.com/Th3rdMan)
@@ -28,7 +28,7 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
   Le nom est lu dans le menu déroulant des personnages. « Rapport » réaffiche tout, et le choix est mémorisé.
 
 - 🚪 **Masquer les déplacements**  
-  Un bouton cache les lignes « Vous êtes entré dans le bureau. », « Vous êtes sorti du bâtiment… » et affiche leur nombre. Une ligne où il se passe autre chose reste visible. Le choix est mémorisé, et vaut aussi dans **Seulement moi**.
+  Un bouton cache les lignes « Vous êtes entré dans le bureau. », « Vous êtes sorti du bâtiment… », ainsi que les déplacements du chef de ton groupe (« X, qui dirige votre groupe, est entrée dans le commerce. »), et affiche leur nombre. Une ligne où il se passe autre chose reste visible. Le choix est mémorisé, et vaut aussi dans **Seulement moi**.
 
 - ↕️ **Tout déplier, tout replier**  
   **Déplier tous les textes** et **Déplier tous les détails** ouvrent ou ferment tout d’un coup. Le choix est mémorisé pour les pages suivantes.
@@ -50,7 +50,7 @@ Rapport épuré ne touche qu’à l’affichage du rapport. Il reste volontairem
 - pas de texte supprimé : tout est replié ou masqué, rien n’est effacé ;
 - pas de données envoyées ailleurs : les réglages restent dans le `localStorage` du navigateur.
 
-Le script est actif sur tout `kraland.org`, mais ne modifie que les tableaux du rapport. L’onglet et les filtres n’apparaissent que sur la page Rapport : sur Combats ou ailleurs, rien n’est masqué.
+Le script est actif sur tout `kraland.org`, mais ne modifie que les tableaux du rapport. Les filtres n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré ; ailleurs, rien n’est masqué.
 
 ---
 
@@ -70,7 +70,7 @@ Une entrée sans texte ni détails n’est pas modifiée.
 ## ⚠️ Limites connues
 
 - Les règles de découpage viennent de captures d’écran et d’une page du rapport : tous les types d’évènements n’ont pas été vus.
-- Seuls « Vous êtes entré… » et « Vous êtes sorti… » comptent comme déplacements : ce sont les seules formes vues jusqu’ici. Les déplacements des autres restent affichés.
+- Seuls « Vous êtes entré / sorti… » et « X, qui dirige votre groupe, est entré / sorti… » comptent comme déplacements : ce sont les seules formes vues jusqu’ici. Les déplacements des autres restent affichés.
 - Le filtre reconnaît des mots, pas le sens. Un surnom, un prénom seul ou « les occupants du commerce » ne sont pas reconnus, et « rendez-vous » compte comme « vous ».
 - Comme le script est actif sur tout le site, un autre tableau `table-condensed` dont les lignes commencent par une date `jj/mm (hh:mm)` serait replié lui aussi.
 

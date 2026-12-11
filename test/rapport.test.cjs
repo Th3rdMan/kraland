@@ -260,11 +260,11 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   });
 
   const hidden = (pg, id) => pg.$eval(`#${id}`, (r) => getComputedStyle(r).display === 'none');
-  const openPage = async (setup) => {
+  const openPage = async (setup, arg) => {
     const p = await context.newPage();
     p.on('pageerror', (e) => errors.push(e));
     await p.goto(url);
-    if (setup) await p.evaluate(setup);
+    if (setup) await p.evaluate(setup, arg);
     await p.addScriptTag({ path: SCRIPT });
     return p;
   };
@@ -278,8 +278,9 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
 
   await test('repérage : votre nom (Détails compris) ou « vous » hors réplique', async () => {
     const mine = await page.$$eval('tr[data-krr-moi="1"]', (rs) => rs.map((r) => r.id));
-    assert.deepEqual(mine.sort(), ['r-attaque', 'r-dormir', 'r-entree', 'r-fouille', 'r-oeuvre', 'r-rage', 'r-sortie',
-      'r-spectacle', 'r-tempete']);
+    assert.deepEqual(mine.sort(), ['r-attaque', 'r-dormir', 'r-entree', 'r-fouille', 'r-groupe-entree', 'r-groupe-sortie',
+      'r-oeuvre', 'r-rage', 'r-sortie', 'r-spectacle', 'r-tempete']);
+    assert.equal(await page.$eval('#r-autre-entree', (r) => r.dataset.krrMoi), '0');
     assert.equal(await page.$eval('#r-tournee', (r) => r.dataset.krrMoi), 'effet', 'cité seulement dans les effets');
     assert.equal(await page.$eval('#r-public', (r) => r.dataset.krrMoi), '0', 'cité seulement parmi les spectateurs');
     assert.equal(await page.$eval('#r-discours', (r) => r.dataset.krrMoi), '0');
@@ -327,7 +328,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   await test('« Seulement moi » sans entrée vous concernant : message', async () => {
     const p = await openPage(() => {
       localStorage.setItem('krr-seulement-moi', '1');
-      ['r-tournee', 'r-fouille', 'r-spectacle', 'r-attaque', 'r-tempete', 'r-oeuvre', 'r-dormir', 'r-entree', 'r-sortie', 'r-rage']
+      ['r-tournee', 'r-fouille', 'r-spectacle', 'r-attaque', 'r-tempete', 'r-oeuvre', 'r-dormir', 'r-entree', 'r-sortie', 'r-rage',
+        'r-groupe-entree', 'r-groupe-sortie']
         .forEach((id) => document.getElementById(id).remove());
     });
     assert.equal(await p.$eval('.krr-vide', (n) => !n.hidden && n.textContent), 'Aucun évènement de cette page ne vous concerne.');
@@ -407,9 +409,9 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await p.close();
   });
 
-  await test('déplacements : seulement « Vous êtes entré / sorti… » sur une ligne seule', async () => {
+  await test('déplacements : les miens et ceux du chef de groupe, sur une ligne seule', async () => {
     const moves = await page.$$eval('tr[data-krr-deplacement]', (rs) => rs.map((r) => r.id));
-    assert.deepEqual(moves, ['r-entree', 'r-sortie']);
+    assert.deepEqual(moves, ['r-entree', 'r-sortie', 'r-groupe-entree', 'r-groupe-sortie']);
   });
 
   await test('« Masquer les déplacements » : masque, compte, mémorisé', async () => {
@@ -420,15 +422,17 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     const label = () => p.$eval('.krr-moves', (b) => b.textContent);
     // Les deux premiers dépendent du réglage laissé par les tests précédents
     assert.deepEqual(await p.$$eval('.krr-global button', (bs) => bs.map((b) => b.textContent.replace(/^\S+ /, ''))),
-      ['tous les textes', 'tous les détails', 'les déplacements (2)']);
-    assert.equal(await label(), 'Masquer les déplacements (2)');
+      ['tous les textes', 'tous les détails', 'les déplacements (4)']);
+    assert.equal(await label(), 'Masquer les déplacements (4)');
     assert.equal(await hidden(p, 'r-entree'), false);
 
     await p.click('.krr-moves');
-    assert.equal(await label(), 'Afficher les déplacements (2)');
+    assert.equal(await label(), 'Afficher les déplacements (4)');
     assert.equal(await hidden(p, 'r-entree'), true);
     assert.equal(await hidden(p, 'r-sortie'), true);
+    assert.equal(await hidden(p, 'r-groupe-sortie'), true);
     assert.equal(await hidden(p, 'r-rage'), false);
+    assert.equal(await hidden(p, 'r-autre-entree'), false, 'déplacement de quelqu\'un hors du groupe');
     assert.equal(await hidden(p, 'r-arrivee'), false);
     assert.equal(await hidden(p, 'r-attaque'), false);
 
@@ -441,7 +445,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await p.click('ul.nav-tabs > li:first-child a');
 
     await p.click('.krr-moves');
-    assert.equal(await label(), 'Masquer les déplacements (2)');
+    assert.equal(await label(), 'Masquer les déplacements (4)');
     assert.equal(await hidden(p, 'r-entree'), false);
     assert.equal(await p.evaluate(() => localStorage.getItem('krr-sans-deplacements')), '0');
     await p.close();
@@ -458,7 +462,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       return getComputedStyle(row).display;
     });
     assert.equal(display, 'none');
-    assert.equal(await p.$eval('.krr-moves', (b) => b.textContent), 'Afficher les déplacements (3)');
+    assert.equal(await p.$eval('.krr-moves', (b) => b.textContent), 'Afficher les déplacements (5)');
     await p.evaluate(() => localStorage.setItem('krr-sans-deplacements', '0'));
     await p.close();
   });
@@ -500,17 +504,51 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await p.close();
   });
 
-  await test('page Combats (onglet « Rapport » présent mais pas actif) : aucun filtre', async () => {
-    const p = await openPage(() => {
-      localStorage.setItem('krr-seulement-moi', '1');
-      const [rapport, combats] = document.querySelectorAll('#myTab > li');
-      rapport.classList.remove('active');
-      combats.classList.add('active');
-    });
-    assert.equal(await p.$$eval('.krr-moi-tab', (ns) => ns.length), 0);
+  // Page Combats : mêmes onglets, Combats actif, lien Rapport vers une autre page
+  const combatsPage = (onlyMe) => openPage((flag) => {
+    localStorage.setItem('krr-seulement-moi', flag);
+    const [rapport, combats] = document.querySelectorAll('#myTab > li');
+    rapport.classList.remove('active');
+    rapport.querySelector('a').setAttribute('href', '/report?vue=rapport');
+    combats.classList.add('active');
+  }, onlyMe);
+
+  await test('page Combats : onglet « Seulement moi » présent, mais aucun filtre', async () => {
+    const p = await combatsPage('1');
+    assert.deepEqual(await p.$$eval('ul.nav-tabs > li', (lis) => lis.map((li) => li.textContent.trim())),
+      ['Rapport', 'Seulement moi', 'Combats']);
+    assert.deepEqual(await p.$$eval('ul.nav-tabs > li', (lis) => lis.map((li) => li.classList.contains('active'))),
+      [false, false, true]);
+    assert.equal(await p.$eval('.krr-moi-tab a', (a) => a.href), new URL('/report?vue=rapport', url).href);
     assert.equal(await p.evaluate(() => document.documentElement.classList.contains('krr-seulement-moi')), false);
     assert.equal(await hidden(p, 'r-arrivee'), false);
-    await p.evaluate(() => localStorage.setItem('krr-seulement-moi', '0'));
+    assert.equal(await p.$$eval('.krr-moves, tr[data-krr-moi]', (ns) => ns.length), 0);
+    await p.close();
+  });
+
+  await test('page Combats : « Seulement moi » ouvre le rapport filtré, « Rapport » le rapport complet', async () => {
+    const p = await combatsPage('0');
+    await Promise.all([p.waitForURL(/vue=rapport/), p.click('.krr-moi-tab a')]);
+    assert.equal(await p.evaluate(() => localStorage.getItem('krr-seulement-moi')), '1');
+    await p.addScriptTag({ path: SCRIPT });
+    assert.equal(await hidden(p, 'r-arrivee'), true, 'arrivé sur le rapport, filtre actif');
+    await p.close();
+
+    const q = await combatsPage('1');
+    await Promise.all([q.waitForURL(/vue=rapport/), q.click('ul.nav-tabs > li:first-child a')]);
+    assert.equal(await q.evaluate(() => localStorage.getItem('krr-seulement-moi')), '0');
+    await q.close();
+  });
+
+  await test('onglet « Rapport » inactif sans onglet Combats actif : pas d\'onglet ajouté', async () => {
+    const p = await openPage(() => {
+      document.querySelector('#myTab > li').classList.remove('active');
+      const autre = document.createElement('li');
+      autre.className = 'active';
+      autre.innerHTML = '<a href="#autre">Autre</a>';
+      document.getElementById('myTab').append(autre);
+    });
+    assert.equal(await p.$$eval('.krr-moi-tab', (ns) => ns.length), 0);
     await p.close();
   });
 

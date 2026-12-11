@@ -2,13 +2,13 @@
 // @name         Kraland – Rapport repliable
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
-// @version      1.2.0
+// @version      1.2.1
 // @description  Rapport d'évènements : l'action et sa date restent visibles, le texte et les détails (effets, longues listes de noms) se déplient avec deux boutons.
 // @match        http://www.kraland.org/report*
 // @match        https://www.kraland.org/report*
 // @match        http://kraland.org/report*
 // @match        https://kraland.org/report*
-// @icon         data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADXUlEQVR4AcyVT0tUURjG3zdXfoDaVLowoT+0C9om7VoIugzUUfoOQWFIUtAncBM640TtHHLRIkijVkG7IApxoZkLyUUFCcIw3d91nuO5tzvTpEkN/u57zvOec97nvvfOeMz+8ef/MrCwsNAYHBw8UqgRNz10gES5XLZSqXSkUINaMhEMkCglxfv7+uwooQa1fjEggXiqp8fgdG+v5UE/KJydJ3Qgn2DeaDRMjI6OGoyNjRmQ/xu0NaAC7p4OK5WKCUxAmmhzcd/b22pJoQF3N3cPe+gCE3e35eVlhh0b0d50U8Gl0ADrtJG7BDQewcDAQDCB9qcdYU9MSwPuHrpAkfn5+fSuMaO3WN3gQNYAeUCLcfd4GsYZA93d3SFBB0DC0tJSOqQIUAQjMqFIDshDuqnNJWNgZ2cnLJ2YmDDQYa1ajwkK5fMcxHeeHONWZAzEHWDDyMhI+MptrK8jpehumWAQKIQZtBhMcCOxFo8zBuIOzM3NWbVaDT/LtycnjQIY4ZdSJhQxARhBY8x6itXrdUJK/iYzBtIV0SXeWEp+pgEjwLK8GbQiurq6ghzfJGKhAb18vPm6CxYDJojoMsI8D+akxTfSUQfc974yMqKD4nhvetogNpFvvdYfuAPubvFma37oggpjgm7Ed9xcFkLcgSA2B4WPwH2/A7Ozs0aB5voQSsk7gQkIYjLIG+FF5lEmqcK/QgNa6e7h11BaHDEBsXZnairtmiK58fFxAzQM0dWhoaEGuYyB/AvCOwAsbAcm4k7cPXfBYvrfvM3Myem8jAF9RVTU3Y2W6jkXPQodFMfG128mquWK3Xj5wojSiFqfMSDR3dPhp7W1NHLBBGAC0FpR/7Jt8KhWs1vv36XLrj2uGnN0SMXkUmgg0S0uzlxgAjAB0nkMmm9vbdmT169Cca3BBDp5aRkDegdaFdcmIiaAogIdnn/8YA8+7//vQBOYIK95xoDeASU7iZiI0Z6bJ3vs/vmLmqbx2fURg3TSvGQMNLVDh4HjJwyKDkIH5YIBPcOV1VUTG5ubYSztd5GDv+/uGjDOgw7Sg4Hh4WGXCT3TmZkZ07jTyME/kgskwXgMD69cDa1HB3IQDDDBxOLioh8Gznl69ozByuVLlgcdWAcZAwiHpVareUy7MbV+AgAA//+yckmvAAAABklEQVQDAP8+qF/bmN+BAAAAAElFTkSuQmCC
+// @icon         http://img7.kraland.org/2/mat/75/7567.gif
 // @run-at       document-idle
 // @grant        none
 // @downloadURL  https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js

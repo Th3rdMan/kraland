@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name         Kraland – Rapport repliable
+// @name         Kraland – Rapport épuré
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.5.0
-// @description  Rapport d'évènements : l'action et sa date restent visibles, le texte et les détails (effets, longues listes de noms) se déplient avec deux boutons ; un onglet « Seulement moi » filtre ce qui vous concerne.
+// @version      1.5.1
+// @description  Nettoie le rapport privé : texte et détails repliés, onglet « Seulement moi », déplacements masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
 // @match        http://kraland.org/*

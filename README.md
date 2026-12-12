@@ -1,6 +1,6 @@
 # 🧹 Kraland – Rapport épuré
 
-![Version](https://img.shields.io/badge/Version-1.5.4-blue)
+![Version](https://img.shields.io/badge/Version-1.6.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer le script](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
 [![Author: Th3rD](https://img.shields.io/badge/github-Th3rdMan-181717?logo=github)](https://github.com/Th3rdMan)
@@ -19,6 +19,9 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
 - 📋 **Détails repliables**  
   Les effets (qui a apprécié la tournée), le bilan chiffré (`[PM] -10`, `[Co] 342 - 13 = 329`) et les longues listes de noms passent derrière **▸ Détails (N)**, avec le nombre d’éléments.  
   Dans l’action, une liste de spectateurs devient « applaudi (147 noms) ».
+
+- 🏷️ **Icône par type d’action**  
+  Une colonne discrète, entre la date et l’action, affiche une icône du site : bulle pour dire ou chuchoter, poignée de main, chope pour une tournée, lit pour dormir, porte pour un changement de pièce, panneau pour une ville ou une province… Survole l’icône pour voir son nom. Une action non reconnue n’a pas d’icône.
 
 - 👤 **Onglet Seulement moi**  
   Ajouté entre « Rapport » et « Combats », avec son icône. Il garde les entrées qui citent ton personnage dans l’action ou le texte, et celles écrites à la 2ᵉ personne (« vous », « votre », « vos ») ailleurs que dans une réplique.  
@@ -51,7 +54,7 @@ Rapport épuré ne touche qu’à l’affichage du rapport. Il reste volontairem
 - pas de texte supprimé : tout est replié ou masqué, rien n’est effacé ;
 - pas de données envoyées ailleurs : les réglages restent dans le `localStorage` du navigateur.
 
-Le script est actif sur tout `kraland.org`, mais ne modifie que les tableaux du rapport. Les filtres n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré ; ailleurs, rien n’est masqué.
+Le script est actif sur tout `kraland.org`, mais ne modifie que les tableaux du rapport. Les filtres et les icônes n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré ; ailleurs, rien n’est masqué.
 
 ---
 
@@ -72,6 +75,7 @@ Une entrée sans texte ni détails n’est pas modifiée.
 
 - Les règles de découpage viennent de captures d’écran et d’une page du rapport : tous les types d’évènements n’ont pas été vus.
 - Comptent comme changements de pièces : « entré dans… », « sorti du… » et « allé à l’extérieur », pour toi ou pour le chef de ton groupe, sauf si la ligne parle d’un bâtiment, d’une ville ou d’une province. Ce sont les seules formes vues jusqu’ici. Les déplacements des autres restent affichés.
+- Les icônes sont choisies d’après le premier verbe reconnu dans l’action (« a dit », « a serré la main », « a fouillé »…) : un type d’action jamais vu n’en a pas, et une tournure inhabituelle peut tromper le script.
 - Le filtre reconnaît des mots, pas le sens. Un surnom, un prénom seul ou « les occupants du commerce » ne sont pas reconnus, et « rendez-vous » compte comme « vous ».
 - Comme le script est actif sur tout le site, un autre tableau `table-condensed` dont les lignes commencent par une date `jj/mm (hh:mm)` serait replié lui aussi.
 

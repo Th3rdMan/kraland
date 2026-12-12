@@ -191,12 +191,12 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await page.evaluate(() => {
       const row = document.querySelector('#r-vote').cloneNode(true);
       row.id = 'r-tardive';
-      row.cells[1].textContent = 'Pépin Lefort chante';
+      row.lastElementChild.textContent = 'Pépin Lefort chante';
       document.querySelector('#r-vote').after(row);
     });
     await page.waitForTimeout(200);
     assert.deepEqual(await buttons(page, 'r-tardive'), []);
-    await page.evaluate(() => document.querySelector('#r-tardive').cells[1].append(' : « La la la ! »'));
+    await page.evaluate(() => document.querySelector('#r-tardive').lastElementChild.append(' : « La la la ! »'));
     await page.waitForSelector('#r-tardive .krr-btn', { timeout: 2000 });
     assert.equal(await visibleText(page, 'r-tardive'), 'Pépin Lefort chante :');
   });
@@ -366,7 +366,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       const add = (id, text) => {
         const row = document.querySelector('#r-courte').cloneNode(true);
         row.id = id;
-        row.cells[1].textContent = text;
+        row.lastElementChild.textContent = text;
         document.querySelector('#r-courte').after(row);
         return row;
       };
@@ -462,7 +462,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     const display = await p.evaluate(async () => {
       const row = document.querySelector('#r-entree').cloneNode(true);
       row.id = 'r-ajout-entree';
-      row.cells[1].textContent = 'Vous êtes entrée dans la chambre.';
+      row.lastElementChild.textContent = 'Vous êtes entrée dans la chambre.';
       document.querySelector('#r-entree').after(row);
       await new Promise((r) => queueMicrotask(r));
       return getComputedStyle(row).display;
@@ -500,6 +500,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await hidden(p, 'r-arrivee'), false);
     assert.equal(await hidden(p, 'r-entree'), false);
     assert.equal(await p.$$eval('.krr-moves', (bs) => bs.length), 0);
+    assert.equal(await p.$$eval('.krr-icone', (cs) => cs.length), 0, 'pas de colonne d\'icônes');
     assert.equal(await p.$$eval('tr[data-krr-moi], tr[data-krr-deplacement]', (rs) => rs.length), 0);
     assert.equal(await p.$$eval('#r-tournee .krr-btn', (bs) => bs.length), 2, 'le repli fonctionne toujours');
     assert.equal(await p.evaluate(() => localStorage.getItem('krr-seulement-moi')), '1', 'choix conservé pour le rapport');
@@ -555,6 +556,81 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       document.getElementById('myTab').append(autre);
     });
     assert.equal(await p.$$eval('.krr-moi-tab', (ns) => ns.length), 0);
+    await p.close();
+  });
+
+  const icons = (pg) => pg.$$eval('tr[data-krr-moi]', (rs) => Object.fromEntries(rs.map((r) => {
+    const i = r.querySelector(':scope > .krr-icone > i');
+    return [r.id, i ? i.className.replace('fa fa-', '') : ''];
+  })));
+
+  await test('icônes : une colonne entre la date et l\'action, en-tête compris', async () => {
+    assert.deepEqual(await page.$$eval('#r-head > *', (cs) => cs.map((c) => c.tagName + (c.className ? '.' + c.className : ''))),
+      ['TH', 'TH.krr-icone', 'TH']);
+    assert.deepEqual(await page.$$eval('#r-tournee > td', (cs) => cs.map((c) => c.className)), ['', 'krr-icone', '']);
+    assert.equal(await page.$eval('#r-tournee .krr-icone', (c) => c.title), 'Tournée');
+  });
+
+  await test('icônes : type d\'action des lignes du rapport', async () => {
+    const got = await icons(page);
+    const expected = {
+      'r-tournee': 'beer', 'r-arrivee': 'walking', 'r-repas': 'utensils', 'r-fouille': 'search', 'r-cri': 'bullhorn',
+      'r-kramail': 'envelope', 'r-clic': 'beer', 'r-vote': 'vote-yea', 'r-spectacle': 'theater-masks', 'r-prose': 'music',
+      'r-lien': '', 'r-discours': 'comment', 'r-attaque': 'fist-raised', 'r-tempete': 'cloud-showers-heavy',
+      'r-piece': 'comment', 'r-imbrique': 'comment', 'r-oeuvre': 'palette', 'r-dormir': 'bed', 'r-public': 'theater-masks',
+      'r-homonyme': 'walking', 'r-courte': 'shopping-cart', 'r-entree': 'door-open', 'r-exterieur': 'door-open',
+      'r-batiment-sortie': 'building', 'r-batiment-entree': 'building', 'r-ville': 'map-signs', 'r-province': 'map-signs',
+      'r-groupe-entree': 'door-open', 'r-groupe-batiment': 'building', 'r-autre-entree': 'door-open',
+    };
+    for (const [id, icon] of Object.entries(expected)) assert.equal(got[id], icon, id);
+  });
+
+  await test('icônes : autres types d\'action', async () => {
+    const cases = [
+      ['Hector Lune a serré la main de Lina Cœurdor (dans la même pièce que vous).', 'handshake'],
+      ['Lina Cœurdor a chuchoté à Hector Lune (dans la même pièce que vous) :« Psst ! »', 'comment'],
+      ['Un ivrogne vous répond « Hector Lune se trouve dans ce bâtiment. »', 'comment'],
+      ['Vous avez parlé à tous ceux présents sans réussir à masquer votre identité :« Miaou ! »', 'comment'],
+      ['Vous avez fait un bisou à tous ceux présents.', 'kiss-wink-heart'],
+      ['Zoé Martel a effectué une action roleplay avec Hector Lune (dans la même pièce que vous) :« *salue* »', 'feather-alt'],
+      ['Hector Lune a entraîné dans la débauche les occupants du commerce.', 'glass-cheers'],
+      ['Vous avez épié la chambre du bâtiment Hôtel « Le Gros Pain ».', 'eye'],
+      ['Vous n\'avez pas réussi à épier la chambre du bâtiment Hôtel « Le Gros Pain ».', 'eye'],
+      ['Vous avez engagé 1 Carrosse.', 'user-plus'],
+      ['Vous avez fabriqué 1 Tableau.', 'hammer'],
+      ['Le Ministre de l\'Économie Igor de Valbrume a versé 500 Co au Ministère de l\'Information.', 'coins'],
+      ['Vous avez prêté allégeance envers Le Roi du Royaume de Valmont Hector Lune.', 'flag'],
+      ['Le Roi du Royaume de Valmont Hector Lune a décidé de vous nommer au poste de Ministre de la Recherche.', 'crown'],
+      ['Vous avez fait réparer l\'unique hôpital endommagé dans l\'empire.', 'tools'],
+      ['Vous avez consommé 1 Chambre au prix de 17 Co (-3 Co d\'impôts sur la vente).', 'shopping-cart'],
+      ['Lina Cœurdor a fait quelque chose d\'inédit.', ''],
+    ];
+    const p = await openPage((texts) => {
+      const model = document.getElementById('r-courte');
+      texts.forEach((text, n) => {
+        const row = model.cloneNode(true);
+        row.id = 'r-cas-' + n;
+        row.lastElementChild.textContent = text;
+        model.before(row);
+      });
+    }, cases.map(([text]) => text));
+    const got = await icons(p);
+    cases.forEach(([text, icon], n) => assert.equal(got['r-cas-' + n], icon, text));
+    await p.close();
+  });
+
+  await test('icônes : ligne ajoutée ou modifiée après coup, icône mise à jour', async () => {
+    const p = await openPage();
+    await p.evaluate(() => {
+      const row = document.getElementById('r-vote').cloneNode(true);
+      row.id = 'r-copie';
+      row.lastElementChild.textContent = 'Pépin Lefort chante.';
+      document.getElementById('r-vote').after(row);
+    });
+    await p.waitForFunction(() => !!document.querySelector('#r-copie .krr-icone .fa-music'));
+    assert.equal(await p.$$eval('#r-copie > .krr-icone', (cs) => cs.length), 1, 'une seule case');
+    await p.$eval('#r-copie td:last-child', (td) => { td.textContent = 'Pépin Lefort a mangé un Ragoût.'; });
+    await p.waitForFunction(() => !!document.querySelector('#r-copie .krr-icone .fa-utensils'));
     await p.close();
   });
 

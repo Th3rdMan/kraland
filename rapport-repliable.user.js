@@ -3,8 +3,8 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.5.4
-// @description  Nettoie le rapport privé : texte et détails repliés, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
+// @version      1.6.0
+// @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
 // @match        http://kraland.org/*
@@ -43,6 +43,41 @@
   // Entrer dans un bâtiment, une ville ou une province, ou en sortir, ça se garde :
   // on veut savoir où on est
   const PLACE_RE = /(^|[^\p{L}])(bâtiment|ville|province)(?!\p{L})/iu;
+  // Icône (Font Awesome, déjà chargé par le site) selon le type d'action.
+  // C'est le premier mot-clé trouvé dans l'action qui compte :
+  // "Vous avez dormi. ... vous percevez ces mots" -> dormir. À égalité, la première règle gagne.
+  const word = (words) => new RegExp('(^|[^\\p{L}])(' + words + ')(?!\\p{L})', 'iu');
+  const ICON_RULES = [
+    ['map-signs', 'Ville ou province', word('(êtes|est)\\s+(entré|sorti)e?s?\\s+(dans\\s+la|de\\s+la)\\s+(ville|province)')],
+    ['building', 'Bâtiment', word('(êtes|est)\\s+(entré|sorti)e?s?\\s+(dans\\s+le|du)\\s+bâtiment')],
+    ['walking', 'Arrivée ou départ', word('(êtes|est)\\s+(arrivé|parti)e?s?')],
+    ['door-open', 'Changement de pièce', word('(êtes|est)\\s+(entré|sorti|allé)e?s?')],
+    ['comment', 'Parole', word('dit|chuchoté|parlé|murmuré|répond|répondu|demandé')],
+    ['bullhorn', 'Cri', word('crie|crié|hurle|hurlé')],
+    ['envelope', 'Kramail', word('kramail')],
+    ['handshake', 'Poignée de main', word('serré\\s+la\\s+main')],
+    ['kiss-wink-heart', 'Bisou', word('bisou')],
+    ['feather-alt', 'Action roleplay', word('roleplay')],
+    ['beer', 'Tournée', word('payé\\s+(une|sa)\\s+tournée|tournée')],
+    ['glass-cheers', 'Débauche', word('débauche')],
+    ['utensils', 'Repas', word('mangé')],
+    ['bed', 'Sommeil', word('dormi')],
+    ['theater-masks', 'Spectacle', word('spectacle')],
+    ['music', 'Chant', word('chante|chanté')],
+    ['search', 'Fouille', word('fouillé')],
+    ['eye', 'Espionnage', word('épié|épier')],
+    ['fist-raised', 'Combat', word('attaqué|frappé|blessé|tué')],
+    ['shopping-cart', 'Achat', word('acheté|consommé|vendu')],
+    ['coins', 'Argent', word('versé|payé')],
+    ['user-plus', 'Engagement', word('engagé')],
+    ['hammer', 'Fabrication', word('fabriqué')],
+    ['palette', 'Œuvre', word('œuvre|oeuvre')],
+    ['tools', 'Réparation', word('réparer|réparé')],
+    ['vote-yea', 'Vote', word('voté')],
+    ['flag', 'Allégeance', word('allégeance')],
+    ['crown', 'Nomination', word('nommer|nommée?')],
+    ['cloud-showers-heavy', 'Météo', word('tempête|orage|pluie|neige')],
+  ];
   // Bilan chiffré : [PM] -10, [Co] 342 - 13 = 329...
   const STAT_RE = /\[[^\]]+\]/g;
   // Balises supprimables si elles se retrouvent vides après découpage.
@@ -99,6 +134,7 @@
       }
       if (tabs) classify(row);
     }
+    if (tabs) padTables();
     // Sur le rapport, la barre sert aussi s'il n'y a rien à replier (que des changements de pièces)
     const anchor = document.querySelector('tr[data-krr="1"]') || (tabs && document.querySelector('tr[data-krr-moi]'));
     if (anchor) ensureGlobalBar(anchor.closest('table'));
@@ -116,10 +152,65 @@
       // Une ligne repliée a du texte ou des détails : ce n'est pas qu'un changement de pièce
       row.toggleAttribute('data-krr-deplacement',
         row.dataset.krr !== '1' && isMove(cell.textContent.replace(/\s+/g, ' ').trim()));
+      setIcon(row, cell);
     } else {
       delete row.dataset.krrMoi;
       row.removeAttribute('data-krr-deplacement');
     }
+  }
+
+  // Colonne d'icônes entre la date et l'action
+  function setIcon(row, cell) {
+    const target = iconCell(row);
+    const found = actionIcon(cell);
+    const key = found ? found[0] : '';
+    if (target.dataset.krrIcone === key) return;
+    target.dataset.krrIcone = key;
+    target.textContent = '';
+    target.title = found ? found[1] : '';
+    if (found) {
+      const icon = el('i', 'fa fa-' + found[0]);
+      icon.setAttribute('aria-hidden', 'true');
+      target.appendChild(icon);
+    }
+  }
+
+  function iconCell(row) {
+    let cell = row.querySelector(':scope > .krr-icone');
+    if (!cell) {
+      cell = document.createElement(row.cells[0].tagName === 'TH' ? 'th' : 'td');
+      cell.className = 'krr-icone';
+      row.cells[0].after(cell);
+    }
+    return cell;
+  }
+
+  // Les autres lignes du tableau (en-tête...) reçoivent une case vide pour garder les colonnes alignées
+  function padTables() {
+    const tables = new Set([...document.querySelectorAll('tr[data-krr-moi]')].map((r) => r.closest('table')));
+    for (const table of tables) {
+      for (const row of table.rows) {
+        if (row.dataset.krrCase || row.querySelector(':scope > .krr-icone')) continue;
+        if (row.cells.length >= 2) iconCell(row);
+        else if (row.cells.length === 1) row.cells[0].colSpan += 1;
+        row.dataset.krrCase = '1';
+      }
+    }
+  }
+
+  // Texte de l'action seule : sans les boutons, les panneaux repliés ni les répliques « ... »
+  function actionIcon(cell) {
+    const clone = cell.cloneNode(true);
+    clone.querySelectorAll('.krr-bar, .krr-panel').forEach((n) => n.remove());
+    const text = withoutQuotes(clone.textContent).replace(/\s+/g, ' ').trim();
+    let best = null;
+    for (const [icon, title, re] of ICON_RULES) {
+      const m = re.exec(text);
+      if (!m) continue;
+      const at = m.index + m[1].length;
+      if (!best || at < best.at) best = { at, found: [icon, title] };
+    }
+    return best ? best.found : null;
   }
 
   function isMove(text) {
@@ -132,7 +223,7 @@
 
   function isOwnUi(node) {
     const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
-    return !!(element && element.closest('.krr-bar, .krr-global, .krr-moi-tab, .krr-vide'));
+    return !!(element && element.closest('.krr-bar, .krr-global, .krr-moi-tab, .krr-vide, .krr-icone'));
   }
 
   function isEventRow(row) {
@@ -695,6 +786,12 @@
       .krr-seulement-moi tr[data-krr-moi="effet"] .krr-liste,
       .krr-seulement-moi tr[data-krr-moi="effet"] .krr-btn[data-krr-kind="details"] { display: none; }
       .krr-sans-deplacements tr[data-krr-deplacement] { display: none; }
+      /* Colonne d'icônes : discrète, sans séparation visible avec ses voisines */
+      table tr > .krr-icone {
+        width: 1.4em; padding-left: .1em; padding-right: .3em; text-align: center;
+        white-space: nowrap; border-left: 0; border-right: 0; opacity: .75;
+      }
+      table tr > .krr-icone .fa { font-size: 90%; }
       .krr-vide { margin: .4em 0; font-style: italic; opacity: .8; }
       .krr-global { display: flex; flex-wrap: wrap; gap: .4em; margin: .4em 0; }
 

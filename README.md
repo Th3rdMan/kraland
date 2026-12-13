@@ -1,6 +1,6 @@
 # 🧹 Kraland – Rapport épuré
 
-![Version](https://img.shields.io/badge/Version-1.6.12-blue)
+![Version](https://img.shields.io/badge/Version-1.6.13-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer le script](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
 [![Author: Th3rD](https://img.shields.io/badge/github-Th3rdMan-181717?logo=github)](https://github.com/Th3rdMan)
@@ -21,7 +21,7 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
   Dans l’action, une liste de spectateurs devient « applaudi (147 noms) ».
 
 - 🏷️ **Icône par type d’action**  
-  Une colonne discrète, entre la date et l’action, affiche une icône : bulle pour dire ou chuchoter, poignée de main, chopes qui trinquent pour une tournée, verre adapté à la boisson, lit pour dormir, œil barré pour se cacher, masque pour un vol, trophée pour un combat gagné, baguette pour un sort, bouclier pour la police, face du dé lancé, objet avec lequel tu as joué (guitare, nounours, cartes… cheval à bascule pour les autres jouets), étoile pour un objet personnalisé, téléphone pour un appel, personne qui monte pour le recours à un employé, et pour les postes officiels : carte d’identité (naturalisation), balance (justice), billet (finances publiques), sac avec % (impôts et taxes), drapeau (diplomatie), avion de chasse (militaire), médaille (décorations), bouclier (ordre public), urne (élections), mégaphone (propagande), porte pour un changement de pièce, panneau pour une ville ou une province… Survole l’icône pour voir son nom. Une action non reconnue n’a pas d’icône.  
+  Une colonne discrète, entre la date et l’action, affiche une icône : bulle pour dire ou chuchoter, poignée de main, chopes qui trinquent pour une tournée, verre adapté à la boisson, sonnette de service pour une chambre à l’auberge, lit pour dormir, œil barré pour se cacher, masque pour un vol, trophée pour un combat gagné, baguette pour un sort, bouclier pour la police, face du dé lancé, objet avec lequel tu as joué (guitare, nounours, cartes… cheval à bascule pour les autres jouets), étoile pour un objet personnalisé, téléphone pour un appel, personne qui monte pour le recours à un employé, et pour les postes officiels : carte d’identité (naturalisation), balance (justice), billet (finances publiques), sac avec % (impôts et taxes), drapeau (diplomatie), avion de chasse (militaire), médaille (décorations), bouclier (ordre public), urne (élections), mégaphone (propagande), porte pour un changement de pièce, panneau pour une ville ou une province… Survole l’icône pour voir son nom. Une action non reconnue n’a pas d’icône.  
   Les icônes viennent de Font Awesome, déjà chargé par le site. Quand il n’a pas la bonne, le script la dessine (révérence, grappe de la débauche) ou la reprend d’un jeu d’icônes libre (voir **Crédits des icônes** plus bas).
 
 - 👤 **Onglet Seulement moi**  

@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.6.12
+// @version      1.6.13
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -171,6 +171,8 @@
       + '|brisée?\\s+la\\s+grève|rétabli\\s+l[\'’]ordre')],
     ['vote-yea', 'Élections', word('élections?|électorale?s?|scrutins?|sécessions?|successeurs?')],
     ['bullhorn', 'Propagande', word('propagande|émissions?\\s+de\\s+propagande')],
+    // Nuit à l'auberge : « Vous avez consommé 1 Chambre au prix de… », avant l'achat qui part du même verbe
+    ['concierge-bell', 'Chambre', word('(consommée?s?|louée?s?)(?=\\s+(une|\\d+)\\s+chambres?(?!\\p{L}))')],
     ['shopping-basket', 'Achat', word('acheté|consommé|vendu')],
     ['coins', 'Argent', word('versé|payé')],
     ['user-plus', 'Engagement', word('engagé')],

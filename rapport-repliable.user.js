@@ -176,6 +176,8 @@
     ['bullhorn', 'Propagande', word('propagande|émissions?\\s+de\\s+propagande')],
     // Implant posé à l'hôpital (« consommé 1 Implant - Baratin »), avant l'achat qui part du même verbe.
     ['puce', 'Implant', word('(consommée?s?|achetée?s?)(?=\\s+(une?|\\d+)\\s+implants?(?!\\p{L}))|greff\\p{L}*')],
+    // Billet acheté (« acheté 1 Voyage en Train… ») : l'icône du transport, avant l'achat
+    [travelIcon, 'Voyage', word('(achetée?s?|consommée?s?)(?=\\s+(une?|\\d+)\\s+voyages?(?!\\p{L}))')],
     // Stage d'université : produit par celui qui enseigne, consommé par celui qui apprend.
     // Avant la production et l'achat, qui partent des mêmes verbes.
     ['chalkboard-teacher', 'Stage produit', word('produite?s?(?=\\s+(une?|\\d+)\\s+stages?(?!\\p{L}))')],

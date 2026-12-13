@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.6.0
+// @version      1.6.1
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -52,7 +52,7 @@
     ['building', 'Bâtiment', word('(êtes|est)\\s+(entré|sorti)e?s?\\s+(dans\\s+le|du)\\s+bâtiment')],
     ['walking', 'Arrivée ou départ', word('(êtes|est)\\s+(arrivé|parti)e?s?')],
     ['door-open', 'Changement de pièce', word('(êtes|est)\\s+(entré|sorti|allé)e?s?')],
-    ['comment', 'Parole', word('dit|chuchoté|parlé|murmuré|répond|répondu|demandé')],
+    ['comment', 'Parole', word('dit|chuchoté|parlé|murmuré|répond|répondu|demandé|bavardé|parlementé')],
     ['bullhorn', 'Cri', word('crie|crié|hurle|hurlé')],
     ['envelope', 'Kramail', word('kramail')],
     ['handshake', 'Poignée de main', word('serré\\s+la\\s+main')],
@@ -62,11 +62,31 @@
     ['glass-cheers', 'Débauche', word('débauche')],
     ['utensils', 'Repas', word('mangé')],
     ['bed', 'Sommeil', word('dormi')],
-    ['theater-masks', 'Spectacle', word('spectacle')],
+    ['theater-masks', 'Spectacle', word('spectacle|diverti|divertie')],
     ['music', 'Chant', word('chante|chanté')],
     ['search', 'Fouille', word('fouillé')],
-    ['eye', 'Espionnage', word('épié|épier')],
-    ['fist-raised', 'Combat', word('attaqué|frappé|blessé|tué')],
+    ['eye', 'Espionnage', word('épié|épier|espionné|espionnée|espionner|surveillé|surveillée|surveiller')],
+    ['user-secret', 'Se cacher', word('caché|cachée|cachés|cacher|cachette')],
+    ['mask', 'Vol', word('volé|volée|volés|voler|dérobé|dérobée')],
+    ['trophy', 'Combat gagné', word('gagné\\s+le\\s+combat')],
+    ['fist-raised', 'Combat', word('attaqué|attaque|frappé|blessé|tué|combat|bagarre')],
+    ['skull', 'Assassinat', word('assassiné|assassinée|assassiner|assassinat')],
+    ['link', 'Capture', word('ligoté|ligotée|capturé|capturée')],
+    ['running', 'Fuite', word('fui|fuir|enfui|enfuie')],
+    ['medkit', 'Soins', word('soigné|soignée|soigner|diagnostiqué')],
+    ['praying-hands', 'Prière', word('prié|prier|prière|prêché')],
+    ['heart', 'Séduction', word('séduit|séduite|séduire|charmé|charmée|charmer')],
+    ['birthday-cake', 'Tarte', word('entarté|entartée|tarte')],
+    ['gift', 'Don', word('donné\\s+\\d+')],
+    ['hand-holding', 'Ramassage', word('ramassé|ramasser')],
+    ['box-open', 'Dépôt', word('déposé|déposer')],
+    ['fish', 'Pêche', word('pêché|pêche')],
+    ['crosshairs', 'Chasse', word('chassé|chasse')],
+    ['compass', 'Exploration', word('exploré|explorer|exploration')],
+    ['route', 'Déplacement', word('déplacé|déplacée|déplacés')],
+    ['dumbbell', 'Entraînement', word('entraînement')],
+    ['sign-out-alt', 'Démission', word('démissionné|démissionnée|démission')],
+    ['user-minus', 'Renvoi', word('renvoyé|renvoyée')],
     ['shopping-cart', 'Achat', word('acheté|consommé|vendu')],
     ['coins', 'Argent', word('versé|payé')],
     ['user-plus', 'Engagement', word('engagé')],

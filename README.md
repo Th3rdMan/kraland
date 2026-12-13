@@ -1,6 +1,6 @@
 # 🧹 Kraland – Rapport épuré
 
-![Version](https://img.shields.io/badge/Version-1.6.2-blue)
+![Version](https://img.shields.io/badge/Version-1.6.3-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer le script](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
 [![Author: Th3rD](https://img.shields.io/badge/github-Th3rdMan-181717?logo=github)](https://github.com/Th3rdMan)
@@ -21,7 +21,7 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
   Dans l’action, une liste de spectateurs devient « applaudi (147 noms) ».
 
 - 🏷️ **Icône par type d’action**  
-  Une colonne discrète, entre la date et l’action, affiche une icône du site : bulle pour dire ou chuchoter, poignée de main, chope pour une tournée, lit pour dormir, silhouette masquée pour se cacher, masque pour un vol, trophée pour un combat gagné, baguette pour un sort, bouclier pour la police, porte pour un changement de pièce, panneau pour une ville ou une province… Survole l’icône pour voir son nom. Une action non reconnue n’a pas d’icône.
+  Une colonne discrète, entre la date et l’action, affiche une icône du site : bulle pour dire ou chuchoter, poignée de main, chope pour une tournée, lit pour dormir, œil barré pour se cacher, masque pour un vol, trophée pour un combat gagné, baguette pour un sort, bouclier pour la police, porte pour un changement de pièce, panneau pour une ville ou une province… Survole l’icône pour voir son nom. Une action non reconnue n’a pas d’icône.
 
 - 👤 **Onglet Seulement moi**  
   Ajouté entre « Rapport » et « Combats », avec son icône. Il garde les entrées qui citent ton personnage dans l’action ou le texte, et celles écrites à la 2ᵉ personne (« vous », « votre », « vos ») ailleurs que dans une réplique.  

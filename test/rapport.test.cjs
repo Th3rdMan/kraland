@@ -603,6 +603,21 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Le Roi du Royaume de Valmont Hector Lune a décidé de vous nommer au poste de Ministre de la Recherche.', 'crown'],
       ['Vous avez fait réparer l\'unique hôpital endommagé dans l\'empire.', 'tools'],
       ['Vous avez consommé 1 Chambre au prix de 17 Co (-3 Co d\'impôts sur la vente).', 'shopping-cart'],
+      ['Vous êtes désormais caché.', 'user-secret'],
+      ['Gaspard Tournesol s\'est caché avec son groupe', 'user-secret'],
+      ['Vous n\'avez pas réussi à vous cacher.', 'user-secret'],
+      ['Vous avez fouillé la pièce et il vous semble qu\'il n\'y a personne caché.', 'search'],
+      ['Gaspard Tournesol a gagné le combat !', 'trophy'],
+      ['Hector Lune a perdu le combat.', 'fist-raised'],
+      ['Vous n\'avez pas réussi à voler 1 Textile dans le stock du bâtiment Vendeur de Tissu. Vous êtes à présent '
+        + 'recherché par la police pour ce délit. Vous avez quitté votre cachette.', 'mask'],
+      ['Vous avez volé 20 Co à Hector Lune.', 'mask'],
+      ['Vous avez donné un spectacle distrayant. Vous avez gagné 151 Co.', 'theater-masks'],
+      ['Vous avez donné 2 Pains à Lina Cœurdor.', 'gift'],
+      ['Vous avez prié votre divinité.', 'praying-hands'],
+      ['Vous avez soigné Hector Lune (+2 PV).', 'medkit'],
+      ['Vous avez entarté Hector Lune.', 'birthday-cake'],
+      ['Vous avez ligoté Hector Lune.', 'link'],
       ['Lina Cœurdor a fait quelque chose d\'inédit.', ''],
     ];
     const p = await openPage((texts) => {

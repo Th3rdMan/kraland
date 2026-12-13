@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.6.2
+// @version      1.6.3
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -68,7 +68,7 @@
     ['music', 'Chant', word('chante|chanté')],
     ['search', 'Fouille', word('fouillé')],
     ['eye', 'Espionnage', word('épié|épier|espionné|espionnée|espionner|surveillé|surveillée|surveiller')],
-    ['user-secret', 'Se cacher', word('caché|cachée|cachés|cacher|cachette')],
+    ['eye-slash', 'Se cacher', word('caché|cachée|cachés|cacher|cachette')],
     ['mask', 'Vol', word('volé|volée|volés|voler|dérobé|dérobée')],
     ['trophy', 'Combat gagné', word('gagné\\s+le\\s+combat')],
     ['fist-raised', 'Combat', word('attaqué|attaque|frappé|blessé|tué|combat|bagarre')],

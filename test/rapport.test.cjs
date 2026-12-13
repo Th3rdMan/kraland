@@ -661,6 +661,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous avez prié votre divinité.', 'praying-hands'],
       ['Vous avez soigné Hector Lune (+2 PV).', 'medkit'],
       ['Vous avez entarté Hector Lune.', 'tarte'],
+      ['Vous n\'avez pas réussi à entarter Hector Lune.', 'tarte'],
+      ['Hector Lune a tenté de vous entarter.', 'tarte'],
       ['Vous avez ligoté Hector Lune.', 'link'],
       ['Vous vous êtes rendu à la police :', 'menottes'],
       ['Un groupe de policiers, qui se trouvait à proximité, tente d\'arrêter votre groupe car vous êtes recherché.',

@@ -149,7 +149,8 @@
     ['magic', 'Sort', word('(le|un|du|des|ce|ces|votre|vos|son|ses)\\s+sorts?|sortilèges?|ensorcelée?s?|envoûtée?s?')],
     ['praying-hands', 'Prière', word('prié|prier|prière|prêché')],
     ['heart', 'Séduction', word('séduit|séduite|séduire|charmé|charmée|charmer')],
-    ['tarte', 'Tarte', word('entarté|entartée|tarte')],
+    // Réussi ou non : « entarté », « entarter », « entartage »
+    ['tarte', 'Tarte', word('entart\\p{L}*|tartes?')],
     ['gift', 'Don', word('donné\\s+\\d+')],
     ['download', 'Ramassage', word('ramassé|ramasser')],
     ['upload', 'Dépôt', word('déposé|déposer')],

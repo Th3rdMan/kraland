@@ -171,6 +171,10 @@
       + '|brisée?\\s+la\\s+grève|rétabli\\s+l[\'’]ordre')],
     ['vote-yea', 'Élections', word('élections?|électorale?s?|scrutins?|sécessions?|successeurs?')],
     ['bullhorn', 'Propagande', word('propagande|émissions?\\s+de\\s+propagande')],
+    // Implant posé à l'hôpital (« consommé 1 Implant - Baratin »), avant l'achat qui part du même verbe.
+    // S'il se désagrège pendant le sommeil, la ligne garde le lit : « dormi » vient en premier.
+    ['puce', 'Implant', word('(consommée?s?|achetée?s?)(?=\\s+(une?|\\d+)\\s+implants?(?!\\p{L}))|greff\\p{L}*')],
+    ['puce-barree', 'Implant désagrégé', word('désagrég\\p{L}*')],
     // Nuit à l'auberge : « Vous avez consommé 1 Chambre au prix de… », avant l'achat qui part du même verbe
     ['concierge-bell', 'Chambre', word('(consommée?s?|louée?s?)(?=\\s+(une|\\d+)\\s+chambres?(?!\\p{L}))')],
     ['shopping-basket', 'Achat', word('acheté|consommé|vendu')],
@@ -242,6 +246,8 @@
     'cheval-bascule': ['0 0 24 24', '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3.5 17.5q8.5 7 17 0"/><path d="M19 18.5L17 10l1-2l2 1l1.5-1.5L19 3c-5.052.218-5.99 3.133-7 6H6a3 3 0 0 0-3 3m2 6.5L7 9"/><path d="m8 20l2-5h4l2 5"/></g>'], // Tabler Icons, MIT
     'sac-pourcent': ['0 0 24 24', '<path d="M8 7L6 2l4 2l2-2l2 2l4-2l-2 5zm8 15H8c-6 0-5-4-5-4s1-7 5-9h8c4 2 5 9 5 9s1 4-5 4m-8.5-9.5A1.5 1.5 0 0 0 9 14a1.5 1.5 0 0 0 1.5-1.5A1.5 1.5 0 0 0 9 11a1.5 1.5 0 0 0-1.5 1.5m9 6A1.5 1.5 0 0 0 15 17a1.5 1.5 0 0 0-1.5 1.5A1.5 1.5 0 0 0 15 20a1.5 1.5 0 0 0 1.5-1.5m0-6.15L15.15 11L7.5 18.65L8.87 20z"/>'], // Material Design Icons, Apache 2.0
     'personne-monte': ['0 0 24 24', '<path d="M17 17v4h2v-4h2l-3-3l-3 3zM11 4C8.8 4 7 5.8 7 8s1.8 4 4 4s4-1.8 4-4s-1.8-4-4-4m0 10c-4.4 0-8 1.8-8 4v2h9.5c-.3-.8-.5-1.6-.5-2.5c0-1.2.3-2.3.9-3.4c-.6 0-1.2-.1-1.9-.1"/>'], // Material Design Icons, Apache 2.0
+    'puce': ['0 0 24 24', '<path d="M6 4h12v1h3v2h-3v2h3v2h-3v2h3v2h-3v2h3v2h-3v1H6v-1H3v-2h3v-2H3v-2h3v-2H3V9h3V7H3V5h3zm5 11v3h1v-3zm2 0v3h1v-3zm2 0v3h1v-3z"/>'], // Material Design Icons, Apache 2.0
+    'puce-barree': ['0 0 24 24', '<mask id="MASQUE" maskUnits="userSpaceOnUse"><rect width="24" height="24" fill="#fff"/><path d="M3 3l18 18" stroke="#000" stroke-width="4.2" stroke-linecap="round"/></mask><g mask="url(#MASQUE)"><path fill="currentColor" d="M6 4h12v1h3v2h-3v2h3v2h-3v2h3v2h-3v2h3v2h-3v1H6v-1H3v-2h3v-2H3v-2h3v-2H3V9h3V7H3V5h3zm5 11v3h1v-3zm2 0v3h1v-3zm2 0v3h1v-3z"/></g><path d="M3 3l18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'], // puce Material Design Icons barrée, Apache 2.0
   };
   // Bilan chiffré : [PM] -10, [Co] 342 - 13 = 329...
   const STAT_RE = /\[[^\]]+\]/g;

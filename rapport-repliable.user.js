@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.6.14
+// @version      1.6.15
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -189,6 +189,8 @@
     ['puce', 'Implant', word('(consommée?s?|achetée?s?)(?=\\s+(une?|\\d+)\\s+implants?(?!\\p{L}))|greff\\p{L}*')],
     // Billet acheté (« acheté 1 Voyage en Train… ») : l'icône du transport, avant l'achat
     [travelIcon, 'Voyage', word('(achetée?s?|consommée?s?)(?=\\s+(une?|\\d+)\\s+voyages?(?!\\p{L}))')],
+    // Billet de musée : on vient voir les œuvres, avant l'achat qui part du même verbe
+    ['palette', 'Musée', word('consommée?s?(?=\\s+(une?|\\d+)\\s+billets?\\s+de\\s+musées?(?!\\p{L}))')],
     // Stage d'université : produit par celui qui enseigne, consommé par celui qui apprend.
     // Avant la production et l'achat, qui partent des mêmes verbes.
     ['chalkboard-teacher', 'Stage produit', word('produite?s?(?=\\s+(une?|\\d+)\\s+stages?(?!\\p{L}))')],
@@ -204,6 +206,8 @@
     ['personne-monte', 'Recours à un employé', word('recourue?s?(?=\\s+(à|aux)\\s)')],
     ['hammer', 'Fabrication', word('fabriqué')],
     ['palette', 'Œuvre', word('œuvre|oeuvre')],
+    // « Vous avez regardé le Tableau « … ». Cela vous remonte le moral. »
+    ['palette', 'Œuvre regardée', word('regardée?s?(?=\\s[^.!?]*[.!?]\\s*cela\\s+vous\\s+remonte\\s+le\\s+moral)')],
     ['tools', 'Réparation', word('réparer|réparé')],
     ['tags', 'Articles du bâtiment', word('modifié\\s+les\\s+articles|articles?')],
     ['edit', 'Modification', word('modifié|modifiée|modifiés|modifier')],

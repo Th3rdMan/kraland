@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.6.11
+// @version      1.6.12
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -152,9 +152,30 @@
     // Potion bue : avant la boisson et l'achat, qui partent du même verbe (un achat de potion garde le panier)
     ['fiole', 'Potion', word('(bue?s?|boire|consommée?s?|avalée?s?)\\s[^.!?]*?(potions?|élixirs?|philtres?)')],
     [drinkIcon, 'Boisson', word('bue?s?|boire')],
+    // Prérogatives des postes officiels. Seule la naturalisation a été vue dans un rapport :
+    // pour les autres, on ne retient que des mots propres à l'ordre (pas « prime », « verser » ou « prélever »).
+    // Placées avant l'achat, l'argent et la modification : « modifié le taux d'imposition »,
+    // « versé une subvention » ou « payé une amende » ont leur propre icône.
+    ['id-card', 'Citoyenneté', word('naturalis\\p{L}*|(acceptée?s?|refusée?s?)(?=\\s[^.!?]*\\sau\\s+sein\\s+d)')],
+    ['balance-scale', 'Justice', word('payée?s?(?=\\s[^.!?]*\\samendes?(?!\\p{L}))|amendes?|condamnée?s?|condamner|condamnations?'
+      + '|torturée?s?|torturer|tortures?|innocentée?s?|innocenter|tribunal|tribunaux|peines?\\s+politiques?|remises?\\s+de\\s+peine')],
+    ['sac-pourcent', 'Impôts et taxes', word('modifiée?s?(?=\\s[^.!?]*\\s(taux|taxes?|impôts?|imposition)(?!\\p{L}))'
+      + '|taxes?|impôts?|imposition|fiscale?s?|fiscaux')],
+    ['money-bill-wave', 'Finances publiques', word('(modifiée?s?|versée?s?)(?=\\s[^.!?]*\\s(budgets?|subventions?)(?!\\p{L}))'
+      + '|subventions?|subventionnée?s?|subventionner|budgets?|redistributions?|dévaluations?|dévaluée?s?')],
+    ['flag', 'Diplomatie', word('versée?s?(?=\\s[^.!?]*\\stributs?(?!\\p{L}))|tributs?|ambassadeurs?|ambassadrices?|ambassades?|trêves?'
+      + '|sanctions\\s+économiques|accords?\\s+diplomatiques?|(proposée?|déclarée?)\\s+la\\s+(guerre|paix)')],
+    ['fighter-jet', 'Militaire', word('missiles?|commandos?|arme\\s+absolue|(défilés?|opérations?|instructions?)\\s+militaires?|bombardée?s?|bombardements?')],
+    ['medal', 'Décoration', word('médailles?|croix\\s+de\\s+guerre|décorée?s?|décorations?|récompenses?\\s+provinciales?')],
+    ['shield-alt', 'Ordre public', word('couvre-feux?|perquisitions?|perquisitionnée?s?|perquisitionner|contraventions?|prohibition'
+      + '|brisée?\\s+la\\s+grève|rétabli\\s+l[\'’]ordre')],
+    ['vote-yea', 'Élections', word('élections?|électorale?s?|scrutins?|sécessions?|successeurs?')],
+    ['bullhorn', 'Propagande', word('propagande|émissions?\\s+de\\s+propagande')],
     ['shopping-basket', 'Achat', word('acheté|consommé|vendu')],
     ['coins', 'Argent', word('versé|payé')],
     ['user-plus', 'Engagement', word('engagé')],
+    // « Vous avez recouru à Femme de chambre » : les employés PNJ, et les services d'un Artiste
+    ['personne-monte', 'Recours à un employé', word('recourue?s?(?=\\s+(à|aux)\\s)')],
     ['hammer', 'Fabrication', word('fabriqué')],
     ['palette', 'Œuvre', word('œuvre|oeuvre')],
     ['tools', 'Réparation', word('réparer|réparé')],
@@ -181,7 +202,8 @@
     ['cogs', 'Production', word('produite?s?(?=\\s+(\\d+|une?|des)\\s)')],
     [travelIcon, 'Voyage', word('voyagée?s?|voyager')],
     ['campground', 'Tente', word('dressée?\\s+(votre|sa|une|la|leur)\\s+tente')],
-    ['user-friends', 'Groupe', word('(rejoint|quitté)\\s+(le|un|votre|son|leur)\\s+groupe')],
+    // Au passé pour soi, au présent pour les membres : « Hector Lune quitte le groupe de… (sur votre ordre) »
+    ['user-friends', 'Groupe', word('(rejoint|rejoignez|rejoignent|quitte|quittez|quittent|quitté|exclue?s?)\\s+(le|un|votre|son|leur|du)\\s+groupe')],
     ['bullhorn', 'Déclaration', word('déclarations?')],
     ['bague', 'Mariage', word('mariée?s?|marier|mariage|épousée?s?|épouser|divorcée?s?|divorcer|divorce')],
     ['recycle', 'Recyclage', word('recyclée?s?|recycler|recyclage')],
@@ -216,6 +238,8 @@
     'bucher': ['0 0 512 512', '<path d="M261.3 21.48c56.2 83.72-25.1 188.32-77.4 87.12c31.6 169-76.1 221.8-87.39 114.5c-83.28 74.3-69.9 178.9-5.38 233.8L203.8 246.7c.6-7.2 1.4-14.3 2.1-21.5l16.3 4.5l52.1-6.7l1.1 15.2l19.2.8s21.3 28.7 21.6 28.9l100.9 174.2c62.6-56 89.7-158-6.2-203.9c45.3 70.7-9.4 106.6-64.6 32.1c-44.7-84.4 89.6-116.4-85-248.82M136.6 50.4c-74.59 37.81-17.1 70.7-16.4 108.1c51.2-45.6-4.3-62.68 16.4-108.1m299 54.4s-30.3 32.3-21.2 46.9c12.9 20.7 21.9 30.8 4.2 59.9c44-24.6 39-45.1 25.1-63.3c-6.2-8.1-12.1-21.5-8.1-43.5M257.7 243.2l-17.6 2.3L258 490l18.4.5zm-36.1 8.2L96.42 485.1l21.68 3.7l107.2-198l-2.8-39.2zm55.2 4.9l.9 12.4l118.7 213.5l16.8-11.1l-124.3-214.3zm-49 67.7l-16.1 29.7l-12.4 131.7l22.8 2.1l7.1-143.3zm55 12.1l4.1 54l21.9 99.9l21.2-2.7l-4.4-18.1zm29 30.9l37.8 117.7l20.8-4.6l-7-20.2zm-122 27.1l-20.9 38.6l-17.8 48.8l22.6 3.4l11.8-44.6z"/>'], // game-icons.net, Delapouite, CC BY 3.0
     'jambes': ['0 0 512 512', '<path d="M329.4 16.38c20.7 13.71 33.6 29.78 39.1 48.03c7.7 25.32.6 52.79-15.1 80.89c-2.2 3.9-4.3 7.7-6.3 11.5c21.2 42.5 38.6 84.8 44.4 128.3c4.9 17.3-25.6 32.3-23.8 44.5c2.4 12.6 9.3 17.2 18.6 22.6c11.4 6.2 23.2 13.3 26.8 25c5.8 21 13.4 31.6 19.7 37s11.4 6.3 15.3 6.8c10.8 1.2 22.5-1.2 28.9-4.7c4.2-2.3 6-5.2 4.4-7.9c-19.6-36.2-53.5-73.4-54-114.3c.6-60.2-22.8-129.8-13.7-196.25c4-29.33 3.5-44.93-1.2-52.6c-16.8-27.67-54.3-27.75-83.1-28.87M30.05 18.72C76.23 100.3 192 102.1 276.4 99.03L265 114.1c-25.3 33.5-29.9 62.3-29.7 92.5c.3 30.3 6.3 61.8 1.7 97.4c-2.2 17.3-14.5 28.6-24.2 37.5c-4.9 5.7-15.9 11.5-16.1 19.7c-.1 16.2 2.7 24.5 6.2 32.3c3.5 7.7 8.5 15.6 10.1 27.8c2 14.9 1.8 26.8 3.2 35.9c1.3 9 3.5 15.1 10.7 22.2c11.4 9 25.5 10.9 34.8 8.8c4.5-1.1 10.7-3.9 9-7.4c-26.9-55.9-11.5-108.3-2.5-161.5c9.7-58.5 31.8-115.3 69.4-182.8c14.4-25.8 19.4-48.02 13.7-66.89c-5.6-18.56-22-35.81-55.1-50.89z"/>'], // game-icons.net, Delapouite, CC BY 3.0
     'cheval-bascule': ['0 0 24 24', '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3.5 17.5q8.5 7 17 0"/><path d="M19 18.5L17 10l1-2l2 1l1.5-1.5L19 3c-5.052.218-5.99 3.133-7 6H6a3 3 0 0 0-3 3m2 6.5L7 9"/><path d="m8 20l2-5h4l2 5"/></g>'], // Tabler Icons, MIT
+    'sac-pourcent': ['0 0 24 24', '<path d="M8 7L6 2l4 2l2-2l2 2l4-2l-2 5zm8 15H8c-6 0-5-4-5-4s1-7 5-9h8c4 2 5 9 5 9s1 4-5 4m-8.5-9.5A1.5 1.5 0 0 0 9 14a1.5 1.5 0 0 0 1.5-1.5A1.5 1.5 0 0 0 9 11a1.5 1.5 0 0 0-1.5 1.5m9 6A1.5 1.5 0 0 0 15 17a1.5 1.5 0 0 0-1.5 1.5A1.5 1.5 0 0 0 15 20a1.5 1.5 0 0 0 1.5-1.5m0-6.15L15.15 11L7.5 18.65L8.87 20z"/>'], // Material Design Icons, Apache 2.0
+    'personne-monte': ['0 0 24 24', '<path d="M17 17v4h2v-4h2l-3-3l-3 3zM11 4C8.8 4 7 5.8 7 8s1.8 4 4 4s4-1.8 4-4s-1.8-4-4-4m0 10c-4.4 0-8 1.8-8 4v2h9.5c-.3-.8-.5-1.6-.5-2.5c0-1.2.3-2.3.9-3.4c-.6 0-1.2-.1-1.9-.1"/>'], // Material Design Icons, Apache 2.0
   };
   // Bilan chiffré : [PM] -10, [Co] 342 - 13 = 329...
   const STAT_RE = /\[[^\]]+\]/g;

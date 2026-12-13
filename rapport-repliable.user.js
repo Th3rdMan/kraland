@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.6.6
+// @version      1.6.7
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -81,8 +81,8 @@
     ['heart', 'Séduction', word('séduit|séduite|séduire|charmé|charmée|charmer')],
     ['birthday-cake', 'Tarte', word('entarté|entartée|tarte')],
     ['gift', 'Don', word('donné\\s+\\d+')],
-    ['box', 'Ramassage', word('ramassé|ramasser')],
-    ['box-open', 'Dépôt', word('déposé|déposer')],
+    ['download', 'Ramassage', word('ramassé|ramasser')],
+    ['upload', 'Dépôt', word('déposé|déposer')],
     ['fish', 'Pêche', word('pêché|pêche')],
     ['crosshairs', 'Chasse', word('chassé|chasse')],
     ['compass', 'Exploration', word('exploré|explorer|exploration')],

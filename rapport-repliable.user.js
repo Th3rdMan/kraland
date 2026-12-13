@@ -176,7 +176,9 @@
     ['puce', 'Implant', word('(consommée?s?|achetée?s?)(?=\\s+(une?|\\d+)\\s+implants?(?!\\p{L}))|greff\\p{L}*')],
     // Nuit à l'auberge : « Vous avez consommé 1 Chambre au prix de… », avant l'achat qui part du même verbe
     ['concierge-bell', 'Chambre', word('(consommée?s?|louée?s?)(?=\\s+(une|\\d+)\\s+chambres?(?!\\p{L}))')],
-    ['shopping-basket', 'Achat', word('acheté|consommé|vendu')],
+    ['shopping-basket', 'Achat', word('acheté|consommé')],
+    // Pas « vente » : les achats finissent par « impôts sur la vente »
+    ['cash-register', 'Vente', word('(re)?vendue?s?')],
     ['coins', 'Argent', word('versé|payé')],
     ['user-plus', 'Engagement', word('engagé')],
     // « Vous avez recouru à Femme de chambre » : les employés PNJ, et les services d'un Artiste

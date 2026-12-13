@@ -622,6 +622,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous avez loué une chambre à l\'auberge.', 'concierge-bell'],
       ['Vous avez consommé 1 Implant - Baratin au prix de 500 Co.', 'puce'],
       ['Vous avez porté plainte contre Hector Lune.', 'balance-scale'],
+      ['Vous avez vendu 6 Briques au prix de 570 Co.', 'cash-register'],
+      ['Vous avez acheté 6 Briques au prix de 570 Co (-3 Co d\'impôts sur la vente).', 'shopping-basket'],
       ['Vous avez donné de l\'entrain au travail dans le bâtiment Carrière', 'tambour'],
       ['Vous n\'avez pas réussi à donner de l\'entrain au travail dans le bâtiment Carrière', 'tambour'],
       ['Vous avez tenté d\'aider la recherche de votre pays mais vos efforts n\'ont rien donné.', 'dna'],

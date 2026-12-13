@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.6.3
+// @version      1.6.4
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -50,10 +50,10 @@
   const ICON_RULES = [
     ['map-signs', 'Ville ou province', word('(êtes|est)\\s+(entré|sorti)e?s?\\s+(dans\\s+la|de\\s+la)\\s+(ville|province)')],
     ['building', 'Bâtiment', word('(êtes|est)\\s+(entré|sorti)e?s?\\s+(dans\\s+le|du)\\s+bâtiment')],
-    ['walking', 'Arrivée ou départ', word('(êtes|est)\\s+(arrivé|parti)e?s?')],
+    ['shoe-prints', 'Arrivée ou départ', word('(êtes|est)\\s+(arrivé|parti)e?s?')],
     ['door-open', 'Changement de pièce', word('(êtes|est)\\s+(entré|sorti|allé)e?s?')],
     ['comment', 'Parole', word('dit|chuchoté|chuchote|chuchoter|parlé|murmuré|murmurer|répond|répondu|demandé|bavardé|parlementé')],
-    ['comments', 'Rumeur', word('rumeurs?')],
+    ['broadcast-tower', 'Rumeur', word('rumeurs?')],
     ['hand-paper', 'Salut ou révérence', word('salue|saluez|salué|saluée|saluer|incliné|inclinée|inclinés|révérence')],
     ['bullhorn', 'Cri', word('crie|crié|hurle|hurlé')],
     ['envelope', 'Kramail', word('kramail')],
@@ -82,7 +82,7 @@
     ['heart', 'Séduction', word('séduit|séduite|séduire|charmé|charmée|charmer')],
     ['birthday-cake', 'Tarte', word('entarté|entartée|tarte')],
     ['gift', 'Don', word('donné\\s+\\d+')],
-    ['hand-holding', 'Ramassage', word('ramassé|ramasser')],
+    ['box', 'Ramassage', word('ramassé|ramasser')],
     ['box-open', 'Dépôt', word('déposé|déposer')],
     ['fish', 'Pêche', word('pêché|pêche')],
     ['crosshairs', 'Chasse', word('chassé|chasse')],
@@ -91,7 +91,7 @@
     ['dumbbell', 'Entraînement', word('entraînement')],
     ['sign-out-alt', 'Démission', word('démissionné|démissionnée|démission')],
     ['user-minus', 'Renvoi', word('renvoyé|renvoyée')],
-    ['shopping-cart', 'Achat', word('acheté|consommé|vendu')],
+    ['shopping-basket', 'Achat', word('acheté|consommé|vendu')],
     ['coins', 'Argent', word('versé|payé')],
     ['user-plus', 'Engagement', word('engagé')],
     ['hammer', 'Fabrication', word('fabriqué')],

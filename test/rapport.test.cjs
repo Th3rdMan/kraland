@@ -574,11 +574,11 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   await test('icônes : type d\'action des lignes du rapport', async () => {
     const got = await icons(page);
     const expected = {
-      'r-tournee': 'beer', 'r-arrivee': 'walking', 'r-repas': 'utensils', 'r-fouille': 'search', 'r-cri': 'bullhorn',
+      'r-tournee': 'beer', 'r-arrivee': 'shoe-prints', 'r-repas': 'utensils', 'r-fouille': 'search', 'r-cri': 'bullhorn',
       'r-kramail': 'envelope', 'r-clic': 'beer', 'r-vote': 'vote-yea', 'r-spectacle': 'theater-masks', 'r-prose': 'music',
       'r-lien': '', 'r-discours': 'comment', 'r-attaque': 'fist-raised', 'r-tempete': 'cloud-showers-heavy',
       'r-piece': 'comment', 'r-imbrique': 'comment', 'r-oeuvre': 'palette', 'r-dormir': 'bed', 'r-public': 'theater-masks',
-      'r-homonyme': 'walking', 'r-courte': 'shopping-cart', 'r-entree': 'door-open', 'r-exterieur': 'door-open',
+      'r-homonyme': 'shoe-prints', 'r-courte': 'shopping-basket', 'r-entree': 'door-open', 'r-exterieur': 'door-open',
       'r-batiment-sortie': 'building', 'r-batiment-entree': 'building', 'r-ville': 'map-signs', 'r-province': 'map-signs',
       'r-groupe-entree': 'door-open', 'r-groupe-batiment': 'building', 'r-autre-entree': 'door-open',
     };
@@ -602,7 +602,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous avez prêté allégeance envers Le Roi du Royaume de Valmont Hector Lune.', 'flag'],
       ['Le Roi du Royaume de Valmont Hector Lune a décidé de vous nommer au poste de Ministre de la Recherche.', 'crown'],
       ['Vous avez fait réparer l\'unique hôpital endommagé dans l\'empire.', 'tools'],
-      ['Vous avez consommé 1 Chambre au prix de 17 Co (-3 Co d\'impôts sur la vente).', 'shopping-cart'],
+      ['Vous avez consommé 1 Chambre au prix de 17 Co (-3 Co d\'impôts sur la vente).', 'shopping-basket'],
       ['Vous êtes désormais caché.', 'eye-slash'],
       ['Gaspard Tournesol s\'est caché avec son groupe', 'eye-slash'],
       ['Vous n\'avez pas réussi à vous cacher.', 'eye-slash'],
@@ -621,7 +621,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous vous êtes rendu à la police :', 'user-shield'],
       ['Un groupe de policiers, qui se trouvait à proximité, tente d\'arrêter votre groupe car vous êtes recherché.',
         'user-shield'],
-      ['Vous avez fait courir une rumeur parmi les habitants de la province :', 'comments'],
+      ['Vous avez fait courir une rumeur parmi les habitants de la province :', 'broadcast-tower'],
+      ['Vous avez ramassé 3 Pierres.', 'box'],
       ['Vous avez convaincu Hector Lune de vous payer 1 Repas de Luxe au prix de 40 Co (-2 Co d\'impôts sur la vente). '
         + 'C\'était nourrissant.', 'utensils'],
       ['Lina Cœurdor vous a prodigué des soins.', 'medkit'],

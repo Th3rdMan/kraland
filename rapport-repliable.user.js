@@ -207,7 +207,8 @@
     ['hammer', 'Fabrication', word('fabriqué')],
     ['palette', 'Œuvre', word('œuvre|oeuvre')],
     // « Vous avez regardé le Tableau « … ». Cela vous remonte le moral. »
-    ['palette', 'Œuvre regardée', word('regardée?s?(?=\\s[^.!?]*[.!?]\\s*cela\\s+vous\\s+remonte\\s+le\\s+moral)')],
+    // ou « … Cela ne vous procure aucune joie supplémentaire. »
+    ['palette', 'Œuvre regardée', word('regardée?s?(?=\\s[^.!?]*[.!?]\\s*cela\\s+(ne\\s+)?vous\\s+(remonte|procure))')],
     ['tools', 'Réparation', word('réparer|réparé')],
     ['tags', 'Articles du bâtiment', word('modifié\\s+les\\s+articles|articles?')],
     ['edit', 'Modification', word('modifié|modifiée|modifiés|modifier')],

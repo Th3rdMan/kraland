@@ -662,6 +662,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous avez soigné Hector Lune (+2 PV).', 'medkit'],
       ['Vous avez entarté Hector Lune.', 'tarte'],
       ['Vous avez regardé le Tableau « Le Poids des Jours ». Cela vous remonte le moral.', 'palette'],
+      ['Vous avez regardé le Tableau « Le Poids des Jours ». Cela ne vous procure aucune joie supplémentaire.', 'palette'],
       ['Vous avez regardé Artefact Installable « Le Retour du Roi - Audio ». Cela vous remonte le moral !', 'palette'],
       ['Vous avez consommé 1 Billet de Musée au prix de 50 Co. Vous pouvez désormais admirer les œuvres d\'art exposées dans le musée.', 'palette'],
       ['Vous avez regardé Hector Lune.', ''],

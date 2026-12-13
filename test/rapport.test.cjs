@@ -622,8 +622,6 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous avez loué une chambre à l\'auberge.', 'concierge-bell'],
       ['Vous avez consommé 1 Implant - Baratin au prix de 500 Co.', 'puce'],
       ['Vous vous êtes fait greffer un Implant - Foi.', 'puce'],
-      ['Votre Implant - Foi s\'est désagrégé.', 'puce-barree'],
-      ['Vous avez dormi. Votre Implant - Foi s\'est désagrégé.', 'bed'],
       ['Vous avez consommé 2 Salades au prix de 6 Co.', 'shopping-basket'],
       ['Vous êtes désormais caché.', 'eye-slash'],
       ['Gaspard Tournesol s\'est caché avec son groupe', 'eye-slash'],

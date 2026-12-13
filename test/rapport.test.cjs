@@ -759,6 +759,59 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await p.close();
   });
 
+  await test('prérogatives, recours à un employé, changement de groupe', async () => {
+    const cases = [
+      ['Vous avez accepté Gaspard Tournesol au sein du Royaume de Ruthvénie (taxe de 50 Co) :', 'id-card'],
+      ['Vous avez refusé Gaspard Tournesol au sein du Royaume de Ruthvénie.', 'id-card'],
+      ['Vous avez rejeté la demande de naturalisation de Zoé Martel.', 'id-card'],
+      ['Vous avez infligé une amende de 100 Co à Pépin Lefort.', 'balance-scale'],
+      ['Vous avez condamné Pépin Lefort à 3 jours de prison.', 'balance-scale'],
+      ['Vous avez torturé Pépin Lefort.', 'balance-scale'],
+      ['Vous avez accordé une remise de peine à Pépin Lefort.', 'balance-scale'],
+      ['Vous avez payé une amende de 100 Co.', 'balance-scale'],
+      ['Vous avez fixé la taxe foncière à 5 %.', 'sac-pourcent'],
+      ['Vous avez modifié le taux d\'imposition de la province.', 'sac-pourcent'],
+      ['Vous avez lancé un contrôle fiscal contre Hector Lune.', 'sac-pourcent'],
+      ['Vous avez accordé une subvention de 500 Co à la province.', 'money-bill-wave'],
+      ['Vous avez modifié le budget des ministères.', 'money-bill-wave'],
+      ['Vous avez versé une subvention de 500 Co au Ministère de la Guerre.', 'money-bill-wave'],
+      ['Vous avez proposé la paix à l\'Empire Brun.', 'flag'],
+      ['Vous avez envoyé un tribut de 1000 Co à l\'Empire Brun.', 'flag'],
+      ['Vous avez versé un tribut de 1000 Co à l\'Empire Brun.', 'flag'],
+      ['Vous avez versé 100 Co à Lina Cœurdor.', 'coins'],
+      ['Vous avez modifié la description du commerce.', 'edit'],
+      ['Vous avez lancé un missile sur la ville de Port-Lune.', 'fighter-jet'],
+      ['Vous avez organisé un défilé militaire.', 'fighter-jet'],
+      ['Vous avez remis la Médaille du Mérite à Lina Cœurdor.', 'medal'],
+      ['Lina Cœurdor vous a remis la Croix de Guerre.', 'medal'],
+      ['Vous avez décrété le couvre-feu dans la ville.', 'shield-alt'],
+      ['Vous avez perquisitionné la maison de Pépin Lefort.', 'shield-alt'],
+      ['Vous avez dressé une contravention à Pépin Lefort.', 'shield-alt'],
+      ['Vous avez convoqué des élections.', 'vote-yea'],
+      ['Vous avez désigné Hector Lune comme successeur.', 'vote-yea'],
+      ['Vous avez diffusé une émission de propagande.', 'bullhorn'],
+      ['Vous avez recouru à Femme de chambre, ce qui vous offre certains bénéfices :', 'personne-monte'],
+      ['Vous avez recouru aux services de Zoé Martel.', 'personne-monte'],
+      ['Zoé Martel quitte le groupe de Hector Lune (sur votre ordre).', 'user-friends'],
+      ['Zoé Martel rejoint le groupe de Hector Lune.', 'user-friends'],
+      ['Vous avez quitté le groupe de Hector Lune.', 'user-friends'],
+      ['Vous avez écouté une émission de Radio K.R.A.', ''],
+      ['Vous avez à peine dormi.', 'bed'],
+    ];
+    const p = await openPage((texts) => {
+      const model = document.getElementById('r-courte');
+      texts.forEach((text, n) => {
+        const row = model.cloneNode(true);
+        row.id = 'r-prerog-' + n;
+        row.lastElementChild.textContent = text;
+        model.before(row);
+      });
+    }, cases.map(([text]) => text));
+    const got = await icons(p);
+    cases.forEach(([text, icon], n) => assert.equal(got['r-prerog-' + n], icon, text));
+    await p.close();
+  });
+
   await test('icônes : SVG en ligne à la couleur du texte, masque propre à chaque icône', async () => {
     const p = await openPage(() => {
       const model = document.getElementById('r-courte');

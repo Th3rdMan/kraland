@@ -206,6 +206,8 @@
     ['epee', 'Arme', word('(sortie?|rangée?)(?=\\s[^.!?]*(fourreau|gaine))|dégainée?s?|rengainée?s?')],
     ['screwdriver', 'Installation', word('installée?s?(?=\\s+(\\d+|une?|des)\\s)')],
     ['cogs', 'Production', word('produite?s?(?=\\s+(\\d+|une?|des)\\s)')],
+    // « donné de l'entrain au travail dans le bâtiment… », réussi ou non
+    ['tambour', 'Entrain au travail', word('(donnée?s?|donner)(?=\\s+de\\s+l[\'’]entrain)|entrain')],
     // Ordre Recherche, réussi (« fait progresser la science de… ») ou non (« tenté d'aider la recherche »)
     ['dna', 'Recherche', word('(tentée?s?\\s+d[\'’])?aider\\s+la\\s+recherche|(fait\\s+)?progresser\\s+la\\s+science')],
     [travelIcon, 'Voyage', word('voyagée?s?|voyager')],

@@ -622,6 +622,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous avez loué une chambre à l\'auberge.', 'concierge-bell'],
       ['Vous avez consommé 1 Implant - Baratin au prix de 500 Co.', 'puce'],
       ['Vous avez porté plainte contre Hector Lune.', 'balance-scale'],
+      ['Vous avez donné de l\'entrain au travail dans le bâtiment Carrière', 'tambour'],
+      ['Vous n\'avez pas réussi à donner de l\'entrain au travail dans le bâtiment Carrière', 'tambour'],
       ['Vous avez tenté d\'aider la recherche de votre pays mais vos efforts n\'ont rien donné.', 'dna'],
       ['Vous avez fait progresser la science de l\'Empire Mauve (+1 à la technologie n°1) et vous avez touché 10 MØ.', 'dna'],
       ['Une explosion nucléaire se produit dans la ville Bourg-Lune et vous subissez des radiations !', 'champignon-atomique'],

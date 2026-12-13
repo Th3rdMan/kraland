@@ -129,7 +129,7 @@
     // Fausse piste semée à l'auberge : brouiller la prochaine localisation, c'est encore se cacher
     ['eye-slash', 'Fausse piste', word('semée?s?(?=\\s+(une|des|de)\\s+fausses?\\s+pistes?)|fausses?\\s+pistes?')],
     ['mask', 'Vol', word('volé|volée|volés|voler|dérobé|dérobée')],
-    // Fonctionnaire qui détourne de l'argent de son budget : les règles en font un vol
+    // « Vous avez détourné de l'argent de votre budget » : les règles en font un vol
     ['mask', 'Détournement', word('(détournée?s?|détourner)(?=\\s+(\\d+|de\\s+l[\'’]argent|des\\s+fonds))|détournements?\\s+de\\s+fonds')],
     ['trophy', 'Combat gagné', word('gagné\\s+le\\s+combat')],
     // Frapper à la porte d'un bâtiment n'est pas un coup de poing

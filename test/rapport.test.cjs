@@ -624,7 +624,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous avez porté plainte contre Hector Lune.', 'balance-scale'],
       ['Vous avez dépecé 1 Mouton.', 'peau'],
       ['Vous avez semé une fausse piste dans le bâtiment Hôtel « Chez Zoé ».', 'eye-slash'],
-      ['Vous avez détourné 250 Co du budget du ministère.', 'mask'],
+      ['Vous avez détourné de l\'argent de votre budget', 'mask'],
       ['Vous n\'avez pas réussi à détourner de l\'argent. Vous êtes à présent recherché par la police pour vol.', 'gyrophare'],
       ['Vous avez détourné la conversation.', ''],
       ['Vous avez arraché un arbre en [5,10].', 'souche-hache'],

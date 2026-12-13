@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.6.9
+// @version      1.6.10
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -930,8 +930,9 @@
         width: 1.4em; padding-left: .1em; padding-right: .3em; text-align: center;
         white-space: nowrap; border-left: 0; border-right: 0; opacity: .75;
       }
-      table tr > .krr-icone .fa { font-size: 90%; }
-      table tr > .krr-icone .krr-svg { vertical-align: -.15em; }
+      /* Agrandies de 30 % en 1.6.10 : Font Awesome 90 % → 117 %, SVG 100 % → 130 % */
+      table tr > .krr-icone .fa { font-size: 117%; }
+      table tr > .krr-icone .krr-svg { font-size: 130%; vertical-align: -.15em; }
       .krr-vide { margin: .4em 0; font-style: italic; opacity: .8; }
       .krr-global { display: flex; flex-wrap: wrap; gap: .4em; margin: .4em 0; }
 

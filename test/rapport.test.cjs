@@ -115,6 +115,20 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await page.$eval('#r-kramail .krr-text', (n) => !!n.querySelector('blockquote')), true);
   });
 
+  await test('image juste après le « : » : repliée avec le texte', async () => {
+    assert.deepEqual(await buttons(page, 'r-perso-image'), ['▸ Texte']);
+    assert.equal(await visibleText(page, 'r-perso-image'), 'Vous avez personnalisé 1 Vêtement Chic « Habit de Pépin » :');
+    assert.equal(await page.$eval('#r-perso-image td:last-child', (td) => td.querySelectorAll('img').length), 1);
+    assert.equal(await page.$eval('#r-perso-image .krr-text', (n) => n.querySelectorAll('img').length), 1);
+    assert.match(await page.$eval('#r-perso-image .krr-text', (n) => n.textContent), /Chapeau à plume verte/);
+  });
+
+  await test('image seule, dans un lien, juste après le « : » : repliée avec son lien', async () => {
+    assert.deepEqual(await buttons(page, 'r-perso-lien'), ['▸ Texte']);
+    assert.equal(await visibleText(page, 'r-perso-lien'), 'Vous avez personnalisé 1 Épée « Lame de Pépin » :');
+    assert.equal(await page.$eval('#r-perso-lien .krr-text', (n) => !!n.querySelector('a > img')), true);
+  });
+
   await test('le bouton est placé après le lien, pas dedans', async () => {
     assert.equal(await page.$eval('#r-kramail .krr-bar', (b) => !b.closest('a')), true);
   });
@@ -279,8 +293,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   await test('repérage : votre nom (Détails compris) ou « vous » hors réplique', async () => {
     const mine = await page.$$eval('tr[data-krr-moi="1"]', (rs) => rs.map((r) => r.id));
     assert.deepEqual(mine.sort(), ['r-attaque', 'r-batiment-entree', 'r-batiment-sortie', 'r-dormir', 'r-entree',
-      'r-exterieur', 'r-fouille', 'r-groupe-batiment', 'r-groupe-entree', 'r-oeuvre', 'r-province', 'r-rage',
-      'r-spectacle', 'r-tempete', 'r-ville']);
+      'r-exterieur', 'r-fouille', 'r-groupe-batiment', 'r-groupe-entree', 'r-oeuvre', 'r-perso-image', 'r-perso-lien',
+      'r-province', 'r-rage', 'r-spectacle', 'r-tempete', 'r-ville']);
     assert.equal(await page.$eval('#r-autre-entree', (r) => r.dataset.krrMoi), '0');
     assert.equal(await page.$eval('#r-tournee', (r) => r.dataset.krrMoi), 'effet', 'cité seulement dans les effets');
     assert.equal(await page.$eval('#r-public', (r) => r.dataset.krrMoi), '0', 'cité seulement parmi les spectateurs');
@@ -330,7 +344,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     const p = await openPage(() => {
       localStorage.setItem('krr-seulement-moi', '1');
       ['r-tournee', 'r-fouille', 'r-spectacle', 'r-attaque', 'r-tempete', 'r-oeuvre', 'r-dormir', 'r-entree', 'r-exterieur',
-        'r-batiment-sortie', 'r-batiment-entree', 'r-ville', 'r-province', 'r-rage', 'r-groupe-entree', 'r-groupe-batiment']
+        'r-batiment-sortie', 'r-batiment-entree', 'r-ville', 'r-province', 'r-rage', 'r-groupe-entree', 'r-groupe-batiment',
+        'r-perso-image', 'r-perso-lien']
         .forEach((id) => document.getElementById(id).remove());
     });
     assert.equal(await p.$eval('.krr-vide', (n) => !n.hidden && n.textContent), 'Aucun évènement de cette page ne vous concerne.');
@@ -559,9 +574,10 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await p.close();
   });
 
+  // Nom de l'icône : classe Font Awesome sans « fa fa- », ou clé du SVG dessiné par le script
   const icons = (pg) => pg.$$eval('tr[data-krr-moi]', (rs) => Object.fromEntries(rs.map((r) => {
-    const i = r.querySelector(':scope > .krr-icone > i');
-    return [r.id, i ? i.className.replace('fa fa-', '') : ''];
+    const c = r.querySelector(':scope > .krr-icone');
+    return [r.id, c ? c.dataset.krrIcone || '' : ''];
   })));
 
   await test('icônes : une colonne entre la date et l\'action, en-tête compris', async () => {
@@ -574,11 +590,11 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   await test('icônes : type d\'action des lignes du rapport', async () => {
     const got = await icons(page);
     const expected = {
-      'r-tournee': 'beer', 'r-arrivee': '', 'r-repas': 'utensils', 'r-fouille': 'search', 'r-cri': '',
-      'r-kramail': '', 'r-clic': 'beer', 'r-vote': 'vote-yea', 'r-spectacle': 'theater-masks', 'r-prose': '',
+      'r-tournee': 'chopes', 'r-arrivee': '', 'r-repas': 'utensils', 'r-fouille': 'search', 'r-cri': '',
+      'r-kramail': '', 'r-clic': 'chopes', 'r-vote': 'vote-yea', 'r-spectacle': 'theater-masks', 'r-prose': '',
       'r-lien': '', 'r-discours': 'comment', 'r-attaque': 'fist-raised', 'r-tempete': '',
       'r-piece': 'comment', 'r-imbrique': 'comment', 'r-oeuvre': 'palette', 'r-dormir': 'bed', 'r-public': 'theater-masks',
-      'r-homonyme': '', 'r-courte': 'shopping-basket', 'r-entree': 'door-open', 'r-exterieur': 'door-open',
+      'r-homonyme': '', 'r-courte': 'shopping-basket', 'r-perso-image': 'star', 'r-perso-lien': 'star', 'r-entree': 'door-open', 'r-exterieur': 'door-open',
       'r-batiment-sortie': 'building', 'r-batiment-entree': 'building', 'r-ville': 'map-signs', 'r-province': 'map-signs',
       'r-groupe-entree': 'door-open', 'r-groupe-batiment': 'building', 'r-autre-entree': 'door-open',
     };
@@ -591,16 +607,16 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Lina Cœurdor a chuchoté à Hector Lune (dans la même pièce que vous) :« Psst ! »', 'comment'],
       ['Un ivrogne vous répond « Hector Lune se trouve dans ce bâtiment. »', 'comment'],
       ['Vous avez parlé à tous ceux présents sans réussir à masquer votre identité :« Miaou ! »', 'comment'],
-      ['Vous avez fait un bisou à tous ceux présents.', 'kiss-wink-heart'],
+      ['Vous avez fait un bisou à tous ceux présents.', 'levres'],
       ['Zoé Martel a effectué une action roleplay avec Hector Lune (dans la même pièce que vous) :« *salue* »', 'dice-d20'],
-      ['Hector Lune a entraîné dans la débauche les occupants du commerce.', 'glass-cheers'],
+      ['Hector Lune a entraîné dans la débauche les occupants du commerce.', 'raisin'],
       ['Vous avez épié la chambre du bâtiment Hôtel « Le Gros Pain ».', 'eye'],
       ['Vous n\'avez pas réussi à épier la chambre du bâtiment Hôtel « Le Gros Pain ».', 'eye'],
       ['Vous avez engagé 1 Carrosse.', 'user-plus'],
       ['Vous avez fabriqué 1 Tableau.', 'hammer'],
       ['Le Ministre de l\'Économie Igor de Valbrume a versé 500 Co au Ministère de l\'Information.', 'coins'],
-      ['Vous avez prêté allégeance envers Le Roi du Royaume de Valmont Hector Lune.', 'flag'],
-      ['Le Roi du Royaume de Valmont Hector Lune a décidé de vous nommer au poste de Ministre de la Recherche.', 'crown'],
+      ['Vous avez prêté allégeance envers Le Roi du Royaume de Valmont Hector Lune.', 'crown'],
+      ['Le Roi du Royaume de Valmont Hector Lune a décidé de vous nommer au poste de Ministre de la Recherche.', 'id-badge'],
       ['Vous avez fait réparer l\'unique hôpital endommagé dans l\'empire.', 'tools'],
       ['Vous avez consommé 1 Chambre au prix de 17 Co (-3 Co d\'impôts sur la vente).', 'shopping-basket'],
       ['Vous êtes désormais caché.', 'eye-slash'],
@@ -618,7 +634,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous avez soigné Hector Lune (+2 PV).', 'medkit'],
       ['Vous avez entarté Hector Lune.', 'birthday-cake'],
       ['Vous avez ligoté Hector Lune.', 'link'],
-      ['Vous vous êtes rendu à la police :', 'user-shield'],
+      ['Vous vous êtes rendu à la police :', 'menottes'],
       ['Un groupe de policiers, qui se trouvait à proximité, tente d\'arrêter votre groupe car vous êtes recherché.',
         'user-shield'],
       ['Vous avez fait courir une rumeur parmi les habitants de la province :', 'broadcast-tower'],
@@ -629,7 +645,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Lina Cœurdor vous a prodigué des soins.', 'medkit'],
       ['Vous venez de vous chuchoter .', 'comment'],
       ['Vous vous saluez vous-même .', 'hand-paper'],
-      ['Gaspard Tournesol s\'est incliné devant Lina Cœurdor (dans la même pièce que vous) :', 'hand-paper'],
+      ['Gaspard Tournesol s\'est incliné devant Lina Cœurdor (dans la même pièce que vous) :', 'reverence'],
       ['Vous avez emporté l\'adhésion populaire en faveur du statut Ambiance de Fête qui affecte le bâtiment '
         + 'Hôtel « Le Lit Douillet » :', 'users'],
       ['Vous avez modifié les articles du bâtiment Bar « Le Tonneau ».', 'tags'],
@@ -640,6 +656,49 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Une enclume vous est tombée sur la tête. Vous êtes grièvement blessé.', 'weight-hanging'],
       ['Vous avez été grièvement blessé par une enclume tombée du ciel.', 'weight-hanging'],
       ['Hector Lune vous a attaqué. Une enclume tombe à côté de vous.', 'fist-raised'],
+      // Lot 1.6.9 : formulations supposées, sauf celles relevées dans un vrai rapport (noms inventés)
+      ['Vous vous êtes entraîné en Baratin.', 'dumbbell'],
+      ['Vous avez bu 1 Café au prix de 8 Co (-1 Co d\'impôts sur la vente). C\'était délicieux et remonte le moral.', 'mug-hot'],
+      ['Vous avez bu 1 Jus de Fruit au prix de 8 Co.', 'verre'],
+      ['Vous avez bu 1 Liqueur de Banane Bananie au prix de 30 Co.', 'verre'],
+      ['Vous avez bu 1 Thé au prix de 8 Co.', 'sachet-the'],
+      ['Vous avez bu 1 Thé du Grand Jardin Irendol au prix de 8 Co.', 'sachet-the'],
+      ['Vous avez bu 1 Bière au prix de 8 Co.', 'beer'],
+      ['Vous avez bu 1 Pourprovilloise Slavonie au prix de 20 Co.', 'beer'],
+      ['Vous avez bu 1 Vin Pourpre Slavonie au prix de 20 Co.', 'wine-glass-alt'],
+      ['Vous avez bu 1 Pikron Bananie au prix de 20 Co.', 'wine-glass-alt'],
+      ['Vous avez bu 1 Rhum Crab Key au prix de 30 Co.', 'tonneau'],
+      ['Vous avez bu 1 Vodka Kraland au prix de 30 Co.', 'bouteille'],
+      ['Vous avez bu 1 Potion de Soins.', 'fiole'],
+      ['Vous avez acheté 1 Potion de Soins au prix de 50 Co.', 'shopping-basket'],
+      ['Vous avez utilisé Téléphone Portable. Vous avez téléphoné sans révéler votre nom à Hector Lune :', 'appel-passe'],
+      ['Hector Lune vous a téléphoné :', 'appel-recu'],
+      ['Vous avez personnalisé 1 Vêtement Chic « Habit de Pépin » :', 'star'],
+      ['Vous avez dépersonnalisé 1 Vêtement Chic.', 'etoile-barree'],
+      ['Vous avez lancé un dé devant tous ceux présents en masquant votre identité (le résultat est 3).', 'dice-three'],
+      ['Vous avez lancé un dé devant tous ceux présents (le résultat est 6).', 'dice-six'],
+      ['Vous avez lancé un dé devant tous ceux présents.', 'dice-d6'],
+      ['Vous avez ouvert 1 Colis.', 'box-open'],
+      ['Vous avez fermé la pièce.', 'lock'],
+      ['Vous avez ouvert la pièce.', 'lock-open'],
+      ['Vous vous êtes barricadé.', 'door-closed'],
+      ['Vous vous êtes délié.', 'unlink'],
+      ['Vous avez mis 1 Livre dans votre Sac.', 'sac-a-dos'],
+      ['Vous avez sorti votre Épée de son fourreau.', 'epee'],
+      ['Vous avez installé 1 Alarme dans le bâtiment.', 'screwdriver'],
+      ['Vous avez produit 10 Bières.', 'cogs'],
+      ['Vous avez voyagé en train jusqu\'à Bourg-Neuf.', 'train'],
+      ['Vous avez voyagé en bateau jusqu\'à Bourg-Neuf.', 'ship'],
+      ['Vous avez voyagé en avion jusqu\'à Bourg-Neuf.', 'plane'],
+      ['Vous avez voyagé jusqu\'à Bourg-Neuf.', 'suitcase-rolling'],
+      ['Vous avez dressé votre tente.', 'campground'],
+      ['Vous avez rejoint le groupe de Hector Lune.', 'user-friends'],
+      ['Vous avez fait une déclaration aux habitants de la ville.', 'bullhorn'],
+      ['Vous avez organisé une fête dans la ville.', 'glass-cheers'],
+      ['Vous avez épousé Hector Lune.', 'bague'],
+      ['Vous avez recyclé 1 Radio.', 'recycle'],
+      ['Vous avez jeté 5 Viandes aux monstres.', 'drumstick-bite'],
+      ['Vous vous êtes rendu à la mairie.', ''],
       ['Lina Cœurdor a fait quelque chose d\'inédit.', ''],
     ];
     const p = await openPage((texts) => {
@@ -653,6 +712,34 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     }, cases.map(([text]) => text));
     const got = await icons(p);
     cases.forEach(([text, icon], n) => assert.equal(got['r-cas-' + n], icon, text));
+    await p.close();
+  });
+
+  await test('icônes : SVG en ligne à la couleur du texte, masque propre à chaque icône', async () => {
+    const p = await openPage(() => {
+      const model = document.getElementById('r-courte');
+      ['Hector Lune s\'est incliné devant Lina Cœurdor.', 'Lina Cœurdor s\'est inclinée devant Hector Lune.'].forEach((text, n) => {
+        const row = model.cloneNode(true);
+        row.id = 'r-svg-' + n;
+        row.lastElementChild.textContent = text;
+        model.before(row);
+      });
+    });
+    const svgs = await p.$$eval('#r-svg-0 .krr-icone > svg, #r-svg-1 .krr-icone > svg', (ss) => ss.map((s) => ({
+      ns: s.namespaceURI, fill: s.getAttribute('fill'), hidden: s.getAttribute('aria-hidden'),
+      mask: s.querySelector('mask').id, uses: s.querySelector('[mask]').getAttribute('mask'),
+      width: s.getBoundingClientRect().width,
+    })));
+    assert.equal(svgs.length, 2);
+    for (const s of svgs) {
+      assert.equal(s.ns, 'http://www.w3.org/2000/svg');
+      assert.equal(s.fill, 'currentColor');
+      assert.equal(s.hidden, 'true');
+      assert.equal(s.uses, `url(#${s.mask})`);
+      assert.ok(s.width > 0, 'affichée');
+    }
+    assert.notEqual(svgs[0].mask, svgs[1].mask);
+    assert.equal(await p.$$eval('#r-dormir .krr-icone > i.fa.fa-bed', (n) => n.length), 1, 'Font Awesome inchangé');
     await p.close();
   });
 

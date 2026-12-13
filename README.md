@@ -1,6 +1,6 @@
 # 🧹 Kraland – Rapport épuré
 
-![Version](https://img.shields.io/badge/Version-1.6.7-blue)
+![Version](https://img.shields.io/badge/Version-1.6.8-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer le script](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
 [![Author: Th3rD](https://img.shields.io/badge/github-Th3rdMan-181717?logo=github)](https://github.com/Th3rdMan)

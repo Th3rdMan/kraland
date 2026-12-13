@@ -592,7 +592,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Un ivrogne vous répond « Hector Lune se trouve dans ce bâtiment. »', 'comment'],
       ['Vous avez parlé à tous ceux présents sans réussir à masquer votre identité :« Miaou ! »', 'comment'],
       ['Vous avez fait un bisou à tous ceux présents.', 'kiss-wink-heart'],
-      ['Zoé Martel a effectué une action roleplay avec Hector Lune (dans la même pièce que vous) :« *salue* »', 'feather-alt'],
+      ['Zoé Martel a effectué une action roleplay avec Hector Lune (dans la même pièce que vous) :« *salue* »', 'dice-d20'],
       ['Hector Lune a entraîné dans la débauche les occupants du commerce.', 'glass-cheers'],
       ['Vous avez épié la chambre du bâtiment Hôtel « Le Gros Pain ».', 'eye'],
       ['Vous n\'avez pas réussi à épier la chambre du bâtiment Hôtel « Le Gros Pain ».', 'eye'],

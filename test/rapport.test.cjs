@@ -574,11 +574,11 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   await test('icônes : type d\'action des lignes du rapport', async () => {
     const got = await icons(page);
     const expected = {
-      'r-tournee': 'beer', 'r-arrivee': 'shoe-prints', 'r-repas': 'utensils', 'r-fouille': 'search', 'r-cri': 'bullhorn',
-      'r-kramail': 'envelope', 'r-clic': 'beer', 'r-vote': 'vote-yea', 'r-spectacle': 'theater-masks', 'r-prose': 'music',
-      'r-lien': '', 'r-discours': 'comment', 'r-attaque': 'fist-raised', 'r-tempete': 'cloud-showers-heavy',
+      'r-tournee': 'beer', 'r-arrivee': '', 'r-repas': 'utensils', 'r-fouille': 'search', 'r-cri': '',
+      'r-kramail': '', 'r-clic': 'beer', 'r-vote': 'vote-yea', 'r-spectacle': 'theater-masks', 'r-prose': '',
+      'r-lien': '', 'r-discours': 'comment', 'r-attaque': 'fist-raised', 'r-tempete': '',
       'r-piece': 'comment', 'r-imbrique': 'comment', 'r-oeuvre': 'palette', 'r-dormir': 'bed', 'r-public': 'theater-masks',
-      'r-homonyme': 'shoe-prints', 'r-courte': 'shopping-basket', 'r-entree': 'door-open', 'r-exterieur': 'door-open',
+      'r-homonyme': '', 'r-courte': 'shopping-basket', 'r-entree': 'door-open', 'r-exterieur': 'door-open',
       'r-batiment-sortie': 'building', 'r-batiment-entree': 'building', 'r-ville': 'map-signs', 'r-province': 'map-signs',
       'r-groupe-entree': 'door-open', 'r-groupe-batiment': 'building', 'r-autre-entree': 'door-open',
     };
@@ -634,6 +634,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous avez modifié les articles du bâtiment Bar « Le Tonneau ».', 'tags'],
       ['Vous avez modifié votre statut.', 'edit'],
       ['Vous n\'avez pas réussi à lancer le sort Hoquet contre Hector Lune. La bouletitude revient vers vous.', 'magic'],
+      ['Une pluie de pierres s\'abat sur la ville.', 'house-damage'],
+      ['Un tremblement de terre a endommagé le bâtiment.', 'house-damage'],
       ['Lina Cœurdor a fait quelque chose d\'inédit.', ''],
     ];
     const p = await openPage((texts) => {
@@ -655,10 +657,10 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await p.evaluate(() => {
       const row = document.getElementById('r-vote').cloneNode(true);
       row.id = 'r-copie';
-      row.lastElementChild.textContent = 'Pépin Lefort chante.';
+      row.lastElementChild.textContent = 'Pépin Lefort a dormi.';
       document.getElementById('r-vote').after(row);
     });
-    await p.waitForFunction(() => !!document.querySelector('#r-copie .krr-icone .fa-music'));
+    await p.waitForFunction(() => !!document.querySelector('#r-copie .krr-icone .fa-bed'));
     assert.equal(await p.$$eval('#r-copie > .krr-icone', (cs) => cs.length), 1, 'une seule case');
     await p.$eval('#r-copie td:last-child', (td) => { td.textContent = 'Pépin Lefort a mangé un Ragoût.'; });
     await p.waitForFunction(() => !!document.querySelector('#r-copie .krr-icone .fa-utensils'));

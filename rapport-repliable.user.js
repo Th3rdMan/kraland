@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.6.13
+// @version      1.6.14
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -129,6 +129,8 @@
     // Fausse piste semée à l'auberge : brouiller la prochaine localisation, c'est encore se cacher
     ['eye-slash', 'Fausse piste', word('semée?s?(?=\\s+(une|des|de)\\s+fausses?\\s+pistes?)|fausses?\\s+pistes?')],
     ['mask', 'Vol', word('volé|volée|volés|voler|dérobé|dérobée')],
+    // Fonctionnaire qui détourne de l'argent de son budget : les règles en font un vol
+    ['mask', 'Détournement', word('(détournée?s?|détourner)(?=\\s+(\\d+|de\\s+l[\'’]argent|des\\s+fonds))|détournements?\\s+de\\s+fonds')],
     ['trophy', 'Combat gagné', word('gagné\\s+le\\s+combat')],
     // Frapper à la porte d'un bâtiment n'est pas un coup de poing
     ['porte-coups', 'Frapper à la porte', word('frapp\\p{L}*(?=\\s+à\\s+la\\s+porte(?!\\p{L}))')],

@@ -201,7 +201,7 @@
     ['crown', 'Allégeance', word('allégeance')],
     ['id-badge', 'Nomination', word('nommer|nommée?')],
     ['champignon-atomique', 'Explosion nucléaire', word('explosions?\\s+nucléaires?|irradiée?s?|des\\s+radiations')],
-    ['house-damage', 'Catastrophe naturelle', word('tremblement\\s+de\\s+terre|cyclone|déluge|pluie\\s+de\\s+pierres')],
+    ['house-damage', 'Catastrophe naturelle', word('tremblement\\s+de\\s+terre|secousses?\\s+sismiques?|séismes?|cyclone|déluge|pluie\\s+de\\s+pierres')],
     ['appel-recu', 'Appel reçu', word('vous\\s+a\\s+téléphoné')],
     ['appel-passe', 'Appel passé', word('téléphon\\p{L}*')],
     ['star', 'Personnalisation', word('personnalisée?s?|personnaliser')],

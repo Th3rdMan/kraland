@@ -636,6 +636,9 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous n\'avez pas réussi à lancer le sort Hoquet contre Hector Lune. La bouletitude revient vers vous.', 'magic'],
       ['Une pluie de pierres s\'abat sur la ville.', 'house-damage'],
       ['Un tremblement de terre a endommagé le bâtiment.', 'house-damage'],
+      ['Une enclume vous est tombée sur la tête. Vous êtes grièvement blessé.', 'weight-hanging'],
+      ['Vous avez été grièvement blessé par une enclume tombée du ciel.', 'weight-hanging'],
+      ['Hector Lune vous a attaqué. Une enclume tombe à côté de vous.', 'fist-raised'],
       ['Lina Cœurdor a fait quelque chose d\'inédit.', ''],
     ];
     const p = await openPage((texts) => {

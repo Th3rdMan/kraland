@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.6.5
+// @version      1.6.6
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -48,6 +48,9 @@
   // "Vous avez dormi. ... vous percevez ces mots" -> dormir. À égalité, la première règle gagne.
   const word = (words) => new RegExp('(^|[^\\p{L}])(' + words + ')(?!\\p{L})', 'iu');
   const ICON_RULES = [
+    // Chute d'enclume au Valégro : la règle part du début de la phrase, pour passer
+    // devant « blessé » (combat) quand les deux mots sont dans la même phrase.
+    ['weight-hanging', 'Chute d\'enclume', word('\\p{L}[^.!?]*?enclumes?')],
     ['map-signs', 'Ville ou province', word('(êtes|est)\\s+(entré|sorti)e?s?\\s+(dans\\s+la|de\\s+la)\\s+(ville|province)')],
     ['building', 'Bâtiment', word('(êtes|est)\\s+(entré|sorti)e?s?\\s+(dans\\s+le|du)\\s+bâtiment')],
     ['door-open', 'Changement de pièce', word('(êtes|est)\\s+(entré|sorti|allé)e?s?')],

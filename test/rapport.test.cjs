@@ -618,6 +618,21 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous avez soigné Hector Lune (+2 PV).', 'medkit'],
       ['Vous avez entarté Hector Lune.', 'birthday-cake'],
       ['Vous avez ligoté Hector Lune.', 'link'],
+      ['Vous vous êtes rendu à la police :', 'user-shield'],
+      ['Un groupe de policiers, qui se trouvait à proximité, tente d\'arrêter votre groupe car vous êtes recherché.',
+        'user-shield'],
+      ['Vous avez fait courir une rumeur parmi les habitants de la province :', 'comments'],
+      ['Vous avez convaincu Hector Lune de vous payer 1 Repas de Luxe au prix de 40 Co (-2 Co d\'impôts sur la vente). '
+        + 'C\'était nourrissant.', 'utensils'],
+      ['Lina Cœurdor vous a prodigué des soins.', 'medkit'],
+      ['Vous venez de vous chuchoter .', 'comment'],
+      ['Vous vous saluez vous-même .', 'hand-paper'],
+      ['Gaspard Tournesol s\'est incliné devant Lina Cœurdor (dans la même pièce que vous) :', 'hand-paper'],
+      ['Vous avez emporté l\'adhésion populaire en faveur du statut Ambiance de Fête qui affecte le bâtiment '
+        + 'Hôtel « Le Lit Douillet » :', 'users'],
+      ['Vous avez modifié les articles du bâtiment Bar « Le Tonneau ».', 'tags'],
+      ['Vous avez modifié votre statut.', 'edit'],
+      ['Vous n\'avez pas réussi à lancer le sort Hoquet contre Hector Lune. La bouletitude revient vers vous.', 'magic'],
       ['Lina Cœurdor a fait quelque chose d\'inédit.', ''],
     ];
     const p = await openPage((texts) => {

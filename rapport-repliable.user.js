@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.6.1
+// @version      1.6.2
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -52,7 +52,9 @@
     ['building', 'Bâtiment', word('(êtes|est)\\s+(entré|sorti)e?s?\\s+(dans\\s+le|du)\\s+bâtiment')],
     ['walking', 'Arrivée ou départ', word('(êtes|est)\\s+(arrivé|parti)e?s?')],
     ['door-open', 'Changement de pièce', word('(êtes|est)\\s+(entré|sorti|allé)e?s?')],
-    ['comment', 'Parole', word('dit|chuchoté|parlé|murmuré|répond|répondu|demandé|bavardé|parlementé')],
+    ['comment', 'Parole', word('dit|chuchoté|chuchote|chuchoter|parlé|murmuré|murmurer|répond|répondu|demandé|bavardé|parlementé')],
+    ['comments', 'Rumeur', word('rumeurs?')],
+    ['hand-paper', 'Salut ou révérence', word('salue|saluez|salué|saluée|saluer|incliné|inclinée|inclinés|révérence')],
     ['bullhorn', 'Cri', word('crie|crié|hurle|hurlé')],
     ['envelope', 'Kramail', word('kramail')],
     ['handshake', 'Poignée de main', word('serré\\s+la\\s+main')],
@@ -60,7 +62,7 @@
     ['feather-alt', 'Action roleplay', word('roleplay')],
     ['beer', 'Tournée', word('payé\\s+(une|sa)\\s+tournée|tournée')],
     ['glass-cheers', 'Débauche', word('débauche')],
-    ['utensils', 'Repas', word('mangé')],
+    ['utensils', 'Repas', word('mangé|repas|nourrissant')],
     ['bed', 'Sommeil', word('dormi')],
     ['theater-masks', 'Spectacle', word('spectacle|diverti|divertie')],
     ['music', 'Chant', word('chante|chanté')],
@@ -73,7 +75,9 @@
     ['skull', 'Assassinat', word('assassiné|assassinée|assassiner|assassinat')],
     ['link', 'Capture', word('ligoté|ligotée|capturé|capturée')],
     ['running', 'Fuite', word('fui|fuir|enfui|enfuie')],
-    ['medkit', 'Soins', word('soigné|soignée|soigner|diagnostiqué')],
+    ['medkit', 'Soins', word('soigné|soignée|soigner|soins|diagnostiqué')],
+    ['user-shield', 'Police', word('police|policiers?|policières?|milice|miliciens?|prison|emprisonnée?s?')],
+    ['magic', 'Sort', word('(le|un|du|des|ce|ces|votre|vos|son|ses)\\s+sorts?|sortilèges?|ensorcelée?s?|envoûtée?s?')],
     ['praying-hands', 'Prière', word('prié|prier|prière|prêché')],
     ['heart', 'Séduction', word('séduit|séduite|séduire|charmé|charmée|charmer')],
     ['birthday-cake', 'Tarte', word('entarté|entartée|tarte')],
@@ -93,7 +97,10 @@
     ['hammer', 'Fabrication', word('fabriqué')],
     ['palette', 'Œuvre', word('œuvre|oeuvre')],
     ['tools', 'Réparation', word('réparer|réparé')],
+    ['tags', 'Articles du bâtiment', word('modifié\\s+les\\s+articles|articles?')],
+    ['edit', 'Modification', word('modifié|modifiée|modifiés|modifier')],
     ['vote-yea', 'Vote', word('voté')],
+    ['users', 'Adhésion populaire', word('adhésion\\s+populaire')],
     ['flag', 'Allégeance', word('allégeance')],
     ['crown', 'Nomination', word('nommer|nommée?')],
     ['cloud-showers-heavy', 'Météo', word('tempête|orage|pluie|neige')],

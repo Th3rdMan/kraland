@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.6.4
+// @version      1.6.5
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -50,13 +50,10 @@
   const ICON_RULES = [
     ['map-signs', 'Ville ou province', word('(êtes|est)\\s+(entré|sorti)e?s?\\s+(dans\\s+la|de\\s+la)\\s+(ville|province)')],
     ['building', 'Bâtiment', word('(êtes|est)\\s+(entré|sorti)e?s?\\s+(dans\\s+le|du)\\s+bâtiment')],
-    ['shoe-prints', 'Arrivée ou départ', word('(êtes|est)\\s+(arrivé|parti)e?s?')],
     ['door-open', 'Changement de pièce', word('(êtes|est)\\s+(entré|sorti|allé)e?s?')],
     ['comment', 'Parole', word('dit|chuchoté|chuchote|chuchoter|parlé|murmuré|murmurer|répond|répondu|demandé|bavardé|parlementé')],
     ['broadcast-tower', 'Rumeur', word('rumeurs?')],
     ['hand-paper', 'Salut ou révérence', word('salue|saluez|salué|saluée|saluer|incliné|inclinée|inclinés|révérence')],
-    ['bullhorn', 'Cri', word('crie|crié|hurle|hurlé')],
-    ['envelope', 'Kramail', word('kramail')],
     ['handshake', 'Poignée de main', word('serré\\s+la\\s+main')],
     ['kiss-wink-heart', 'Bisou', word('bisou')],
     ['feather-alt', 'Action roleplay', word('roleplay')],
@@ -65,7 +62,6 @@
     ['utensils', 'Repas', word('mangé|repas|nourrissant')],
     ['bed', 'Sommeil', word('dormi')],
     ['theater-masks', 'Spectacle', word('spectacle|diverti|divertie')],
-    ['music', 'Chant', word('chante|chanté')],
     ['search', 'Fouille', word('fouillé')],
     ['eye', 'Espionnage', word('épié|épier|espionné|espionnée|espionner|surveillé|surveillée|surveiller')],
     ['eye-slash', 'Se cacher', word('caché|cachée|cachés|cacher|cachette')],
@@ -103,7 +99,7 @@
     ['users', 'Adhésion populaire', word('adhésion\\s+populaire')],
     ['flag', 'Allégeance', word('allégeance')],
     ['crown', 'Nomination', word('nommer|nommée?')],
-    ['cloud-showers-heavy', 'Météo', word('tempête|orage|pluie|neige')],
+    ['house-damage', 'Catastrophe naturelle', word('tremblement\\s+de\\s+terre|cyclone|déluge|pluie\\s+de\\s+pierres')],
   ];
   // Bilan chiffré : [PM] -10, [Co] 342 - 13 = 329...
   const STAT_RE = /\[[^\]]+\]/g;

@@ -206,6 +206,8 @@
     ['epee', 'Arme', word('(sortie?|rangée?)(?=\\s[^.!?]*(fourreau|gaine))|dégainée?s?|rengainée?s?')],
     ['screwdriver', 'Installation', word('installée?s?(?=\\s+(\\d+|une?|des)\\s)')],
     ['cogs', 'Production', word('produite?s?(?=\\s+(\\d+|une?|des)\\s)')],
+    // Ordre Recherche, réussi (« fait progresser la science de… ») ou non (« tenté d'aider la recherche »)
+    ['dna', 'Recherche', word('(tentée?s?\\s+d[\'’])?aider\\s+la\\s+recherche|(fait\\s+)?progresser\\s+la\\s+science')],
     [travelIcon, 'Voyage', word('voyagée?s?|voyager')],
     ['campground', 'Tente', word('dressée?\\s+(votre|sa|une|la|leur)\\s+tente')],
     // Au passé pour soi, au présent pour les membres : « Hector Lune quitte le groupe de… (sur votre ordre) »

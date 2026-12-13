@@ -126,6 +126,8 @@
     ['search', 'Fouille', word('fouillé')],
     ['eye', 'Espionnage', word('épié|épier|espionné|espionnée|espionner|surveillé|surveillée|surveiller')],
     ['eye-slash', 'Se cacher', word('caché|cachée|cachés|cacher|cachette')],
+    // Fausse piste semée à l'auberge : brouiller la prochaine localisation, c'est encore se cacher
+    ['eye-slash', 'Fausse piste', word('semée?s?(?=\\s+(une|des|de)\\s+fausses?\\s+pistes?)|fausses?\\s+pistes?')],
     ['mask', 'Vol', word('volé|volée|volés|voler|dérobé|dérobée')],
     ['trophy', 'Combat gagné', word('gagné\\s+le\\s+combat')],
     // Frapper à la porte d'un bâtiment n'est pas un coup de poing

@@ -623,6 +623,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous avez consommé 1 Implant - Baratin au prix de 500 Co.', 'puce'],
       ['Vous avez porté plainte contre Hector Lune.', 'balance-scale'],
       ['Vous avez dépecé 1 Mouton.', 'peau'],
+      ['Vous avez semé une fausse piste dans le bâtiment Hôtel « Chez Zoé ».', 'eye-slash'],
       ['Vous avez arraché un arbre en [5,10].', 'souche-hache'],
       ['Vous avez planté un arbre en [5,10].', 'souche-hache'],
       ['Vous n\'avez pas réussi à arracher un arbre en [5,10]. Vous êtes à présent recherchée par la police du Paradigme Vert pour ce délit politique.', 'gyrophare'],

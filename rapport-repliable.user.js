@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.6.7
+// @version      1.6.8
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -59,7 +59,7 @@
     ['hand-paper', 'Salut ou révérence', word('salue|saluez|salué|saluée|saluer|incliné|inclinée|inclinés|révérence')],
     ['handshake', 'Poignée de main', word('serré\\s+la\\s+main')],
     ['kiss-wink-heart', 'Bisou', word('bisou')],
-    ['feather-alt', 'Action roleplay', word('roleplay')],
+    ['dice-d20', 'Action roleplay', word('roleplay')],
     ['beer', 'Tournée', word('payé\\s+(une|sa)\\s+tournée|tournée')],
     ['glass-cheers', 'Débauche', word('débauche')],
     ['utensils', 'Repas', word('mangé|repas|nourrissant')],

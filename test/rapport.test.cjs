@@ -715,6 +715,50 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await p.close();
   });
 
+  await test('jouer : l\'icône suit l\'objet, cheval à bascule pour les autres jouets', async () => {
+    const cases = [
+      ['Vous avez joué avec votre Guitare.', 'guitar'],
+      ['Vous avez joué avec votre Guitare « Ours en peluche de Zoé ».', 'guitar'],
+      ['Vous avez joué avec votre Ukulele.', 'guitar'],
+      ['Vous avez joué avec votre Tambour.', 'tambour'],
+      ['Vous avez joué avec votre Harmonica.', 'music'],
+      ['Vous avez joué avec votre Ocarina.', 'music'],
+      ['Vous avez joué avec votre Jeu de Cartes.', 'cartes'],
+      ['Vous avez joué avec votre Collection de Cartes Bishônens.', 'cartes'],
+      ['Vous avez joué avec votre Ours en Peluche.', 'nounours'],
+      ['Vous avez joué avec votre Karash en Peluche.', 'nounours'],
+      ['Vous avez joué avec votre Bouby.', 'nounours'],
+      ['Vous avez joué avec votre Mini-Lexpagette Articulée.', 'jambes'],
+      ['Vous avez joué avec votre Petite Voiture.', 'car-side'],
+      ['Hector Lune a joué avec sa Petite Voiture.', 'car-side'],
+      ['Vous avez joué avec votre Petit Poney.', 'horse'],
+      ['Vous avez joué avec votre Canard en Plastique.', 'canard'],
+      ['Vous avez joué avec votre Boule à Neige de Tokyo-3.', 'snowflake'],
+      ['Vous avez joué avec votre Cube Capsien.', 'cube'],
+      ['Vous avez joué avec votre Bille de Verre.', 'bille'],
+      ['Vous avez joué avec votre Bûcher portatif.', 'bucher'],
+      ['Vous avez joué avec votre Norgakra en Plastique.', 'cheval-bascule'],
+      ['Vous avez joué avec votre Tchou Râleur.', 'cheval-bascule'],
+      ['Vous avez joué avec votre Boîte Kra20Kra.', 'cheval-bascule'],
+      ['Vous avez joué avec votre Banane Sauteuse.', 'cheval-bascule'],
+      ['Vous avez joué un mauvais tour à Pépin Lefort.', ''],
+    ];
+    const p = await openPage((texts) => {
+      const model = document.getElementById('r-courte');
+      texts.forEach((text, n) => {
+        const row = model.cloneNode(true);
+        row.id = 'r-jeu-' + n;
+        row.lastElementChild.textContent = text;
+        model.before(row);
+      });
+    }, cases.map(([text]) => text));
+    const got = await icons(p);
+    cases.forEach(([text, icon], n) => assert.equal(got['r-jeu-' + n], icon, text));
+    const svg = await p.$eval('#r-jeu-20 .krr-icone > svg', (s) => s.getAttribute('class'));
+    assert.equal(svg, 'krr-svg');
+    await p.close();
+  });
+
   await test('icônes : SVG en ligne à la couleur du texte, masque propre à chaque icône', async () => {
     const p = await openPage(() => {
       const model = document.getElementById('r-courte');

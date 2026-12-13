@@ -743,6 +743,13 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await p.close();
   });
 
+  await test('icônes : 30 % plus grandes qu\'en 1.6.9 (Font Awesome 117 %, SVG 130 % du texte)', async () => {
+    const ratio = (sel) => page.$eval(sel, (n) => parseFloat(getComputedStyle(n).fontSize)
+      / parseFloat(getComputedStyle(n.closest('.krr-icone')).fontSize));
+    assert.equal((await ratio('#r-dormir .krr-icone > .fa')).toFixed(2), '1.17');
+    assert.equal((await ratio('#r-tournee .krr-icone > .krr-svg')).toFixed(2), '1.30');
+  });
+
   await test('icônes : ligne ajoutée ou modifiée après coup, icône mise à jour', async () => {
     const p = await openPage();
     await p.evaluate(() => {

@@ -1,6 +1,6 @@
 # 🧹 Kraland – Rapport épuré
 
-![Version](https://img.shields.io/badge/Version-1.6.12-blue)
+![Version](https://img.shields.io/badge/Version-1.6.13-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer le script](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
 [![Author: Th3rD](https://img.shields.io/badge/github-Th3rdMan-181717?logo=github)](https://github.com/Th3rdMan)
@@ -21,8 +21,8 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
   Dans l’action, une liste de spectateurs devient « applaudi (147 noms) ».
 
 - 🏷️ **Icône par type d’action**  
-  Une colonne discrète, entre la date et l’action, affiche une icône : bulle pour dire ou chuchoter, poignée de main, chopes qui trinquent pour une tournée, verre adapté à la boisson, lit pour dormir, œil barré pour se cacher, masque pour un vol, trophée pour un combat gagné, baguette pour un sort, bouclier pour la police, face du dé lancé, objet avec lequel tu as joué (guitare, nounours, cartes… cheval à bascule pour les autres jouets), étoile pour un objet personnalisé, téléphone pour un appel, personne qui monte pour le recours à un employé, et pour les postes officiels : carte d’identité (naturalisation), balance (justice), billet (finances publiques), sac avec % (impôts et taxes), drapeau (diplomatie), avion de chasse (militaire), médaille (décorations), bouclier (ordre public), urne (élections), mégaphone (propagande), porte pour un changement de pièce, panneau pour une ville ou une province… Survole l’icône pour voir son nom. Une action non reconnue n’a pas d’icône.  
-  Les icônes viennent de Font Awesome, déjà chargé par le site. Quand il n’a pas la bonne, le script la dessine (révérence, grappe de la débauche) ou la reprend d’un jeu d’icônes libre (voir **Crédits des icônes** plus bas).
+  Une colonne discrète, entre la date et l’action, affiche une icône : bulle pour dire ou chuchoter, poignée de main, chopes qui trinquent pour une tournée, verre adapté à la boisson, caisse enregistreuse pour une vente, train, bateau ou avion pour un voyage, porte qui résonne quand on y frappe, professeur au tableau et toque pour produire ou suivre un stage, sonnette de service pour une chambre à l’auberge, puce pour un implant, lit pour dormir, œil barré pour se cacher ou semer une fausse piste, masque pour un vol, trophée pour un combat gagné, baguette pour un sort, bouclier pour la police, face du dé lancé, objet avec lequel tu as joué (guitare, nounours, cartes… cheval à bascule pour les autres jouets), étoile pour un objet personnalisé, téléphone pour un appel, personne qui monte pour le recours à un employé, balance pour une plainte, champignon atomique pour une explosion nucléaire, ADN pour la recherche, tambour pour l’entrain au travail, peau tendue pour dépecer, hache dans la souche pour arracher ou planter un arbre, et pour les postes officiels : carte d’identité (naturalisation), balance (justice), billet (finances publiques), sac avec % (impôts et taxes), drapeau (diplomatie), avion de chasse (militaire), médaille (décorations), bouclier (ordre public), urne (élections), mégaphone (propagande), porte pour un changement de pièce, panneau pour une ville ou une province… Dès qu’une action te fait rechercher par la police, c’est un gyrophare qui s’affiche, quelle que soit l’action. Survole l’icône pour voir son nom. Une action non reconnue n’a pas d’icône.  
+  Les icônes viennent de Font Awesome, déjà chargé par le site. Quand il n’a pas la bonne, le script la dessine (révérence, grappe de la débauche, porte où l’on frappe) ou la reprend d’un jeu d’icônes libre (voir **Crédits des icônes** plus bas).
 
 - 👤 **Onglet Seulement moi**  
   Ajouté entre « Rapport » et « Combats », avec son icône. Il garde les entrées qui citent ton personnage dans l’action ou le texte, et celles écrites à la 2ᵉ personne (« vous », « votre », « vos ») ailleurs que dans une réplique.  
@@ -76,7 +76,7 @@ Une entrée sans texte ni détails n’est pas modifiée.
 
 - Les règles de découpage viennent de captures d’écran et d’une page du rapport : tous les types d’évènements n’ont pas été vus.
 - Comptent comme changements de pièces : « entré dans… », « sorti du… » et « allé à l’extérieur », pour toi ou pour le chef de ton groupe, sauf si la ligne parle d’un bâtiment, d’une ville ou d’une province. Ce sont les seules formes vues jusqu’ici. Les déplacements des autres restent affichés.
-- Les icônes sont choisies d’après le premier verbe reconnu dans l’action (« a dit », « a serré la main », « a fouillé »…) : un type d’action jamais vu n’en a pas, et une tournure inhabituelle peut tromper le script. Pour une partie des ordres (prier, soigner, donner, ligoter, pêcher, boire une potion, recevoir un appel, voyager, jouer avec un autre objet que la guitare, toutes les prérogatives sauf la naturalisation…), la tournure a été déduite de la [liste des ordres](http://www.kraland.org/regles/ordres) sans avoir été vue dans un rapport. Seuls sont gardés les types qui correspondent à un ordre des [règles](http://www.kraland.org/regles) ou à une ligne vue dans un rapport.
+- Les icônes sont choisies d’après le premier verbe reconnu dans l’action (« a dit », « a serré la main », « a fouillé »…) : un type d’action jamais vu n’en a pas, et une tournure inhabituelle peut tromper le script. Pour une partie des ordres (prier, soigner, donner, ligoter, pêcher, boire une potion, recevoir un appel, voyager, jouer avec un autre objet que la guitare, toutes les prérogatives sauf la naturalisation, poser un implant, vendre, planter un arbre…), la tournure a été déduite de la [liste des ordres](http://www.kraland.org/regles/ordres) sans avoir été vue dans un rapport. Seuls sont gardés les types qui correspondent à un ordre des [règles](http://www.kraland.org/regles) ou à une ligne vue dans un rapport.
 - Le filtre reconnaît des mots, pas le sens. Un surnom, un prénom seul ou « les occupants du commerce » ne sont pas reconnus, et « rendez-vous » compte comme « vous ».
 - Comme le script est actif sur tout le site, un autre tableau `table-condensed` dont les lignes commencent par une date `jj/mm (hh:mm)` serait replié lui aussi.
 
@@ -124,12 +124,13 @@ npm test
 Les icônes que Font Awesome 5.6.3 (la version chargée par le site) n’a pas sont intégrées au script en SVG, à la couleur du texte :
 
 - **Lèvres** (bisou) : émoji 💋 de [Noto Emoji](https://github.com/googlefonts/noto-emoji), Google, licence [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0), passé en une seule couleur.
-- **Verre, appel passé, appel reçu, étoile barrée, sac à dos, menottes, bague, cartes, nounours, sac avec %, personne qui monte** : [Material Design Icons](https://pictogrammers.com/library/mdi/), Pictogrammers, licence [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0).
-- **Sachet de thé, épée** : [Phosphor Icons](https://phosphoricons.com), licence [MIT](https://github.com/phosphor-icons/core/blob/main/LICENSE).
+- **Verre, appel passé, appel reçu, étoile barrée, sac à dos, menottes, bague, cartes, nounours, sac avec %, personne qui monte, puce** : [Material Design Icons](https://pictogrammers.com/library/mdi/), Pictogrammers, licence [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+- **Sachet de thé, épée, gyrophare** : [Phosphor Icons](https://phosphoricons.com), licence [MIT](https://github.com/phosphor-icons/core/blob/main/LICENSE).
 - **Fiole** (potion), **cheval à bascule** : [Tabler Icons](https://tabler.io/icons), licence [MIT](https://github.com/tabler/tabler-icons/blob/main/LICENSE).
-- **Tonneau, bouteille, tambour, canard en plastique, bille, bûcher, jambes** : [game-icons.net](https://game-icons.net), par Delapouite, licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- **Tonneau, bouteille, tambour, canard en plastique, bille, bûcher, jambes, peau tendue** : [game-icons.net](https://game-icons.net), par Delapouite, licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- **Champignon atomique, hache dans la souche** : [game-icons.net](https://game-icons.net), par Lorc, licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 - **Chopes qui trinquent** (tournée) : deux chopes de [Font Awesome Free](https://fontawesome.com/license/free), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), inclinées et rapprochées.
-- **Révérence, grappe de raisin** : dessinées pour ce script, sous sa licence.
+- **Révérence, grappe de raisin, porte où l’on frappe** : dessinées pour ce script, sous sa licence.
 
 ---
 

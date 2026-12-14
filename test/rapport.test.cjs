@@ -52,7 +52,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   await page.addScriptTag({ path: SCRIPT });
 
   await test('aucun texte perdu ni dupliqué', async () => {
-    const after = await page.$$eval('tr', (rows) => rows.map((r) => {
+    // Les en-têtes de jour sont ajoutés par le script
+    const after = await page.$$eval('tr:not(.krr-jour)', (rows) => rows.map((r) => {
       const clone = r.cells[r.cells.length - 1].cloneNode(true);
       clone.querySelectorAll('.krr-bar, .krr-compte').forEach((n) => n.remove());
       return [r.id, clone.textContent];
@@ -583,7 +584,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   await test('icônes : une colonne entre la date et l\'action, en-tête compris', async () => {
     assert.deepEqual(await page.$$eval('#r-head > *', (cs) => cs.map((c) => c.tagName + (c.className ? '.' + c.className : ''))),
       ['TH', 'TH.krr-icone', 'TH']);
-    assert.deepEqual(await page.$$eval('#r-tournee > td', (cs) => cs.map((c) => c.className)), ['', 'krr-icone', '']);
+    assert.deepEqual(await page.$$eval('#r-tournee > td', (cs) => cs.map((c) => c.className)), ['krr-date', 'krr-icone', '']);
     assert.equal(await page.$eval('#r-tournee .krr-icone', (c) => c.title), 'Tournée');
   });
 
@@ -910,6 +911,110 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await p.$$eval('#r-copie > .krr-icone', (cs) => cs.length), 1, 'une seule case');
     await p.$eval('#r-copie td:last-child', (td) => { td.textContent = 'Pépin Lefort a mangé un Ragoût.'; });
     await p.waitForFunction(() => !!document.querySelector('#r-copie .krr-icone .fa-utensils'));
+    await p.close();
+  });
+
+  // Lignes de plusieurs jours, ajoutées à la fin du rapport de test
+  const layoutRows = () => {
+    const table = document.getElementById('r-tournee').closest('table');
+    const pct = '<span data-toggle="tooltip" class="text-primary" title="40/75%"><i class="fas fa-percentage"></i></span>';
+    [
+      ['m-extrait', '09/12 (22:13)', 'Vous avez extrait 10 Pierres (et payé 50 Co d\'impôts).'],
+      ['m-arrivee', '09/12 (22:13)', 'Vous êtes entré dans le bâtiment Petite Briqueterie « Brique à brique ».'],
+      ['m-depart', '09/12 (22:13)', 'Vous êtes sorti du bâtiment Carrière « Le Caillou Mauve ».'],
+      ['m-echec', '09/12 (22:12) ' + pct, 'Vous n\'avez pas réussi à donner de l\'entrain au travail dans le bâtiment Carrière « Le Caillou Mauve ».'],
+      ['m-arrivee2', '09/12 (22:05)', 'Vous êtes entré dans le bâtiment Hôtel de Ville.'],
+      ['m-depart2', '09/12 (21:50)', 'Vous êtes sorti du bâtiment Hôtel « Le Lapin Doré ».'],
+      ['m-veille', '08/12 (23:40)', 'Vous avez dormi.'],
+      ['m-bureau', '07/12 (10:00)', 'Vous êtes entré dans le bureau.'],
+    ].forEach(([id, date, text]) => {
+      const tr = document.createElement('tr');
+      tr.id = id;
+      tr.innerHTML = '<td>' + date + '</td><td></td>';
+      tr.cells[1].textContent = text;
+      table.append(tr);
+    });
+  };
+  const DAY_NAMES = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+  const weekday = (day, month) => {
+    const now = new Date();
+    let d = new Date(now.getFullYear(), month - 1, day);
+    if (d > new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2)) d = new Date(now.getFullYear() - 1, month - 1, day);
+    return DAY_NAMES[d.getDay()];
+  };
+
+  await test('jour en en-tête, heure seule dans la colonne', async () => {
+    const p = await openPage(layoutRows);
+    assert.deepEqual(await p.$$eval('tr.krr-jour', (hs) => hs.map((h) => h.textContent)),
+      [[10, 12], [9, 12], [8, 12], [7, 12]].map(([d, m]) => weekday(d, m) + ' ' + String(d).padStart(2, '0') + '/' + m));
+    assert.equal(await p.$eval('#r-tournee', (r) => r.previousElementSibling.className), 'krr-jour');
+    assert.equal(await p.$eval('#m-extrait', (r) => r.previousElementSibling.dataset.krrJour), '09/12');
+    assert.equal(await p.$eval('tr.krr-jour td', (td) => td.colSpan), 3);
+    assert.equal(await p.$eval('#r-head th', (th) => th.textContent), 'Heure');
+    // Seule l'heure se voit, le texte de la cellule ne change pas
+    assert.equal(await p.$eval('#r-tournee td', (td) => td.innerText.trim()), '18:27');
+    assert.equal(await p.$eval('#r-tournee td', (td) => td.textContent.trim()), '10/12 (18:27)');
+    // Heure en retrait quand elle répète celle du dessus
+    const muted = (id) => p.$eval('#' + id + ' .krr-heure', (s) => s.classList.contains('krr-meme'));
+    assert.equal(await muted('r-entree'), false);
+    assert.equal(await muted('r-exterieur'), true);
+    assert.equal(await muted('r-batiment-sortie'), false);
+    await p.close();
+  });
+
+  await test('impôts en retrait, % rouge si l\'action a échoué', async () => {
+    const p = await openPage(layoutRows);
+    assert.deepEqual(await p.$$eval('#m-extrait .krr-fisc', (ss) => ss.map((s) => s.textContent)), ['(et payé 50 Co d\'impôts)']);
+    assert.equal(await p.$$eval('#r-courte .krr-fisc', (ss) => ss.length), 0, 'parenthèse sans impôts');
+    assert.equal(await p.$eval('#m-echec .fa-percentage', (i) => getComputedStyle(i).color), 'rgb(217, 83, 79)');
+    assert.equal(await p.$eval('#r-oeuvre .fa-percentage', (i) => i.parentElement.classList.contains('krr-echec')), false);
+    await p.close();
+  });
+
+  await test('trajet : sortie puis entrée dans un bâtiment à la même minute, une seule ligne', async () => {
+    const p = await openPage(layoutRows);
+    assert.equal(await p.$eval('#m-arrivee td:last-child', (td) => getComputedStyle(td, '::before').content),
+      '"Carrière « Le Caillou Mauve » → Petite Briqueterie « Brique à brique »"');
+    assert.equal(await isShown(p, '#m-depart'), false);
+    assert.equal(await isShown(p, '#m-arrivee .krr-trajet-texte'), false);
+    assert.equal(await p.$eval('#m-arrivee td:last-child', (td) => td.title),
+      'Vous êtes sorti du bâtiment Carrière « Le Caillou Mauve ».\nVous êtes entré dans le bâtiment Petite Briqueterie « Brique à brique ».');
+    assert.equal(await p.$eval('#m-arrivee td:last-child', (td) => td.textContent),
+      'Vous êtes entré dans le bâtiment Petite Briqueterie « Brique à brique ».');
+    // Un quart d'heure d'écart, ou l'entrée avant la sortie : deux lignes
+    for (const id of ['m-arrivee2', 'm-depart2', 'r-batiment-sortie', 'r-batiment-entree']) {
+      assert.equal(await isShown(p, '#' + id), true, id);
+      assert.equal(await p.$eval('#' + id + ' td:last-child', (td) => td.classList.contains('krr-trajet')), false, id);
+    }
+    // Ligne ajoutée après coup (page suivante) : le trajet se forme aussi
+    await p.evaluate(() => {
+      const table = document.getElementById('r-tournee').closest('table');
+      for (const [id, date, text] of [['m-gare', '06/12 (10:01)', 'Vous êtes entrée dans le bâtiment Gare.'],
+        ['m-biblio', '06/12 (10:00)', 'Vous êtes sortie du bâtiment Bibliothèque.']]) {
+        const tr = document.createElement('tr');
+        tr.id = id;
+        tr.innerHTML = '<td>' + date + '</td><td></td>';
+        tr.cells[1].textContent = text;
+        table.append(tr);
+      }
+    });
+    await p.waitForFunction(() => document.querySelector('#m-gare td:last-child').dataset.krrTrajet === 'Bibliothèque → Gare');
+    assert.equal(await isShown(p, '#m-biblio'), false);
+    assert.equal(await p.$$eval('tr.krr-jour', (hs) => hs.filter((h) => h.dataset.krrJour === '06/12').length), 1);
+    await p.close();
+  });
+
+  await test('filtres : un jour entièrement masqué perd son en-tête', async () => {
+    const p = await openPage(layoutRows);
+    const header = (key) => p.$eval(`tr.krr-jour[data-krr-jour="${key}"]`, (h) => getComputedStyle(h).display !== 'none');
+    assert.equal(await header('07/12'), true);
+    await p.click('.krr-moves');
+    assert.equal(await header('07/12'), false, 'que des changements de pièces');
+    assert.equal(await header('08/12'), true);
+    // La ligne du dessus est masquée : l'heure n'est plus en retrait
+    assert.equal(await p.$eval('#r-batiment-sortie .krr-heure', (s) => s.classList.contains('krr-meme')), false);
+    await p.click('.krr-moves');
+    assert.equal(await header('07/12'), true);
     await p.close();
   });
 

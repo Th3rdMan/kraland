@@ -1,6 +1,6 @@
 # 🧹 Kraland – Rapport épuré
 
-![Version](https://img.shields.io/badge/Version-1.6.16-blue)
+![Version](https://img.shields.io/badge/Version-1.7.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -31,6 +31,12 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
   Si tu n’apparais que dans les effets (la tournée d’un autre), l’entrée reste mais n’affiche que ta ligne d’effet et le bilan.  
   Figurer dans une longue liste de noms (les spectateurs du spectacle d’un autre) ne suffit pas.  
   Le nom est lu dans le menu déroulant des personnages. « Rapport » réaffiche tout, et le choix est mémorisé.
+
+- 📅 **Lecture par jour**  
+  Le jour passe en en-tête (« Lundi 14/12 ») et chaque ligne ne garde que l’heure, grisée quand elle répète celle du dessus. Les parenthèses d’impôts (« (et payé 50 Co d’impôts) ») sont en retrait, et le % de chance affiché par le site passe en rouge quand l’action a échoué.
+
+- 🧭 **Trajets en une ligne**  
+  Quand tu sors d’un bâtiment et entres dans un autre à la même minute, les deux lignes n’en font plus qu’une : « Carrière « Le Caillou Mauve » → Petite Briqueterie ». Le texte d’origine s’affiche au survol.
 
 - 🚪 **Masquer les changements de pièces**  
   Un bouton cache les changements de pièces (« Vous êtes entré dans le bureau. », « Vous êtes allé à l’extérieur. »), les tiens et ceux du chef de ton groupe (« X, qui dirige votre groupe, est entrée dans le commerce. »), et affiche leur nombre.  
@@ -79,6 +85,9 @@ Une entrée sans texte ni détails n’est pas modifiée.
 - Comptent comme changements de pièces : « entré dans… », « sorti du… » et « allé à l’extérieur », pour toi ou pour le chef de ton groupe, sauf si la ligne parle d’un bâtiment, d’une ville ou d’une province. Ce sont les seules formes vues jusqu’ici. Les déplacements des autres restent affichés.
 - Les icônes sont choisies d’après le premier verbe reconnu dans l’action (« a dit », « a serré la main », « a fouillé »…) : un type d’action jamais vu n’en a pas, et une tournure inhabituelle peut tromper le script. Pour une partie des ordres (prier, soigner, donner, ligoter, pêcher, boire une potion, recevoir un appel, voyager, jouer avec un autre objet que la guitare, toutes les prérogatives sauf la naturalisation, poser un implant, vendre, planter un arbre…), la tournure a été déduite de la [liste des ordres](http://www.kraland.org/regles/ordres) sans avoir été vue dans un rapport. Seuls sont gardés les types qui correspondent à un ordre des [règles](http://www.kraland.org/regles) ou à une ligne vue dans un rapport.
 - Le filtre reconnaît des mots, pas le sens. Un surnom, un prénom seul ou « les occupants du commerce » ne sont pas reconnus, et « rendez-vous » compte comme « vous ».
+- Le rapport ne donne pas l’année : le jour de la semaine suppose l’année en cours, ou la précédente si la date tombe plus tard qu’après-demain.
+- Un échec est reconnu à sa tournure (« n’avez pas réussi », « bafouillé », « tenté de »…) : une autre formulation laisse le % dans sa couleur.
+- Seuls tes trajets sont regroupés (« Vous êtes sorti du bâtiment… » puis « Vous êtes entré dans le bâtiment… », à une minute près) ; ceux du chef de groupe restent sur deux lignes.
 - Comme le script est actif sur tout le site, un autre tableau `table-condensed` dont les lignes commencent par une date `jj/mm (hh:mm)` serait replié lui aussi.
 
 Une entrée mal découpée ou mal filtrée ? Copie son HTML (clic droit sur l’entrée → Inspecter → sur la ligne `<tr>` : Copy → Copy outerHTML) et ouvre une issue avec.

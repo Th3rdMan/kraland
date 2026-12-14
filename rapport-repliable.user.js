@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.6.16
+// @version      1.7.0
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -43,6 +43,12 @@
   // Entrer dans un bâtiment, une ville ou une province, ou en sortir, ça se garde :
   // on veut savoir où on est
   const PLACE_RE = /(^|[^\p{L}])(bâtiment|ville|province)(?!\p{L})/iu;
+  // Trajet : « sorti du bâtiment A » (plus bas, donc avant) puis « entré dans le bâtiment B »
+  const TRIP_IN_RE = /^vous\s+êtes\s+entrée?s?\s+dans\s+le\s+bâtiment\s+(.+?)\.?$/iu;
+  const TRIP_OUT_RE = /^vous\s+êtes\s+sortie?s?\s+du\s+bâtiment\s+(.+?)\.?$/iu;
+  // « (et payé 0 Co d'impôts) », « (-100 Co d'impôts sur la vente) » : en retrait
+  const TAX_RE = /\([^()]*imp[ôo]ts?[^()]*\)/u;
+  const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
   // Icône selon le type d'action : Font Awesome (déjà chargé par le site) ou SVG_ICONS plus bas.
   // C'est le premier mot-clé trouvé dans l'action qui compte :
   // "Vous avez dormi. ... vous percevez ces mots" -> dormir. À égalité, la première règle gagne.
@@ -101,6 +107,8 @@
   // « Vous êtes à présent recherché(e) par la police… » passe avant tout le reste
   const WANTED_RE = word('(êtes|est)\\s+(à\\s+présent|désormais|maintenant)\\s+recherchée?s?');
   const WANTED_ICON = ['gyrophare', 'Recherché par la police'];
+  // Action ratée : le % de chance affiché par le site passe en rouge
+  const FAIL_RE = word('n[\'’](avez|a)\\s+pas\\s+réussi|bafouill\\p{L}*|tentée?s?(?=\\s+d[\'’e])|échou\\p{L}*|ratée?s?');
   // [icône (ou fonction qui la choisit d'après la suite du texte), titre, mots-clés]
   const ICON_RULES = [
     // Chute d'enclume au Valégro : la règle part du début de la phrase, pour passer
@@ -348,7 +356,7 @@
       }
       if (tabs) classify(row);
     }
-    if (tabs) padTables();
+    if (tabs) { padTables(); layout(); }
     // Sur le rapport, la barre sert aussi s'il n'y a rien à replier (que des changements de pièces)
     const anchor = document.querySelector('tr[data-krr="1"]') || (tabs && document.querySelector('tr[data-krr-moi]'));
     if (anchor) ensureGlobalBar(anchor.closest('table'));
@@ -367,6 +375,9 @@
       row.toggleAttribute('data-krr-deplacement',
         row.dataset.krr !== '1' && isMove(cell.textContent.replace(/\s+/g, ' ').trim()));
       setIcon(row, cell);
+      splitDate(row.cells[0]);
+      muteTaxes(cell);
+      markFailure(row, cell);
     } else {
       delete row.dataset.krrMoi;
       row.removeAttribute('data-krr-deplacement');
@@ -422,9 +433,7 @@
 
   // Texte de l'action seule : sans les boutons, les panneaux repliés ni les répliques « ... »
   function actionIcon(cell) {
-    const clone = cell.cloneNode(true);
-    clone.querySelectorAll('.krr-bar, .krr-panel').forEach((n) => n.remove());
-    const text = withoutQuotes(clone.textContent).replace(/\s+/g, ' ').trim();
+    const text = actionText(cell);
     // Quelle que soit l'action, si elle vous fait rechercher, c'est la police qui compte
     if (WANTED_RE.test(text)) return WANTED_ICON;
     let best = null;
@@ -438,6 +447,180 @@
     return [typeof best.icon === 'function' ? best.icon(text.slice(best.at)) : best.icon, best.title];
   }
 
+  function actionText(cell) {
+    const clone = cell.cloneNode(true);
+    clone.querySelectorAll('.krr-bar, .krr-panel').forEach((n) => n.remove());
+    return withoutQuotes(clone.textContent).replace(/\s+/g, ' ').trim();
+  }
+
+  // « 14/12 (22:13) » : seule l'heure reste affichée, le jour passe en en-tête.
+  // Le texte complet reste dans la cellule (masqué) : c'est lui qui fait reconnaître la ligne.
+  function splitDate(cell) {
+    if (cell.querySelector('.krr-heure')) return;
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.data.trim()) continue;
+      const m = node.data.match(/^(\s*\d{1,2}\/\d{1,2}\s*\()(\d{1,2}[:h]\d{2})(\))/);
+      if (!m) return;
+      const part = (className, text) => {
+        const span = el('span', className);
+        span.textContent = text;
+        return span;
+      };
+      node.before(part('krr-jour-cache', m[1]), part('krr-heure', m[2]), part('krr-jour-cache', m[3]));
+      cell.classList.add('krr-date');
+      node.data = node.data.slice(m[0].length);
+      if (!node.data) node.remove();
+      return;
+    }
+  }
+
+  function muteTaxes(cell) {
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!isInside(node.parentElement, '.krr-fisc, .krr-bar, .krr-panel, blockquote', cell)) nodes.push(node);
+    }
+    for (let node of nodes) {
+      let m;
+      while ((m = TAX_RE.exec(node.data))) {
+        const tax = node.splitText(m.index);
+        node = tax.splitText(m[0].length);
+        const span = el('span', 'krr-fisc');
+        tax.replaceWith(span);
+        span.appendChild(tax);
+      }
+    }
+  }
+
+  function markFailure(row, cell) {
+    const pct = row.cells[0].querySelector('.fa-percentage');
+    if (!pct) return;
+    const target = pct.parentElement !== row.cells[0] ? pct.parentElement : pct;
+    target.classList.toggle('krr-echec', FAIL_RE.test(actionText(cell)));
+  }
+
+  // Jour en en-tête, trajets fusionnés, heures répétées en retrait.
+  // Nos ajouts relancent l'observateur : on ne touche au DOM que si quelque chose change.
+  function layout() {
+    const tables = new Set([...document.querySelectorAll('tr[data-krr-moi]')].map((r) => r.closest('table')));
+    for (const table of tables) {
+      const rows = [...table.rows].filter((r) => r.hasAttribute('data-krr-moi'));
+      mergeTrips(rows);
+      dayHeaders(table, rows);
+      const th = table.rows[0] && table.rows[0].cells[0];
+      if (th && th.tagName === 'TH' && th.textContent.trim() === 'Date') th.textContent = 'Heure';
+    }
+    refreshDays();
+  }
+
+  function dateOf(row) {
+    const m = row.cells[0].textContent.match(/(\d{1,2})\/(\d{1,2})\s*\((\d{1,2})[:h](\d{2})\)/);
+    if (!m) return null;
+    return { day: +m[1], month: +m[2], key: m[1].padStart(2, '0') + '/' + m[2].padStart(2, '0'), minutes: +m[3] * 60 + +m[4] };
+  }
+
+  // Le rapport ne donne pas l'année : une date plus tard qu'après-demain est de l'an dernier
+  function dayLabel(date) {
+    const now = new Date();
+    const limit = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
+    let when = new Date(now.getFullYear(), date.month - 1, date.day);
+    if (when > limit) when = new Date(now.getFullYear() - 1, date.month - 1, date.day);
+    return DAYS[when.getDay()] + ' ' + date.key;
+  }
+
+  // « sorti du bâtiment A » puis « entré dans le bâtiment B » à la même minute (ou presque) :
+  // une seule ligne « A → B ». La sortie est masquée, le texte d'origine reste au survol.
+  function mergeTrips(rows) {
+    const plain = (row) => row.dataset.krr === '1' ? '' : lastCell(row).textContent.replace(/\s+/g, ' ').trim();
+    const pairs = new Map();
+    for (let i = 0; i + 1 < rows.length; i++) {
+      const to = plain(rows[i]).match(TRIP_IN_RE);
+      const from = to && plain(rows[i + 1]).match(TRIP_OUT_RE);
+      const a = from && dateOf(rows[i]);
+      const d = a && dateOf(rows[i + 1]);
+      if (!d || a.key !== d.key || Math.abs(a.minutes - d.minutes) > 1) continue;
+      pairs.set(rows[i], { departure: rows[i + 1], label: from[1] + ' → ' + to[1] });
+      i++;
+    }
+    const departures = new Set([...pairs.values()].map((p) => p.departure));
+    for (const row of rows) {
+      const cell = lastCell(row);
+      const pair = pairs.get(row);
+      if (row.hasAttribute('data-krr-trajet-masque') && !departures.has(row)) row.removeAttribute('data-krr-trajet-masque');
+      if (!pair) {
+        if (cell.classList.contains('krr-trajet')) {
+          const original = cell.querySelector(':scope > .krr-trajet-texte');
+          if (original) original.replaceWith(...original.childNodes);
+          cell.classList.remove('krr-trajet');
+          delete cell.dataset.krrTrajet;
+          cell.removeAttribute('title');
+        }
+        continue;
+      }
+      if (!cell.querySelector(':scope > .krr-trajet-texte')) {
+        const original = el('span', 'krr-trajet-texte');
+        original.append(...cell.childNodes);
+        cell.appendChild(original);
+      }
+      cell.classList.add('krr-trajet');
+      if (cell.dataset.krrTrajet !== pair.label) cell.dataset.krrTrajet = pair.label;
+      cell.title = plain(pair.departure) + '\n' + plain(row);
+      if (!pair.departure.hasAttribute('data-krr-trajet-masque')) pair.departure.setAttribute('data-krr-trajet-masque', '');
+    }
+  }
+
+  function dayHeaders(table, rows) {
+    const wanted = new Set();
+    let previous = null;
+    for (const row of rows) {
+      const date = dateOf(row);
+      if (!date) continue;
+      if (!previous || date.key !== previous.key) {
+        let header = row.previousElementSibling;
+        if (!header || !header.classList.contains('krr-jour') || header.dataset.krrJour !== date.key) {
+          header = el('tr', 'krr-jour');
+          header.dataset.krrJour = date.key;
+          header.dataset.krrCase = '1';
+          const td = document.createElement('td');
+          td.textContent = dayLabel(date);
+          header.appendChild(td);
+          row.before(header);
+        }
+        if (header.cells[0].colSpan !== row.cells.length) header.cells[0].colSpan = row.cells.length;
+        wanted.add(header);
+      }
+      previous = date;
+    }
+    table.querySelectorAll('tr.krr-jour').forEach((header) => { if (!wanted.has(header)) header.remove(); });
+  }
+
+  // Selon les filtres : en-tête masqué si toute sa journée l'est, heure en retrait si elle répète la précédente
+  function refreshDays() {
+    for (const header of document.querySelectorAll('tr.krr-jour')) {
+      let any = false;
+      let previous = null;
+      for (let row = header.nextElementSibling; row && !row.classList.contains('krr-jour'); row = row.nextElementSibling) {
+        if (!row.hasAttribute('data-krr-moi') || !isShown(row)) continue;
+        any = true;
+        const time = row.cells[0].querySelector('.krr-heure');
+        if (time) time.classList.toggle('krr-meme', previous === time.textContent);
+        previous = time ? time.textContent : null;
+      }
+      header.hidden = !any;
+    }
+  }
+
+  function isShown(row) {
+    return !row.hasAttribute('data-krr-trajet-masque')
+      && !(hideMoves && row.hasAttribute('data-krr-deplacement'))
+      && !(onlyMe && row.dataset.krrMoi === '0');
+  }
+
+  function lastCell(row) {
+    return row.cells[row.cells.length - 1];
+  }
+
   function isMove(text) {
     return MOVE_RE.test(text) && !PLACE_RE.test(text);
   }
@@ -448,7 +631,7 @@
 
   function isOwnUi(node) {
     const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
-    return !!(element && element.closest('.krr-bar, .krr-global, .krr-moi-tab, .krr-vide, .krr-icone'));
+    return !!(element && element.closest('.krr-bar, .krr-global, .krr-moi-tab, .krr-vide, .krr-icone, .krr-jour'));
   }
 
   function isEventRow(row) {
@@ -915,6 +1098,7 @@
       const rapportLink = tabs.rapport.querySelector('a');
       if (rapportLink) rapportLink.classList.toggle('active', !onlyMe && tabs.activeLink);
     }
+    if (tabs) refreshDays();
     labelMoves();
     updateNotice();
   }
@@ -924,8 +1108,7 @@
     let notice = document.querySelector('.krr-vide');
     const rows = [...document.querySelectorAll('tr[data-krr-moi]')];
     const moves = rows.filter((r) => r.hasAttribute('data-krr-deplacement'));
-    const shown = (r) => !(hideMoves && moves.includes(r)) && !(onlyMe && r.dataset.krrMoi === '0');
-    if (!rows.length || rows.some(shown)) {
+    if (!rows.length || rows.some(isShown)) {
       if (notice) notice.hidden = true;
       return;
     }
@@ -1037,6 +1220,17 @@
       table tr > .krr-icone .fa { font-size: 117%; }
       table tr > .krr-icone .krr-svg { font-size: 130%; vertical-align: -.15em; }
       .krr-vide { margin: .4em 0; font-style: italic; opacity: .8; }
+      /* Jour en en-tête, heure seule (en retrait si elle répète la précédente) */
+      .krr-jour-cache { display: none; }
+      .krr-date { white-space: nowrap; }
+      .krr-heure.krr-meme { opacity: .35; }
+      tr.krr-jour > td { font-weight: bold; padding-top: .8em; }
+      tr.krr-jour[hidden] { display: none; }
+      .krr-fisc { opacity: .55; font-size: 90%; }
+      .krr-echec, .krr-echec .fa-percentage { color: #d9534f !important; }
+      td.krr-trajet > .krr-trajet-texte { display: none; }
+      td.krr-trajet::before { content: attr(data-krr-trajet); }
+      tr[data-krr-trajet-masque] { display: none; }
       .krr-global { display: flex; flex-wrap: wrap; gap: .4em; margin: .4em 0; }
 
       /* Site sans Bootstrap */

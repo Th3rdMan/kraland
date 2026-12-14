@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.7.0
+// @version      1.7.1
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -107,7 +107,7 @@
   // « Vous êtes à présent recherché(e) par la police… » passe avant tout le reste
   const WANTED_RE = word('(êtes|est)\\s+(à\\s+présent|désormais|maintenant)\\s+recherchée?s?');
   const WANTED_ICON = ['gyrophare', 'Recherché par la police'];
-  // Action ratée : le % de chance affiché par le site passe en rouge
+  // % de chance affiché par le site : rouge si l'action a raté, vert sinon
   const FAIL_RE = word('n[\'’](avez|a)\\s+pas\\s+réussi|bafouill\\p{L}*|tentée?s?(?=\\s+d[\'’e])|échou\\p{L}*|ratée?s?');
   // [icône (ou fonction qui la choisit d'après la suite du texte), titre, mots-clés]
   const ICON_RULES = [
@@ -377,7 +377,7 @@
       setIcon(row, cell);
       splitDate(row.cells[0]);
       muteTaxes(cell);
-      markFailure(row, cell);
+      markOutcome(row, cell);
     } else {
       delete row.dataset.krrMoi;
       row.removeAttribute('data-krr-deplacement');
@@ -493,11 +493,13 @@
     }
   }
 
-  function markFailure(row, cell) {
+  function markOutcome(row, cell) {
     const pct = row.cells[0].querySelector('.fa-percentage');
     if (!pct) return;
     const target = pct.parentElement !== row.cells[0] ? pct.parentElement : pct;
-    target.classList.toggle('krr-echec', FAIL_RE.test(actionText(cell)));
+    const failed = FAIL_RE.test(actionText(cell));
+    target.classList.toggle('krr-echec', failed);
+    target.classList.toggle('krr-reussite', !failed);
   }
 
   // Jour en en-tête, trajets fusionnés, heures répétées en retrait.
@@ -509,7 +511,10 @@
       mergeTrips(rows);
       dayHeaders(table, rows);
       const th = table.rows[0] && table.rows[0].cells[0];
-      if (th && th.tagName === 'TH' && th.textContent.trim() === 'Date') th.textContent = 'Heure';
+      if (th && th.tagName === 'TH') {
+        th.classList.add('krr-col-heure');
+        if (th.textContent.trim() === 'Date') th.textContent = 'Heure';
+      }
     }
     refreshDays();
   }
@@ -1222,12 +1227,15 @@
       .krr-vide { margin: .4em 0; font-style: italic; opacity: .8; }
       /* Jour en en-tête, heure seule (en retrait si elle répète la précédente) */
       .krr-jour-cache { display: none; }
-      .krr-date { white-space: nowrap; }
+      /* Colonne Heure à la largeur de son contenu, quoi que demande la page */
+      table tr > td.krr-date, table tr > th.krr-col-heure { width: 1% !important; white-space: nowrap; }
       .krr-heure.krr-meme { opacity: .35; }
       tr.krr-jour > td { font-weight: bold; padding-top: .8em; }
       tr.krr-jour[hidden] { display: none; }
       .krr-fisc { opacity: .55; font-size: 90%; }
       .krr-echec, .krr-echec .fa-percentage { color: #d9534f !important; }
+      .krr-reussite, .krr-reussite .fa-percentage { color: #5f9e6e !important; }
+      td.krr-date .fa-percentage { margin-left: .3em; }
       td.krr-trajet > .krr-trajet-texte { display: none; }
       td.krr-trajet::before { content: attr(data-krr-trajet); }
       tr[data-krr-trajet-masque] { display: none; }

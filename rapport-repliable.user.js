@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.7.2
+// @version      1.7.3
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -108,7 +108,11 @@
   const WANTED_RE = word('(êtes|est)\\s+(à\\s+présent|désormais|maintenant)\\s+recherchée?s?');
   const WANTED_ICON = ['gyrophare', 'Recherché par la police'];
   // % de chance affiché par le site : rouge si l'action a raté, vert sinon
-  const FAIL_RE = word('n[\'’](avez|a)\\s+pas\\s+réussi|bafouill\\p{L}*|tentée?s?(?=\\s+d[\'’e])|échou\\p{L}*|ratée?s?');
+  // « 13/38% » dans l'infobulle : jet puis chance, réussi si le jet ne dépasse pas la chance
+  const ROLL_RE = /^\s*(\d+)\s*\/\s*(\d+)\s*%/;
+  // Sans jet lisible, on se fie à la formulation
+  const FAIL_RE = word('n[\'’](avez|a)\\s+pas\\s+réussi|bafouill\\p{L}*|tentée?s?(?=\\s+d[\'’e])|échou\\p{L}*|ratée?s?'
+    + '|personne\\s+ne\\s+semble\\s+avoir');
   // [icône (ou fonction qui la choisit d'après la suite du texte), titre, mots-clés]
   const ICON_RULES = [
     // Chute d'enclume au Valégro : la règle part du début de la phrase, pour passer
@@ -147,13 +151,17 @@
     ['link', 'Capture', word('ligoté|ligotée|capturé|capturée')],
     ['unlink', 'Se délier', word('déliée?s?|délier')],
     ['running', 'Fuite', word('fui|fuir|enfui|enfuie')],
-    ['medkit', 'Soins', word('soigné|soignée|soigner|soins|diagnostiqué')],
+    ['medkit', 'Soins', word('soigné|soignée|soigner|soins|diagnostiqu\\p{L}*')],
     // Seulement « rendu à la police » : « Vous vous êtes rendu à… » peut vouloir dire y aller
     ['menottes', 'Reddition', word('rendue?s?\\s+(à\\s+la\\s+police|à\\s+la\\s+milice|aux\\s+(policiers|miliciens))')],
     ['peau', 'Dépeçage', word('dépecée?s?|dépecer|dépeçages?')],
     // Ordre « Arracher Arbre/Fleurs/Route », et planter un arbre
     ['souche-hache', 'Arracher ou planter', word('(arrach\\p{L}*|plant\\p{L}*)(?=\\s+(une?|des|la|le|les|\\d+)\\s+(arbres?|fleurs?|routes?)(?!\\p{L}))')],
     ['user-shield', 'Police', word('police|policiers?|policières?|milice|miliciens?|prison|emprisonnée?s?')],
+    // Ordre Localisation à l'auberge : « Un ivrogne vous répond « … » », ou personne ne sait rien
+    ['search-location', 'Localisation', word('(un|une)(?=(\\s+\\p{L}+){1,3}\\s+vous\\s+répond[\\s.:]*$)'
+      + '|personne(?=\\s+ne\\s+semble\\s+avoir\\s+des\\s+renseignements)')],
+    ['hand-holding', 'Objet montré', word('montrée?s?|montrer')],
     // Pouvoir utilisé (Téléportation...) : même baguette que les sorts
     ['magic', 'Pouvoir', word('utilisée?s?(?=\\s+(le|un|son|votre)\\s+pouvoir)|téléport\\p{L}*')],
     ['magic', 'Sort', word('(le|un|du|des|ce|ces|votre|vos|son|ses)\\s+sorts?|sortilèges?|ensorcelée?s?|envoûtée?s?')],
@@ -242,6 +250,9 @@
     ['lock-open', 'Pièce ouverte', word('ouvert\\s+la\\s+pièce')],
     ['box-open', 'Ouverture d\'un colis', word('ouvert(?=\\s+(\\d+|une?)\\s)')],
     ['door-closed', 'Barricade', word('barricadée?s?|barricader')],
+    // Coffre-fort : l'ouvrir, le fermer, y mettre ou en retirer un objet
+    ['coffre-fort', 'Coffre-fort', word('(ouverte?s?|fermée?s?|mise?s?|retirée?s?|forcée?s?)(?=\\s[^.!?]*coffres?-forts?(?!\\p{L}))'
+      + '|coffres?-forts?')],
     // Objet mis ou retiré : valise pour la valise, sac à dos pour le reste
     ['suitcase', 'Valise', word('(mise?s?|retirée?s?)(?=\\s[^.!?]*\\s(dans|de)\\s+((votre|vos|son|sa|ses|un|une|le|la)\\s+)?'
       + 'valises?(?!\\p{L}))')],
@@ -282,6 +293,7 @@
     'appel-passe': ['0 0 24 24', '<path d="M4 3a1 1 0 0 0-1 1a17 17 0 0 0 17 17a1 1 0 0 0 1-1v-3.5a1 1 0 0 0-1-1c-1.25 0-2.45-.2-3.57-.57a1.02 1.02 0 0 0-1.02.24l-2.2 2.2a15.05 15.05 0 0 1-6.59-6.59l2.2-2.21a.96.96 0 0 0 .25-1A11.4 11.4 0 0 1 8.5 4a1 1 0 0 0-1-1zm11 0v1.5h3.5L13 10l1 1l5.5-5.5V9H21V3z"/>'], // Material Design Icons, Apache 2.0
     'appel-recu': ['0 0 24 24', '<path d="M4 3a1 1 0 0 0-1 1a17 17 0 0 0 17 17a1 1 0 0 0 1-1v-3.5a1 1 0 0 0-1-1c-1.25 0-2.45-.2-3.57-.57a1.02 1.02 0 0 0-1.02.24l-2.2 2.2a15.05 15.05 0 0 1-6.59-6.59l2.2-2.21a.96.96 0 0 0 .25-1A11.4 11.4 0 0 1 8.5 4a1 1 0 0 0-1-1zm15 8V9.5h-3.5L21 4l-1-1l-5.5 5.5V5H13v6z"/>'], // Material Design Icons, Apache 2.0
     'etoile-barree': ['0 0 24 24', '<path d="m20.8 22.7l-2.9-2.9l.3 1.2l-6.2-3.7L5.8 21l1.6-7L2 9.2l4.9-.4L1.1 3l1.3-1.3l19.7 19.7zM22 9.2l-7.2-.6L12 2l-2 4.8l6.9 6.9z"/>'], // Material Design Icons, Apache 2.0
+    'coffre-fort': ['0 0 24 24', '<path d="M4 4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2v1h2v-1h11v1h2v-1a2 2 0 0 0 2-2v-1h1v-2h-1V9h1V7h-1V6a2 2 0 0 0-2-2zm0 2h15v11H4zm9.5 1.5a4 4 0 0 0-4 4a4 4 0 0 0 4 4a4 4 0 0 0 4-4a4 4 0 0 0-4-4M5 9v5h2V9zm8.5.5a2 2 0 0 1 2 2a2 2 0 0 1-2 2a2 2 0 0 1-2-2a2 2 0 0 1 2-2"/>'], // Material Design Icons, Apache 2.0
     'sac-a-dos': ['0 0 24 24', '<path d="M16 5V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v1a4 4 0 0 0-4 4v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9a4 4 0 0 0-4-4m-6-1h4v1h-4zm2 5l2 2l-2 2l-2-2zm6 7H9v2H8v-2H6v-1h12z"/>'], // Material Design Icons, Apache 2.0
     'menottes': ['0 0 24 24', '<path d="M20.24 6.76c-1.84-1.85-4.59-2.23-6.82-1.17l-.96-.96a.996.996 0 0 0-1.41 0l-.08.09C10.83 3.75 10 3 9 3c-1.1 0-2 .9-2 2c0 .09 0 .18.03.26C6.42 5.61 6 6.25 6 7c0 .46.16.87.42 1.21A.97.97 0 0 0 6 9v1.35c-2.33.82-4 3.04-4 5.65c0 3.31 2.69 6 6 6s6-2.69 6-6a5.99 5.99 0 0 0-4-5.65V9a.97.97 0 0 0-.42-.79c.26-.34.42-.75.42-1.21c0-.09 0-.18-.03-.26c.18-.1.33-.24.46-.36C11.36 6.88 12 7.86 12 9v.08c.13.07.25.17.38.25c.19-.42.45-.83.79-1.16a4.01 4.01 0 0 1 5.66 0a4.01 4.01 0 0 1 0 5.66c-.8.8-1.83 1.17-2.9 1.17c.07.32.07.66.07 1s-.03.67-.07 1c1.57 0 3.12-.57 4.31-1.76a5.98 5.98 0 0 0 0-8.48M9 4c.55 0 1 .45 1 1c0 .33-.17.61-.42.79C9.22 5.31 8.65 5 8 5c0-.55.45-1 1-1M7.42 6.21c.36.48.93.79 1.58.79c0 .55-.45 1-1 1s-1-.45-1-1c0-.33.17-.61.42-.79M12 16c0 2.21-1.79 4-4 4s-4-1.79-4-4s1.79-4 4-4s4 1.79 4 4"/>'], // Material Design Icons, Apache 2.0
     'bague': ['0 0 24 24', '<path d="M12 10L8 4.4L9.6 2h4.8L16 4.4zm3.5-3.2l-1.2 1.7c2.2.9 3.7 3 3.7 5.5a6 6 0 0 1-6 6a6 6 0 0 1-6-6c0-2.5 1.5-4.6 3.7-5.5L8.5 6.8C5.8 8.1 4 10.8 4 14a8 8 0 0 0 8 8a8 8 0 0 0 8-8c0-3.2-1.8-5.9-4.5-7.2"/>'], // Material Design Icons, Apache 2.0
@@ -522,9 +534,18 @@
     const pct = box && box.querySelector('.fa-percentage');
     if (!pct) return;
     const target = pct.parentElement !== box ? pct.parentElement : pct;
-    const failed = FAIL_RE.test(actionText(cell));
+    const holder = pct.closest('[title], [data-original-title]');
+    const roll = rollSucceeded(holder && box.contains(holder) ? holder : null);
+    const failed = roll === null ? FAIL_RE.test(actionText(cell)) : !roll;
     target.classList.toggle('krr-echec', failed);
     target.classList.toggle('krr-reussite', !failed);
+  }
+
+  // Bootstrap déplace le title dans data-original-title une fois l'infobulle prête
+  function rollSucceeded(holder) {
+    if (!holder) return null;
+    const m = ROLL_RE.exec(holder.getAttribute('title') || holder.getAttribute('data-original-title') || '');
+    return m ? Number(m[1]) <= Number(m[2]) : null;
   }
 
   // Jour en en-tête, trajets fusionnés, heures répétées en retrait.

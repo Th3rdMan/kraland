@@ -151,6 +151,8 @@
     ['heart', 'Séduction', word('séduit|séduite|séduire|charmé|charmée|charmer')],
     // Réussi ou non : « entarté », « entarter », « entartage »
     ['tarte', 'Tarte', word('entart\\p{L}*|tartes?')],
+    // Don au stock d'un bâtiment : « donné 10 Briques (… impôts sur le don) »
+    ['dolly', 'Don au stock', word('donnée?s?(?=\\s[^()]*\\([^)]*impôts?\\s+sur\\s+le\\s+don)')],
     ['gift', 'Don', word('donné\\s+\\d+')],
     ['download', 'Ramassage', word('ramassé|ramasser')],
     ['upload', 'Dépôt', word('déposé|déposer')],

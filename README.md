@@ -33,7 +33,7 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
   Le nom est lu dans le menu déroulant des personnages. « Rapport » réaffiche tout, et le choix est mémorisé.
 
 - 📅 **Lecture par jour**  
-  Le jour passe en en-tête (« Lundi 14/12 ») et chaque ligne ne garde que l’heure, grisée quand elle répète celle du dessus. Les parenthèses d’impôts (« (et payé 50 Co d’impôts) ») sont en retrait, et le % de chance affiché par le site passe en rouge quand l’action a échoué, en vert quand elle a réussi.
+  Le jour passe en en-tête (« Lundi 14/12 ») et chaque ligne, plus serrée, ne garde que l’heure, grisée quand elle répète celle du dessus. Les parenthèses d’impôts (« (et payé 50 Co d’impôts) ») sont en retrait, et le % de chance affiché par le site, aligné dans sa propre colonne, passe en rouge quand l’action a échoué, en vert quand elle a réussi.
 
 - 🧭 **Trajets en une ligne**  
   Quand tu sors d’un bâtiment et entres dans un autre à la même minute, les deux lignes n’en font plus qu’une : « Carrière « Le Caillou Mauve » → Petite Briqueterie ». Le texte d’origine s’affiche au survol.

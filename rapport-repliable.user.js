@@ -73,13 +73,13 @@
     ['tonneau', word('rhums?')],
   ];
   const drinkIcon = (text) => firstOf(DRINKS, sentence(text)) || 'bouteille';
-  // Voyage : selon le transport cité, une valise s'il n'y en a pas
+  // Voyage : selon le transport cité ; sans transport, ce n'est pas un voyage du jeu
   const TRANSPORTS = [
     ['train', word('trains?|gares?')],
     ['ship', word('bateaux?|navires?|ports?')],
     ['plane', word('avions?|aéroports?')],
   ];
-  const travelIcon = (text) => firstOf(TRANSPORTS, sentence(text)) || 'suitcase-rolling';
+  const travelIcon = (text) => firstOf(TRANSPORTS, sentence(text));
   // Lancer de dé : la face du résultat, un dé vu de biais si on ne le trouve pas
   const DICE_FACES = ['one', 'two', 'three', 'four', 'five', 'six'];
   const diceIcon = (text) => {
@@ -242,8 +242,11 @@
     ['lock-open', 'Pièce ouverte', word('ouvert\\s+la\\s+pièce')],
     ['box-open', 'Ouverture d\'un colis', word('ouvert(?=\\s+(\\d+|une?)\\s)')],
     ['door-closed', 'Barricade', word('barricadée?s?|barricader')],
+    // Objet mis ou retiré : valise pour la valise, sac à dos pour le reste
+    ['suitcase', 'Valise', word('(mise?s?|retirée?s?)(?=\\s[^.!?]*\\s(dans|de)\\s+((votre|vos|son|sa|ses|un|une|le|la)\\s+)?'
+      + 'valises?(?!\\p{L}))')],
     ['sac-a-dos', 'Sac', word('(mise?s?|retirée?s?)(?=\\s[^.!?]*\\s(dans|de)\\s+((votre|vos|son|sa|ses|un|une|le|la)\\s+)?'
-      + '(sacs?|valises?|colis|sacoches?|besaces?|malles?|caisses?)(?!\\p{L}))')],
+      + '(sacs?|colis|sacoches?|besaces?|malles?|caisses?)(?!\\p{L}))')],
     ['epee', 'Arme', word('(sortie?|rangée?)(?=\\s[^.!?]*(fourreau|gaine))|dégainée?s?|rengainée?s?')],
     ['screwdriver', 'Installation', word('installée?s?(?=\\s+(\\d+|une?|des)\\s)')],
     ['cogs', 'Production', word('produite?s?(?=\\s+(\\d+|une?|des)\\s)')],
@@ -464,7 +467,8 @@
       if (!best || at < best.at) best = { at, icon, title };
     }
     if (!best) return null;
-    return [typeof best.icon === 'function' ? best.icon(text.slice(best.at)) : best.icon, best.title];
+    const icon = typeof best.icon === 'function' ? best.icon(text.slice(best.at)) : best.icon;
+    return icon ? [icon, best.title] : null;
   }
 
   function actionText(cell) {

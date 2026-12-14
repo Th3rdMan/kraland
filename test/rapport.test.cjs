@@ -739,6 +739,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous avez fermé le coffre-fort.', 'coffre-fort'],
       ['Vous avez retiré 1 Code Juridique, 1 Oreiller, 1 Épée Longue, 1 Lanterne de Cuivre de Coffre-Fort.', 'coffre-fort'],
       ['Vous avez mis 1 Oreiller dans Coffre-Fort.', 'coffre-fort'],
+      ['Vous avez désigné Hector Lune à la vindicte populaire.', 'vindicte'],
       ['Zoé Martel vous a montré 1 Lettre « Plan du Moulin », 1 Lettre « Carnet de Pépin » :', 'hand-holding'],
       ['Gaspard Tournesol n\'a pas réussi à vous diagnostiquer .', 'medkit'],
       ['Vous avez sorti votre Épée de son fourreau.', 'epee'],

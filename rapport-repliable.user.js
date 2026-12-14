@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.7.3
+// @version      1.7.4
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -162,6 +162,8 @@
     ['search-location', 'Localisation', word('(un|une)(?=(\\s+\\p{L}+){1,3}\\s+vous\\s+répond[\\s.:]*$)'
       + '|personne(?=\\s+ne\\s+semble\\s+avoir\\s+des\\s+renseignements)')],
     ['hand-holding', 'Objet montré', word('montrée?s?|montrer')],
+    // Ordre Vindicte (et Lapider) : « désigné … à la vindicte populaire »
+    ['vindicte', 'Vindicte populaire', word('désignée?s?(?=\\s[^.!?]*vindicte)|vindicte')],
     // Pouvoir utilisé (Téléportation...) : même baguette que les sorts
     ['magic', 'Pouvoir', word('utilisée?s?(?=\\s+(le|un|son|votre)\\s+pouvoir)|téléport\\p{L}*')],
     ['magic', 'Sort', word('(le|un|du|des|ce|ces|votre|vos|son|ses)\\s+sorts?|sortilèges?|ensorcelée?s?|envoûtée?s?')],
@@ -293,6 +295,8 @@
     'appel-passe': ['0 0 24 24', '<path d="M4 3a1 1 0 0 0-1 1a17 17 0 0 0 17 17a1 1 0 0 0 1-1v-3.5a1 1 0 0 0-1-1c-1.25 0-2.45-.2-3.57-.57a1.02 1.02 0 0 0-1.02.24l-2.2 2.2a15.05 15.05 0 0 1-6.59-6.59l2.2-2.21a.96.96 0 0 0 .25-1A11.4 11.4 0 0 1 8.5 4a1 1 0 0 0-1-1zm11 0v1.5h3.5L13 10l1 1l5.5-5.5V9H21V3z"/>'], // Material Design Icons, Apache 2.0
     'appel-recu': ['0 0 24 24', '<path d="M4 3a1 1 0 0 0-1 1a17 17 0 0 0 17 17a1 1 0 0 0 1-1v-3.5a1 1 0 0 0-1-1c-1.25 0-2.45-.2-3.57-.57a1.02 1.02 0 0 0-1.02.24l-2.2 2.2a15.05 15.05 0 0 1-6.59-6.59l2.2-2.21a.96.96 0 0 0 .25-1A11.4 11.4 0 0 1 8.5 4a1 1 0 0 0-1-1zm15 8V9.5h-3.5L21 4l-1-1l-5.5 5.5V5H13v6z"/>'], // Material Design Icons, Apache 2.0
     'etoile-barree': ['0 0 24 24', '<path d="m20.8 22.7l-2.9-2.9l.3 1.2l-6.2-3.7L5.8 21l1.6-7L2 9.2l4.9-.4L1.1 3l1.3-1.3l19.7 19.7zM22 9.2l-7.2-.6L12 2l-2 4.8l6.9 6.9z"/>'], // Material Design Icons, Apache 2.0
+    // Fourche et torche levées, dessinées pour le script
+    'vindicte': ['0 0 256 256', '<g transform="translate(108 240) rotate(-24) scale(0.68) translate(-128 -250)"><path d="M58 110V34l14-26l14 26v76z"/><path d="M114 110V26l14-26l14 26v84z"/><path d="M170 110V34l14-26l14 26v76z"/><path d="M58 100h140v22a20 20 0 0 1-20 20H78a20 20 0 0 1-20-20z"/><rect x="114" y="136" width="28" height="120" rx="14"/></g><g transform="translate(148 240) rotate(24) scale(0.68) translate(-128 -250)"><path d="M128 0c34 34 56 58 56 86a56 56 0 0 1-112 0c0-22 12-40 26-54c2 20 12 30 22 30c-8-22 0-44 8-62z"/><rect x="82" y="146" width="92" height="30" rx="10"/><path d="M104 176h48l-12 80h-24z"/></g>'],
     'coffre-fort': ['0 0 24 24', '<path d="M4 4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2v1h2v-1h11v1h2v-1a2 2 0 0 0 2-2v-1h1v-2h-1V9h1V7h-1V6a2 2 0 0 0-2-2zm0 2h15v11H4zm9.5 1.5a4 4 0 0 0-4 4a4 4 0 0 0 4 4a4 4 0 0 0 4-4a4 4 0 0 0-4-4M5 9v5h2V9zm8.5.5a2 2 0 0 1 2 2a2 2 0 0 1-2 2a2 2 0 0 1-2-2a2 2 0 0 1 2-2"/>'], // Material Design Icons, Apache 2.0
     'sac-a-dos': ['0 0 24 24', '<path d="M16 5V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v1a4 4 0 0 0-4 4v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9a4 4 0 0 0-4-4m-6-1h4v1h-4zm2 5l2 2l-2 2l-2-2zm6 7H9v2H8v-2H6v-1h12z"/>'], // Material Design Icons, Apache 2.0
     'menottes': ['0 0 24 24', '<path d="M20.24 6.76c-1.84-1.85-4.59-2.23-6.82-1.17l-.96-.96a.996.996 0 0 0-1.41 0l-.08.09C10.83 3.75 10 3 9 3c-1.1 0-2 .9-2 2c0 .09 0 .18.03.26C6.42 5.61 6 6.25 6 7c0 .46.16.87.42 1.21A.97.97 0 0 0 6 9v1.35c-2.33.82-4 3.04-4 5.65c0 3.31 2.69 6 6 6s6-2.69 6-6a5.99 5.99 0 0 0-4-5.65V9a.97.97 0 0 0-.42-.79c.26-.34.42-.75.42-1.21c0-.09 0-.18-.03-.26c.18-.1.33-.24.46-.36C11.36 6.88 12 7.86 12 9v.08c.13.07.25.17.38.25c.19-.42.45-.83.79-1.16a4.01 4.01 0 0 1 5.66 0a4.01 4.01 0 0 1 0 5.66c-.8.8-1.83 1.17-2.9 1.17c.07.32.07.66.07 1s-.03.67-.07 1c1.57 0 3.12-.57 4.31-1.76a5.98 5.98 0 0 0 0-8.48M9 4c.55 0 1 .45 1 1c0 .33-.17.61-.42.79C9.22 5.31 8.65 5 8 5c0-.55.45-1 1-1M7.42 6.21c.36.48.93.79 1.58.79c0 .55-.45 1-1 1s-1-.45-1-1c0-.33.17-.61.42-.79M12 16c0 2.21-1.79 4-4 4s-4-1.79-4-4s1.79-4 4-4s4 1.79 4 4"/>'], // Material Design Icons, Apache 2.0

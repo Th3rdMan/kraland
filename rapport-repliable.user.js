@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.7.1
+// @version      1.7.2
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -73,13 +73,13 @@
     ['tonneau', word('rhums?')],
   ];
   const drinkIcon = (text) => firstOf(DRINKS, sentence(text)) || 'bouteille';
-  // Voyage : selon le transport cité, une valise s'il n'y en a pas
+  // Voyage : selon le transport cité ; sans transport, ce n'est pas un voyage du jeu
   const TRANSPORTS = [
     ['train', word('trains?|gares?')],
     ['ship', word('bateaux?|navires?|ports?')],
     ['plane', word('avions?|aéroports?')],
   ];
-  const travelIcon = (text) => firstOf(TRANSPORTS, sentence(text)) || 'suitcase-rolling';
+  const travelIcon = (text) => firstOf(TRANSPORTS, sentence(text));
   // Lancer de dé : la face du résultat, un dé vu de biais si on ne le trouve pas
   const DICE_FACES = ['one', 'two', 'three', 'four', 'five', 'six'];
   const diceIcon = (text) => {
@@ -154,6 +154,8 @@
     // Ordre « Arracher Arbre/Fleurs/Route », et planter un arbre
     ['souche-hache', 'Arracher ou planter', word('(arrach\\p{L}*|plant\\p{L}*)(?=\\s+(une?|des|la|le|les|\\d+)\\s+(arbres?|fleurs?|routes?)(?!\\p{L}))')],
     ['user-shield', 'Police', word('police|policiers?|policières?|milice|miliciens?|prison|emprisonnée?s?')],
+    // Pouvoir utilisé (Téléportation...) : même baguette que les sorts
+    ['magic', 'Pouvoir', word('utilisée?s?(?=\\s+(le|un|son|votre)\\s+pouvoir)|téléport\\p{L}*')],
     ['magic', 'Sort', word('(le|un|du|des|ce|ces|votre|vos|son|ses)\\s+sorts?|sortilèges?|ensorcelée?s?|envoûtée?s?')],
     ['praying-hands', 'Prière', word('prié|prier|prière|prêché')],
     ['heart', 'Séduction', word('séduit|séduite|séduire|charmé|charmée|charmer')],
@@ -240,8 +242,11 @@
     ['lock-open', 'Pièce ouverte', word('ouvert\\s+la\\s+pièce')],
     ['box-open', 'Ouverture d\'un colis', word('ouvert(?=\\s+(\\d+|une?)\\s)')],
     ['door-closed', 'Barricade', word('barricadée?s?|barricader')],
-    ['sac-a-dos', 'Sac', word('(mise?s?|retirée?s?)(?=\\s[^.!?]*\\s(dans|de)\\s+(votre|vos|son|sa|ses|un|une|le|la)\\s+'
-      + '(sacs?|valises?|colis|sacoches?|besaces?|malles?|caisses?)(?!\\p{L}))')],
+    // Objet mis ou retiré : valise pour la valise, sac à dos pour le reste
+    ['suitcase', 'Valise', word('(mise?s?|retirée?s?)(?=\\s[^.!?]*\\s(dans|de)\\s+((votre|vos|son|sa|ses|un|une|le|la)\\s+)?'
+      + 'valises?(?!\\p{L}))')],
+    ['sac-a-dos', 'Sac', word('(mise?s?|retirée?s?)(?=\\s[^.!?]*\\s(dans|de)\\s+((votre|vos|son|sa|ses|un|une|le|la)\\s+)?'
+      + '(sacs?|colis|sacoches?|besaces?|malles?|caisses?)(?!\\p{L}))')],
     ['epee', 'Arme', word('(sortie?|rangée?)(?=\\s[^.!?]*(fourreau|gaine))|dégainée?s?|rengainée?s?')],
     ['screwdriver', 'Installation', word('installée?s?(?=\\s+(\\d+|une?|des)\\s)')],
     ['cogs', 'Production', word('produite?s?(?=\\s+(\\d+|une?|des)\\s)')],
@@ -462,7 +467,8 @@
       if (!best || at < best.at) best = { at, icon, title };
     }
     if (!best) return null;
-    return [typeof best.icon === 'function' ? best.icon(text.slice(best.at)) : best.icon, best.title];
+    const icon = typeof best.icon === 'function' ? best.icon(text.slice(best.at)) : best.icon;
+    return icon ? [icon, best.title] : null;
   }
 
   function actionText(cell) {

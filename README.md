@@ -108,7 +108,7 @@ Une seule source suffit : c’est le même script, et l’extension le met ensui
 
 ![Aperçu du rapport replié](apercu.png)
 
-*Page de test, noms inventés.*
+*Actions tirées d’un vrai rapport, noms inventés.*
 
 ---
 

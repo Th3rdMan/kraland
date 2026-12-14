@@ -2,7 +2,8 @@
 
 ![Version](https://img.shields.io/badge/Version-1.6.15-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
-[![Installer le script](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
+[![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
+[![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
 [![Author: Th3rD](https://img.shields.io/badge/github-Th3rdMan-181717?logo=github)](https://github.com/Th3rdMan)
 
 **Rapport épuré** est un userscript pour [Kraland Interactif](http://www.kraland.org) qui nettoie le rapport privé.
@@ -88,7 +89,11 @@ Une entrée mal découpée ou mal filtrée ? Copie son HTML (clic droit sur l’
 
 1. Installe une extension de userscripts comme [Tampermonkey](https://www.tampermonkey.net) ou [Violentmonkey](https://violentmonkey.github.io).
 2. Active le mode développeur si ton navigateur ou Tampermonkey le demande.
-3. Ouvre le [script](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js) : l’extension propose de l’installer, puis le met à jour toute seule.
+3. Installe le script, au choix :
+   - depuis [Greasy Fork](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9) : clique sur **Installer ce script** ;
+   - depuis GitHub : ouvre le [script](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js), l’extension propose de l’installer.
+
+Une seule source suffit : c’est le même script, et l’extension le met ensuite à jour toute seule depuis celle choisie.
 
 À défaut, crée un nouveau script dans Tampermonkey et colles-y le contenu de [`rapport-repliable.user.js`](rapport-repliable.user.js).
 
@@ -103,7 +108,7 @@ Une entrée mal découpée ou mal filtrée ? Copie son HTML (clic droit sur l’
 
 ![Aperçu du rapport replié](apercu.png)
 
-*Page de test, noms inventés.*
+*Actions tirées d’un vrai rapport, noms inventés.*
 
 ---
 

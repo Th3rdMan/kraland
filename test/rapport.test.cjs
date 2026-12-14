@@ -606,7 +606,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     const cases = [
       ['Hector Lune a serré la main de Lina Cœurdor (dans la même pièce que vous).', 'handshake'],
       ['Lina Cœurdor a chuchoté à Hector Lune (dans la même pièce que vous) :« Psst ! »', 'comment'],
-      ['Un ivrogne vous répond « Hector Lune se trouve dans ce bâtiment. »', 'comment'],
+      ['Un ivrogne vous répond « Hector Lune se trouve dans ce bâtiment. »', 'search-location'],
       ['Vous avez parlé à tous ceux présents sans réussir à masquer votre identité :« Miaou ! »', 'comment'],
       ['Vous avez fait un bisou à tous ceux présents.', 'levres'],
       ['Zoé Martel a effectué une action roleplay avec Hector Lune (dans la même pièce que vous) :« *salue* »', 'dice-d20'],
@@ -731,6 +731,16 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous avez utilisé le pouvoir Téléportation. Vous vous téléportez dans la province Val-Mauve.', 'magic'],
       ['Hector Lune a utilisé le pouvoir Téléportation.', 'magic'],
       ['Vous avez retiré 200 Co de la Banque.', ''],
+      ['Un ivrogne vous répond « Hector Lune se trouve dans la ville Bourg-Lune (Milieu). »', 'search-location'],
+      ['Un ivrogne vous répond « Hector Lune ne se trouve pas dans cette province. »', 'search-location'],
+      ['Personne ne semble avoir des renseignements.', 'search-location'],
+      ['Hector Lune vous a répondu : « Volontiers. »', 'comment'],
+      ['Vous avez ouvert le coffre-fort.', 'coffre-fort'],
+      ['Vous avez fermé le coffre-fort.', 'coffre-fort'],
+      ['Vous avez retiré 1 Code Juridique, 1 Oreiller, 1 Épée Longue, 1 Lanterne de Cuivre de Coffre-Fort.', 'coffre-fort'],
+      ['Vous avez mis 1 Oreiller dans Coffre-Fort.', 'coffre-fort'],
+      ['Zoé Martel vous a montré 1 Lettre « Plan du Moulin », 1 Lettre « Carnet de Pépin » :', 'hand-holding'],
+      ['Gaspard Tournesol n\'a pas réussi à vous diagnostiquer .', 'medkit'],
       ['Vous avez sorti votre Épée de son fourreau.', 'epee'],
       ['Vous avez installé 1 Alarme dans le bâtiment.', 'screwdriver'],
       ['Vous avez produit 10 Bières.', 'cogs'],
@@ -923,7 +933,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   // Lignes de plusieurs jours, ajoutées à la fin du rapport de test
   const layoutRows = () => {
     const table = document.getElementById('r-tournee').closest('table');
-    const pct = '<span data-toggle="tooltip" class="text-primary" title="40/75%"><i class="fas fa-percentage"></i></span>';
+    const pct = '<span data-toggle="tooltip" class="text-primary"><i class="fas fa-percentage"></i></span>';
     [
       ['m-extrait', '09/12 (22:13)', 'Vous avez extrait 10 Pierres (et payé 50 Co d\'impôts).'],
       ['m-arrivee', '09/12 (22:13)', 'Vous êtes entré dans le bâtiment Petite Briqueterie « Brique à brique ».'],
@@ -977,7 +987,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await p.close();
   });
 
-  await test('impôts en retrait, % rouge si l\'action a échoué, vert sinon', async () => {
+  await test('impôts en retrait, % rouge si le jet a échoué, vert sinon', async () => {
     const p = await openPage(layoutRows);
     assert.deepEqual(await p.$$eval('#m-extrait .krr-fisc', (ss) => ss.map((s) => s.textContent)), ['(et payé 50 Co d\'impôts)']);
     assert.equal(await p.$$eval('#r-courte .krr-fisc', (ss) => ss.length), 0, 'parenthèse sans impôts');
@@ -985,6 +995,26 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await p.$eval('#r-oeuvre .fa-percentage', (i) => i.parentElement.classList.contains('krr-echec')), false);
     // Réussie : vert pastel foncé
     assert.equal(await p.$eval('#r-oeuvre .fa-percentage', (i) => getComputedStyle(i).color), 'rgb(95, 158, 110)');
+    // Le jet de l'infobulle prime sur la formulation (jet ≤ chance : réussi)
+    await p.evaluate(() => {
+      const table = document.getElementById('r-tournee').closest('table');
+      for (const [id, attrs, text] of [
+        ['m-jet-ok', 'title="13/38%"', 'Vous n\'avez pas réussi à donner de l\'entrain au travail.'],
+        ['m-jet-pile', 'title="38/38%"', 'Vous avez soigné Hector Lune.'],
+        ['m-jet-rate', 'title="" data-original-title="84/75%"', 'Vous avez soigné Hector Lune.']]) {
+        const tr = document.createElement('tr');
+        tr.id = id;
+        tr.innerHTML = '<td>09/12 (08:00) <span data-toggle="tooltip" class="text-primary" ' + attrs
+          + '><i class="fas fa-percentage"></i></span></td><td></td>';
+        tr.cells[1].textContent = text;
+        table.append(tr);
+      }
+    });
+    await p.waitForFunction(() => document.querySelector('#m-jet-rate .krr-pct .krr-echec'));
+    const outcome = (id) => p.$eval('#' + id + ' .krr-pct > span', (s) => s.className.match(/krr-(echec|reussite)/)[1]);
+    assert.equal(await outcome('m-jet-ok'), 'reussite');
+    assert.equal(await outcome('m-jet-pile'), 'reussite');
+    assert.equal(await outcome('m-jet-rate'), 'echec');
     // Le % dans sa colonne : tous alignés, quelle que soit la largeur de l'heure
     const center = (id) => p.$eval('#' + id + ' .fa-percentage', (i) => {
       const r = i.getBoundingClientRect();

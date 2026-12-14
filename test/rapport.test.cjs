@@ -583,8 +583,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
 
   await test('icônes : une colonne entre la date et l\'action, en-tête compris', async () => {
     assert.deepEqual(await page.$$eval('#r-head > *', (cs) => cs.map((c) => c.tagName + (c.className ? '.' + c.className : ''))),
-      ['TH', 'TH.krr-icone', 'TH']);
-    assert.deepEqual(await page.$$eval('#r-tournee > td', (cs) => cs.map((c) => c.className)), ['krr-date', 'krr-icone', '']);
+      ['TH.krr-col-heure', 'TH.krr-pct', 'TH.krr-icone', 'TH']);
+    assert.deepEqual(await page.$$eval('#r-tournee > td', (cs) => cs.map((c) => c.className)), ['krr-date', 'krr-pct', 'krr-icone', '']);
     assert.equal(await page.$eval('#r-tournee .krr-icone', (c) => c.title), 'Tournée');
   });
 
@@ -949,7 +949,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       [[10, 12], [9, 12], [8, 12], [7, 12]].map(([d, m]) => weekday(d, m) + ' ' + String(d).padStart(2, '0') + '/' + m));
     assert.equal(await p.$eval('#r-tournee', (r) => r.previousElementSibling.className), 'krr-jour');
     assert.equal(await p.$eval('#m-extrait', (r) => r.previousElementSibling.dataset.krrJour), '09/12');
-    assert.equal(await p.$eval('tr.krr-jour td', (td) => td.colSpan), 3);
+    assert.equal(await p.$eval('tr.krr-jour td', (td) => td.colSpan), 4);
     assert.equal(await p.$eval('#r-head th', (th) => th.textContent), 'Heure');
     // Seule l'heure se voit, le texte de la cellule ne change pas
     assert.equal(await p.$eval('#r-tournee td', (td) => td.innerText.trim()), '18:27');
@@ -962,12 +962,35 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await p.close();
   });
 
-  await test('impôts en retrait, % rouge si l\'action a échoué', async () => {
+  await test('colonne Heure à la largeur de l\'heure, même si la page en impose une autre', async () => {
+    const p = await openPage(() => { document.querySelector('#r-head th').style.width = '160px'; });
+    const width = await p.$eval('#r-head th', (th) => th.getBoundingClientRect().width);
+    const time = await p.$eval('#r-dormir .krr-heure', (s) => s.getBoundingClientRect().width);
+    assert.ok(width < time + 20, `colonne de ${width}px pour une heure de ${time}px`);
+    assert.ok(await p.$eval('#r-head th', (th) => th.classList.contains('krr-col-heure')));
+    await p.close();
+  });
+
+  await test('impôts en retrait, % rouge si l\'action a échoué, vert sinon', async () => {
     const p = await openPage(layoutRows);
     assert.deepEqual(await p.$$eval('#m-extrait .krr-fisc', (ss) => ss.map((s) => s.textContent)), ['(et payé 50 Co d\'impôts)']);
     assert.equal(await p.$$eval('#r-courte .krr-fisc', (ss) => ss.length), 0, 'parenthèse sans impôts');
     assert.equal(await p.$eval('#m-echec .fa-percentage', (i) => getComputedStyle(i).color), 'rgb(217, 83, 79)');
     assert.equal(await p.$eval('#r-oeuvre .fa-percentage', (i) => i.parentElement.classList.contains('krr-echec')), false);
+    // Réussie : vert pastel foncé
+    assert.equal(await p.$eval('#r-oeuvre .fa-percentage', (i) => getComputedStyle(i).color), 'rgb(95, 158, 110)');
+    // Le % dans sa colonne : tous alignés, quelle que soit la largeur de l'heure
+    const center = (id) => p.$eval('#' + id + ' .fa-percentage', (i) => {
+      const r = i.getBoundingClientRect();
+      return r.left + r.width / 2;
+    });
+    assert.equal(await p.$eval('#m-echec .fa-percentage', (i) => i.closest('td').className), 'krr-pct');
+    assert.ok(Math.abs(await center('m-echec') - await center('r-oeuvre')) < 0.5);
+    // Lignes serrées
+    assert.equal(await p.$eval('#r-vote td', (td) => getComputedStyle(td).paddingTop), '2px');
+    // Un peu d'air entre l'heure et le %
+    assert.ok(await p.$eval('#r-oeuvre', (r) => r.querySelector('.fa-percentage').getBoundingClientRect().left
+      - r.querySelector('.krr-heure').getBoundingClientRect().right) >= 4);
     await p.close();
   });
 

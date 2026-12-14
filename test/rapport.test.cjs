@@ -736,6 +736,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous avez dressé votre tente.', 'campground'],
       ['Vous avez rejoint le groupe de Hector Lune.', 'user-friends'],
       ['Vous avez fait une déclaration aux habitants de la ville.', 'bullhorn'],
+      ['Vous avez bafouillé un discours ridicule concernant le Roi Hector Lune au nom de l\'organisation Empire Mauve.', 'bullhorn'],
       ['Vous avez organisé une fête dans la ville.', 'glass-cheers'],
       ['Vous avez épousé Hector Lune.', 'bague'],
       ['Vous avez recyclé 1 Radio.', 'recycle'],

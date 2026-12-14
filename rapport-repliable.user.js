@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.6.15
+// @version      1.6.16
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -241,6 +241,8 @@
     // Au passé pour soi, au présent pour les membres : « Hector Lune quitte le groupe de… (sur votre ordre) »
     ['user-friends', 'Groupe', word('(rejoint|rejoignez|rejoignent|quitte|quittez|quittent|quitté|exclue?s?)\\s+(le|un|votre|son|leur|du)\\s+groupe')],
     ['bullhorn', 'Déclaration', word('déclarations?')],
+    // Discours de soutien ou de critique, réussi ou « bafouillé »
+    ['bullhorn', 'Discours', word('discours')],
     ['bague', 'Mariage', word('mariée?s?|marier|mariage|épousée?s?|épouser|divorcée?s?|divorcer|divorce')],
     ['recycle', 'Recyclage', word('recyclée?s?|recycler|recyclage')],
     ['drumstick-bite', 'Nourriture aux monstres', word('jetée?s?(?=\\s[^.!?]*aux?\\s+monstres?)')],

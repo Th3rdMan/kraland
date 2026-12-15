@@ -971,6 +971,18 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await p.$eval('#r-tournee', (r) => r.previousElementSibling.className), 'krr-jour');
     assert.equal(await p.$eval('#m-extrait', (r) => r.previousElementSibling.dataset.krrJour), '09/12');
     assert.equal(await p.$eval('tr.krr-jour td', (td) => td.colSpan), 4);
+    // Bande grise opaque, distincte du fond de la page
+    const fond = await p.$eval('tr.krr-jour td', (td) => getComputedStyle(td).backgroundColor);
+    assert.match(fond, /^rgb\(\d+, \d+, \d+\)$/);
+    assert.notEqual(fond, await p.evaluate(() => getComputedStyle(document.body).backgroundColor));
+    // Collée en haut de l'écran pendant qu'on fait défiler sa journée
+    await p.setViewportSize({ width: 900, height: 200 });
+    await p.evaluate(() => {
+      const r = document.getElementById('m-arrivee2');
+      window.scrollTo(0, r.getBoundingClientRect().top + window.scrollY - 60);
+    });
+    const haut = await p.$eval('tr.krr-jour[data-krr-jour="09/12"] > td', (td) => td.getBoundingClientRect().top);
+    assert.ok(Math.abs(haut) < 1, 'en-tête du 09/12 à ' + haut + 'px du haut');
     assert.equal(await p.$eval('#r-head th', (th) => th.textContent), 'Heure');
     // Seule l'heure se voit, le texte de la cellule ne change pas
     assert.equal(await p.$eval('#r-tournee td', (td) => td.innerText.trim()), '18:27');

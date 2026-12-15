@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.7.5
+// @version      1.7.6
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -565,6 +565,7 @@
       const rows = [...table.rows].filter((r) => r.hasAttribute('data-krr-moi'));
       mergeTrips(rows);
       dayHeaders(table, rows);
+      dayBackground(table);
       const th = table.rows[0] && table.rows[0].cells[0];
       if (th && th.tagName === 'TH') {
         th.classList.add('krr-col-heure');
@@ -572,6 +573,25 @@
       }
     }
     refreshDays();
+  }
+
+  // Bande du jour : un gris posé sur le fond de la page, opaque pour rester collée en haut sans laisser voir dessous
+  function dayBackground(table) {
+    if (table.style.getPropertyValue('--krr-jour-fond')) return;
+    const mix = (c) => Math.round(c * 0.78 + 127 * 0.22);
+    const [r, g, b] = pageBackground(table).map(mix);
+    table.style.setProperty('--krr-jour-fond', 'rgb(' + r + ', ' + g + ', ' + b + ')');
+    // Sous une barre de navigation fixe, s'il y en a une
+    const nav = document.querySelector('.navbar-fixed-top');
+    table.style.setProperty('--krr-jour-haut', (nav ? nav.offsetHeight : 0) + 'px');
+  }
+
+  function pageBackground(node) {
+    for (let e = node; e && e.nodeType === Node.ELEMENT_NODE; e = e.parentElement) {
+      const c = (getComputedStyle(e).backgroundColor.match(/[\d.]+/g) || []).map(Number);
+      if (c.length === 3 || (c.length === 4 && c[3] > 0)) return c.slice(0, 3);
+    }
+    return [255, 255, 255];
   }
 
   function dateOf(row) {
@@ -1285,7 +1305,11 @@
       /* Colonne Heure à la largeur de son contenu, quoi que demande la page */
       table tr > td.krr-date, table tr > th.krr-col-heure { width: 1% !important; white-space: nowrap; }
       .krr-heure.krr-meme { opacity: .35; }
-      tr.krr-jour > td { font-weight: bold; }
+      /* Jour : bande grise, collée en haut de l'écran pendant qu'on fait défiler sa journée */
+      tr.krr-jour > td {
+        font-weight: bold; position: sticky; top: var(--krr-jour-haut, 0); z-index: 2;
+        background: var(--krr-jour-fond, rgba(127, 127, 127, .22)) !important;
+      }
       tr.krr-jour[hidden] { display: none; }
       .krr-fisc { opacity: .55; font-size: 90%; }
       .krr-echec, .krr-echec .fa-percentage { color: #d9534f !important; }
@@ -1297,7 +1321,7 @@
       table tr > .krr-pct:empty { padding: 0 !important; }
       /* Lignes du rapport plus serrées */
       tr[data-krr-moi] > td { padding-top: 2px !important; padding-bottom: 2px !important; }
-      tr.krr-jour > td { padding-top: 6px !important; padding-bottom: 2px !important; }
+      tr.krr-jour > td { padding-top: 4px !important; padding-bottom: 4px !important; }
       td.krr-trajet > .krr-trajet-texte { display: none; }
       td.krr-trajet::before { content: attr(data-krr-trajet); }
       tr[data-krr-trajet-masque] { display: none; }

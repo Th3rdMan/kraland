@@ -1,6 +1,6 @@
 # 🧹 Kraland – Rapport épuré
 
-![Version](https://img.shields.io/badge/Version-1.7.7-blue)
+![Version](https://img.shields.io/badge/Version-1.7.8-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -36,7 +36,7 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
   Le jour passe en en-tête (« Lundi 14/12 »), sur une bande grise qui reste en haut de l’écran tant que tu fais défiler sa journée, et chaque ligne, plus serrée, ne garde que l’heure, grisée quand elle répète celle du dessus. Les parenthèses d’impôts (« (et payé 50 Co d’impôts) ») sont en retrait, et le % de chance affiché par le site, aligné dans sa propre colonne, passe en rouge quand le jet a échoué, en vert quand il a réussi (survole-le pour voir le jet et la chance).
 
 - 🧭 **Trajets en une ligne**  
-  Quand tu sors d’un bâtiment et entres dans un autre à la même minute, les deux lignes n’en font plus qu’une : « Carrière « Le Caillou Mauve » → Petite Briqueterie ». Le texte d’origine s’affiche au survol.
+  Quand tu sors d’un bâtiment et entres dans un autre à la même minute, les deux lignes n’en font plus qu’une : « Carrière « Le Caillou Mauve » → Petite Briqueterie », avec l’icône de la route. Le texte d’origine s’affiche au survol.
 
 - 🚪 **Masquer les changements de pièces**  
   Un bouton cache les changements de pièces (« Vous êtes entré dans le bureau. », « Vous êtes allé à l’extérieur. »), les tiens et ceux du chef de ton groupe (« X, qui dirige votre groupe, est entrée dans le commerce. »), et affiche leur nombre.  

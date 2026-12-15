@@ -1062,6 +1062,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       '"Carrière « Le Caillou Mauve » → Petite Briqueterie « Brique à brique »"');
     assert.equal(await isShown(p, '#m-depart'), false);
     assert.equal(await isShown(p, '#m-arrivee .krr-trajet-texte'), false);
+    assert.equal(await p.$eval('#m-arrivee > .krr-icone', (td) => td.dataset.krrIcone + ' ' + td.title), 'route Trajet');
     assert.equal(await p.$eval('#m-arrivee td:last-child', (td) => td.title),
       'Vous êtes sorti du bâtiment Carrière « Le Caillou Mauve ».\nVous êtes entré dans le bâtiment Petite Briqueterie « Brique à brique ».');
     assert.equal(await p.$eval('#m-arrivee td:last-child', (td) => td.textContent),
@@ -1070,6 +1071,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     for (const id of ['m-arrivee2', 'm-depart2', 'r-batiment-sortie', 'r-batiment-entree']) {
       assert.equal(await isShown(p, '#' + id), true, id);
       assert.equal(await p.$eval('#' + id + ' td:last-child', (td) => td.classList.contains('krr-trajet')), false, id);
+      assert.equal(await p.$eval('#' + id + ' > .krr-icone', (td) => td.dataset.krrIcone), 'building', id);
     }
     // Ligne ajoutée après coup (page suivante) : le trajet se forme aussi
     await p.evaluate(() => {
@@ -1085,6 +1087,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     });
     await p.waitForFunction(() => document.querySelector('#m-gare td:last-child').dataset.krrTrajet === 'Bibliothèque → Gare');
     assert.equal(await isShown(p, '#m-biblio'), false);
+    assert.equal(await p.$eval('#m-gare > .krr-icone', (td) => td.dataset.krrIcone), 'route');
     assert.equal(await p.$$eval('tr.krr-jour', (hs) => hs.filter((h) => h.dataset.krrJour === '06/12').length), 1);
     await p.close();
   });

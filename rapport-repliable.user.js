@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.7.7
+// @version      1.7.8
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -114,6 +114,8 @@
   // « Vous êtes à présent recherché(e) par la police… » passe avant tout le reste
   const WANTED_RE = word('(êtes|est)\\s+(à\\s+présent|désormais|maintenant)\\s+recherchée?s?');
   const WANTED_ICON = ['gyrophare', 'Recherché par la police'];
+  // Ligne « A → B » d'un bâtiment à l'autre : la route, comme un déplacement
+  const TRIP_ICON = ['route', 'Trajet'];
   // % de chance affiché par le site : rouge si l'action a raté, vert sinon
   // « 13/38% » dans l'infobulle : jet puis chance, réussi si le jet ne dépasse pas la chance
   const ROLL_RE = /^\s*(\d+)\s*\/\s*(\d+)\s*%/;
@@ -490,6 +492,7 @@
 
   // Texte de l'action seule : sans les boutons, les panneaux repliés ni les répliques « ... »
   function actionIcon(cell) {
+    if (cell.classList.contains('krr-trajet')) return TRIP_ICON;
     const text = actionText(cell);
     // Quelle que soit l'action, si elle vous fait rechercher, c'est la police qui compte
     if (WANTED_RE.test(text)) return WANTED_ICON;
@@ -648,6 +651,7 @@
           cell.classList.remove('krr-trajet');
           delete cell.dataset.krrTrajet;
           cell.removeAttribute('title');
+          setIcon(row, cell);
         }
         continue;
       }
@@ -657,6 +661,7 @@
         cell.appendChild(original);
       }
       cell.classList.add('krr-trajet');
+      setIcon(row, cell);
       if (cell.dataset.krrTrajet !== pair.label) cell.dataset.krrTrajet = pair.label;
       cell.title = plain(pair.departure) + '\n' + plain(row);
       if (!pair.departure.hasAttribute('data-krr-trajet-masque')) pair.departure.setAttribute('data-krr-trajet-masque', '');

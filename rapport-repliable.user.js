@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.7.8
+// @version      1.7.9
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -263,8 +263,9 @@
     ['star', 'Personnalisation', word('personnalisée?s?|personnaliser')],
     ['etoile-barree', 'Dépersonnalisation', word('dépersonnalisée?s?|dépersonnaliser')],
     [diceIcon, 'Lancer de dé', word('lancée?s?\\s+(un|une|des|deux|trois|\\d+)\\s+dés?')],
-    ['lock', 'Pièce fermée', word('fermé\\s+la\\s+pièce')],
-    ['lock-open', 'Pièce ouverte', word('ouvert\\s+la\\s+pièce')],
+    // Pièce verrouillée ou ouverte : « fermé le bureau », « ouvert la chambre »…
+    ['lock', 'Pièce fermée', word('fermé(?=\\s+(la\\s+(pièce|chambre)|le\\s+(bureau|commerce))(?!\\p{L}))')],
+    ['lock-open', 'Pièce ouverte', word('ouvert(?=\\s+(la\\s+(pièce|chambre)|le\\s+(bureau|commerce))(?!\\p{L}))')],
     ['box-open', 'Ouverture d\'un colis', word('ouvert(?=\\s+(\\d+|une?)\\s)')],
     ['door-closed', 'Barricade', word('barricadée?s?|barricader')],
     // Coffre-fort : l'ouvrir, le fermer, y mettre ou en retirer un objet

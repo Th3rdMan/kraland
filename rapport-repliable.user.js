@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.7.9
+// @version      1.7.10
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -188,7 +188,8 @@
     ['gift', 'Don', word('donné\\s+\\d+')],
     ['download', 'Ramassage', word('ramassé|ramasser')],
     ['upload', 'Dépôt', word('déposé|déposer')],
-    ['fish', 'Pêche', word('pêché|pêche')],
+    // « pêché 2 Poissons », « réussi à pêcher 4 Poissons », « partie de pêche »
+    ['fish', 'Pêche', word('pêchée?s?|pêcher|pêche')],
     ['crosshairs', 'Chasse', word('chassé|chasse')],
     ['compass', 'Exploration', word('exploré|explorer|exploration')],
     ['route', 'Déplacement', word('déplacé|déplacée|déplacés')],

@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.7.10
+// @version      1.7.11
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -257,6 +257,8 @@
     ['edit', 'Modification', word('modifié|modifiée|modifiés|modifier')],
     ['vote-yea', 'Vote', word('voté')],
     ['users', 'Adhésion populaire', word('adhésion\\s+populaire')],
+    // « a accepté votre candidature d'adhésion à l'organisation … », refus ou départ compris
+    ['sitemap', 'Organisation', word('candidatures?\\s+d[\'’]adhésion|organisations?')],
     ['crown', 'Allégeance', word('allégeance')],
     ['id-badge', 'Nomination', word('nommer|nommée?')],
     ['champignon-atomique', 'Explosion nucléaire', word('explosions?\\s+nucléaires?|irradiée?s?|des\\s+radiations')],

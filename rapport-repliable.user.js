@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.7.11
+// @version      1.7.12
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -208,6 +208,8 @@
     // Placées avant l'achat, l'argent et la modification : « modifié le taux d'imposition »,
     // « versé une subvention » ou « payé une amende » ont leur propre icône.
     ['id-card', 'Citoyenneté', word('naturalis\\p{L}*|(acceptée?s?|refusée?s?)(?=\\s[^.!?]*\\sau\\s+sein\\s+d)')],
+    // « appliquer une prime de 0 Co à l'immigration » : même carte que la citoyenneté
+    ['id-card', 'Immigration', word('immigrations?')],
     ['balance-scale', 'Justice', word('payée?s?(?=\\s[^.!?]*\\samendes?(?!\\p{L}))|amendes?|condamnée?s?|condamner|condamnations?'
       + '|portée?s?(?=\\s+plaintes?(?!\\p{L}))|plaintes?'
       + '|torturée?s?|torturer|tortures?|innocentée?s?|innocenter|tribunal|tribunaux|peines?\\s+politiques?|remises?\\s+de\\s+peine')],
@@ -218,11 +220,14 @@
     ['flag', 'Diplomatie', word('versée?s?(?=\\s[^.!?]*\\stributs?(?!\\p{L}))|tributs?|ambassadeurs?|ambassadrices?|ambassades?|trêves?'
       + '|sanctions\\s+économiques|accords?\\s+diplomatiques?|(proposée?|déclarée?)\\s+la\\s+(guerre|paix)')],
     ['fighter-jet', 'Militaire', word('missiles?|commandos?|arme\\s+absolue|(défilés?|opérations?|instructions?)\\s+militaires?|bombardée?s?|bombardements?')],
-    ['medal', 'Décoration', word('médailles?|croix\\s+de\\s+guerre|décorée?s?|décorations?|récompenses?\\s+provinciales?')],
+    ['medal', 'Décoration', word('médailles?|croix\\s+de\\s+guerre|décorée?s?|décorations?|récompenses?\\s+provinciales?|accordée?s?\\s+(la|une)\\s+récompenses?')],
     ['shield-alt', 'Ordre public', word('couvre-feux?|perquisitions?|perquisitionnée?s?|perquisitionner|contraventions?|prohibition'
       + '|brisée?\\s+la\\s+grève|rétabli\\s+l[\'’]ordre')],
     ['vote-yea', 'Élections', word('élections?|électorale?s?|scrutins?|sécessions?|successeurs?')],
     ['bullhorn', 'Propagande', word('propagande|émissions?\\s+de\\s+propagande')],
+    ['newspaper', 'Page d\'accueil', word('pages?\\s+d[\'’]accueil')],
+    // « décrété ce jour deuil national »
+    ['ribbon', 'Deuil national', word('deuils?')],
     // Implant posé à l'hôpital (« consommé 1 Implant - Baratin »), avant l'achat qui part du même verbe.
     ['puce', 'Implant', word('(consommée?s?|achetée?s?)(?=\\s+(une?|\\d+)\\s+implants?(?!\\p{L}))|greff\\p{L}*')],
     // Billet acheté (« acheté 1 Voyage en Train… ») : l'icône du transport, avant l'achat
@@ -235,7 +240,10 @@
     ['graduation-cap', 'Stage suivi', word('consommée?s?(?=\\s+(une?|\\d+)\\s+stages?(?!\\p{L}))')],
     // Nuit à l'auberge : « Vous avez consommé 1 Chambre au prix de… », avant l'achat qui part du même verbe
     ['concierge-bell', 'Chambre', word('(consommée?s?|louée?s?)(?=\\s+(une|\\d+)\\s+chambres?(?!\\p{L}))')],
+    // Billet de loterie acheté, avant l'achat qui part du même verbe ; le gain plus bas
+    ['loterie', 'Loterie', word('(achetée?s?|consommée?s?)(?=\\s+(une?|\\d+)\\s+(billets?|tickets?)\\s+de\\s+loteries?(?!\\p{L}))')],
     ['shopping-basket', 'Achat', word('acheté|consommé')],
+    ['loterie', 'Loterie', word('loteries?')],
     // Pas « vente » : les achats finissent par « impôts sur la vente »
     ['cash-register', 'Vente', word('(re)?vendue?s?')],
     // « extrait 2 Ors » : pioche ; « extrait 2 Ors que vous avez converti en 160 Co » : pièces
@@ -283,7 +291,12 @@
       + '(sacs?|colis|sacoches?|besaces?|malles?|caisses?)(?!\\p{L}))')],
     ['epee', 'Arme', word('(sortie?|rangée?)(?=\\s[^.!?]*(fourreau|gaine))|dégainée?s?|rengainée?s?')],
     ['screwdriver', 'Installation', word('installée?s?(?=\\s+(\\d+|une?|des)\\s)')],
+    // « retiré 1 Grille. » : on démonte ce qui était installé. Pas « retiré 200 Co de la Banque »
+    // ni « retiré 1 Livre de votre Sac » : rien après l'objet.
+    ['screwdriver', 'Retrait', word('retirée?s?(?=\\s+(\\d+|une?)\\s)(?![^.!?]*(\\s(de|du|des)\\s|\\sd[\'’]))')],
     ['cogs', 'Production', word('produite?s?(?=\\s+(\\d+|une?|des)\\s)')],
+    // Chantier : « construit 5 Briques sans réclamer de salaire », employés compris
+    ['mur-briques', 'Construction', word('construite?s?(?=\\s+\\d+\\s)')],
     // « donné de l'entrain au travail dans le bâtiment… », réussi ou non
     ['tambour', 'Entrain au travail', word('(donnée?s?|donner)(?=\\s+de\\s+l[\'’]entrain)|entrain')],
     // Ordre Recherche, réussi (« fait progresser la science de… ») ou non (« tenté d'aider la recherche »)
@@ -344,6 +357,9 @@
     'buche': ['0 0 256 256', '<path d="M212 136a12 12 0 1 1-12-12a12 12 0 0 1 12 12m36 0c0 40.37-21.08 72-48 72H56c-26.92 0-48-31.63-48-72s21.08-72 48-72h36.69l37.65-37.66A8 8 0 0 1 136 24h32a8 8 0 0 1 0 16h-28.69l-24 24H200c26.92 0 48 31.63 48 72m-144-8a8 8 0 0 0 0-16H33.26a8 8 0 1 0 0 16Zm50.91 32a8 8 0 0 0-8-8H80a8 8 0 0 0 0 16h66.91a8 8 0 0 0 8-8M232 136c0-30.36-14.65-56-32-56s-32 25.64-32 56s14.65 56 32 56s32-25.64 32-56"/>'], // Phosphor, MIT
     'baril': ['0 0 512 512', '<path d="M411 68.31v.7c0 25.9-53.6 46.99-155 46.99c-106.5 0-155-21.09-155-46.99v-1.2c0-15 16.7-26.9 49.7-35.3c28.2-7.2 65.6-11.1 105.3-11.1c39.6 0 77 3.9 105.3 11.1c33 8.4 49.7 20.3 49.7 35.3zm-177-.5c0-4.2-13.2-7.5-29.4-7.5c-16.3 0-29.5 3.3-29.5 7.5c0 4.1 13.2 7.5 29.5 7.5c16.2 0 29.4-3.4 29.4-7.5m167.6 97.89v-60.2c-8.7 6.6-21.9 12.2-39.6 16.7c-28.5 7.3-66.1 11.2-106 11.2s-77.5-4-106-11.2c-17.7-4.5-30.9-10-39.6-16.7v60.2c-6.3 5.3-9.4 11.2-9.4 17.7v1.1c0 25.9 48.5 46.9 155 46.9c101.4 0 155-21 155-46.9v-1.1c0-6.5-3.1-12.4-9.4-17.7m0 128.9v-73.5c-8.7 6.6-21.9 12.2-39.6 16.7c-28.5 7.2-66.1 11.2-106 11.2s-77.5-4-106-11.2c-17.7-4.5-30.9-10.1-39.6-16.7v73.5c-6.3 5.3-9.4 11.2-9.4 17.7v.9c0 25.9 48.5 46.9 155 46.9c101.4 0 155-21 155-46.9v-.9c0-6.6-3.1-12.5-9.4-17.7m8.9 145.4c-1.1-4.9-4-9.4-8.9-13.5V350c-8.7 6.6-21.9 12.2-39.6 16.7c-28.5 7.2-66.1 11.2-106 11.2s-77.5-4-106-11.2c-17.7-4.5-30.9-10.1-39.6-16.7v76.5c-4.9 4.1-7.8 8.6-8.9 13.5c-.3 1.2-.5 2.5-.5 3.7v.5c0 5.7 2.3 10.9 7 15.6c17 18 64.8 30.8 148 30.8c60.2 0 103.6-7.4 128.9-18.9c17.3-7.5 26.1-16.6 26.1-27.5v-.5c0-1.2-.2-2.5-.5-3.7"/>'], // game-icons.net, Skoll, CC BY 3.0
     'boule-cristal': ['0 0 24 24', '<path d="m9.38 8.38l2.12.96l2.12-.96l-.96 2.12l.96 2.12l-2.12-.96l-2.12.96l.96-2.12zM16.5 2.5l1.09 2.91L20.5 6.5l-2.91 1.09l-1.09 2.91l-1.09-2.91L12.5 6.5l2.91-1.09zM6 19h1v-1a1 1 0 0 1 1-1h.26a7.47 7.47 0 0 1-3.76-6.5A7.5 7.5 0 0 1 12 3c1.05 0 2.05.22 2.96.61l-.37.98l-1.42.53Q12.6 5 12 5a5.5 5.5 0 0 0-5.5 5.5A5.5 5.5 0 0 0 12 16c2.91 0 5.3-2.27 5.5-5.13l.91-2.46l.71-.27c.25.74.38 1.54.38 2.36c0 2.78-1.5 5.2-3.76 6.5H16a1 1 0 0 1 1 1v1h1a2 2 0 0 1 2 2v1H4v-1a2 2 0 0 1 2-2"/>'], // Material Design Icons, Apache 2.0
+    'mur-briques': ['0 0 512 512', '<path d="m494 18.02l-101 .103V119h101zm-119 .12l-238 .247V119h238zm-256 .266L18 18.51V119h101zM18 137v110h229V137zm247 0v110h229V137zM18 265v110h101V265zm119 0v110h238V265zm256 0v110h101V265zM18 393v100.98l229-.236V393zm247 0v100.727l229-.237V393z"/>'], // game-icons.net, Delapouite, CC BY 3.0
+    // Billet de Font Awesome (CC BY 4.0) et une pièce : un jeu d'argent
+    'loterie': ['0 0 512 512', '<mask id="MASQUE" maskUnits="userSpaceOnUse"><rect width="512" height="512" fill="#fff"/><circle cx="392" cy="392" r="142" fill="#000"/></mask><path mask="url(#MASQUE)" transform="translate(0 40) scale(.74)" d="M128 160h320v192H128V160zm400 96c0 26.51 21.49 48 48 48v96c0 26.51-21.49 48-48 48H48c-26.51 0-48-21.49-48-48v-96c26.51 0 48-21.49 48-48s-21.49-48-48-48v-96c0-26.51 21.49-48 48-48h480c26.51 0 48 21.49 48 48v96c-26.51 0-48 21.49-48 48zm-48-104c0-13.255-10.745-24-24-24H120c-13.255 0-24 10.745-24 24v208c0 13.255 10.745 24 24 24h336c13.255 0 24-10.745 24-24V152z"/><path fill-rule="evenodd" d="M284 392a108 108 0 1 0 216 0a108 108 0 1 0 -216 0zM308 392a84 84 0 1 0 168 0a84 84 0 1 0 -168 0zM328 392a64 64 0 1 0 128 0a64 64 0 1 0 -128 0z"/>'],
     'pioche': ['0 0 24 24', '<path d="M14.79 10.62L3.5 21.9l-1.4-1.4L13.38 9.21zm4.48-2.89l.59-.59l-.79-.79l.64-.64l-1.42-1.42l-.64.64l-.79-.79l-.59.59c-1.74-1.42-3.7-2.56-5.8-3.36l-.83 1.79c1.75.92 3.36 2.03 4.86 3.34L14 7l3 3l.5-.5c1.31 1.5 2.42 3.11 3.34 4.86l1.79-.83c-.8-2.1-1.94-4.06-3.36-5.8"/>'], // Material Design Icons, Apache 2.0
     'gyrophare': ['0 0 256 256', '<path d="M120 16V8a8 8 0 0 1 16 0v8a8 8 0 0 1-16 0m80 32a8 8 0 0 0 5.66-2.34l8-8a8 8 0 0 0-11.32-11.32l-8 8A8 8 0 0 0 200 48M50.34 45.66a8 8 0 0 0 11.32-11.32l-8-8a8 8 0 0 0-11.32 11.32ZM232 176v24a16 16 0 0 1-16 16H40a16 16 0 0 1-16-16v-24a16 16 0 0 1 16-16v-32a88 88 0 0 1 88.67-88c48.15.36 87.33 40.29 87.33 89v31a16 16 0 0 1 16 16m-97.32-88.11C153.67 91.08 168 108.32 168 128a8 8 0 0 0 16 0c0-27.4-20.07-51.43-46.68-55.89a8 8 0 1 0-2.64 15.78M216 200v-24H40v24z"/>'], // Phosphor, MIT
     'tarte': ['0 0 24 24', '<g transform="translate(15.4 12) rotate(78) scale(1.02) translate(-12 -13.1)"><path d="M2.5 14.6h19l-2.1 5.1a1.3 1.3 0 0 1-1.2.8H5.8a1.3 1.3 0 0 1-1.2-.8z"/><circle cx="7" cy="11.3" r="3"/><circle cx="12" cy="9.7" r="4"/><circle cx="17" cy="11.3" r="3"/><rect x="4" y="11" width="16" height="2.7" rx="1"/></g><path d="M1 7.4h3.8M.7 12h3.2M1 16.6h3.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'], // dessin original

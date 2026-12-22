@@ -676,8 +676,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Un groupe de policiers, qui se trouvait à proximité, tente d\'arrêter votre groupe car vous êtes recherché.',
         'user-shield'],
       ['Vous avez fait courir une rumeur parmi les habitants de la province :', 'broadcast-tower'],
-      ['Vous avez ramassé 50 PO.', 'download'],
-      ['Vous avez déposé 3 Pierres.', 'upload'],
+      ['Vous avez ramassé 50 PO.', 'upload'],
+      ['Vous avez déposé 3 Pierres.', 'download'],
       ['Vous avez convaincu Hector Lune de vous payer 1 Repas de Luxe au prix de 40 Co (-2 Co d\'impôts sur la vente). '
         + 'C\'était nourrissant.', 'utensils'],
       ['Lina Cœurdor vous a prodigué des soins.', 'medkit'],

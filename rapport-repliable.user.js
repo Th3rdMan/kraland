@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.7.13
+// @version      1.7.14
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -190,8 +190,8 @@
     // Don au stock d'un bâtiment : « donné 10 Briques (… impôts sur le don) »
     ['dolly', 'Don au stock', word('donnée?s?(?=\\s[^()]*\\([^)]*impôts?\\s+sur\\s+le\\s+don)')],
     ['gift', 'Don', word('donné\\s+\\d+')],
-    ['download', 'Ramassage', word('ramassé|ramasser')],
-    ['upload', 'Dépôt', word('déposé|déposer')],
+    ['upload', 'Ramassage', word('ramassé|ramasser')],
+    ['download', 'Dépôt', word('déposé|déposer')],
     // « pêché 2 Poissons », « réussi à pêcher 4 Poissons », « partie de pêche »
     ['fish', 'Pêche', word('pêchée?s?|pêcher|pêche')],
     ['crosshairs', 'Chasse', word('chassé|chasse')],

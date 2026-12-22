@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.7.12
+// @version      1.7.13
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -228,6 +228,8 @@
     ['newspaper', 'Page d\'accueil', word('pages?\\s+d[\'’]accueil')],
     // « décrété ce jour deuil national »
     ['ribbon', 'Deuil national', word('deuils?')],
+    // « organisé au cimetière une cérémonie d'hommage à … »
+    ['pierre-tombale', 'Hommage', word('hommages?|cimetières?')],
     // Implant posé à l'hôpital (« consommé 1 Implant - Baratin »), avant l'achat qui part du même verbe.
     ['puce', 'Implant', word('(consommée?s?|achetée?s?)(?=\\s+(une?|\\d+)\\s+implants?(?!\\p{L}))|greff\\p{L}*')],
     // Billet acheté (« acheté 1 Voyage en Train… ») : l'icône du transport, avant l'achat
@@ -360,6 +362,7 @@
     'mur-briques': ['0 0 512 512', '<path d="m494 18.02l-101 .103V119h101zm-119 .12l-238 .247V119h238zm-256 .266L18 18.51V119h101zM18 137v110h229V137zm247 0v110h229V137zM18 265v110h101V265zm119 0v110h238V265zm256 0v110h101V265zM18 393v100.98l229-.236V393zm247 0v100.727l229-.237V393z"/>'], // game-icons.net, Delapouite, CC BY 3.0
     // Billet de Font Awesome (CC BY 4.0) et une pièce : un jeu d'argent
     'loterie': ['0 0 512 512', '<mask id="MASQUE" maskUnits="userSpaceOnUse"><rect width="512" height="512" fill="#fff"/><circle cx="392" cy="392" r="142" fill="#000"/></mask><path mask="url(#MASQUE)" transform="translate(0 40) scale(.74)" d="M128 160h320v192H128V160zm400 96c0 26.51 21.49 48 48 48v96c0 26.51-21.49 48-48 48H48c-26.51 0-48-21.49-48-48v-96c26.51 0 48-21.49 48-48s-21.49-48-48-48v-96c0-26.51 21.49-48 48-48h480c26.51 0 48 21.49 48 48v96c-26.51 0-48 21.49-48 48zm-48-104c0-13.255-10.745-24-24-24H120c-13.255 0-24 10.745-24 24v208c0 13.255 10.745 24 24 24h336c13.255 0 24-10.745 24-24V152z"/><path fill-rule="evenodd" d="M284 392a108 108 0 1 0 216 0a108 108 0 1 0 -216 0zM308 392a84 84 0 1 0 168 0a84 84 0 1 0 -168 0zM328 392a64 64 0 1 0 128 0a64 64 0 1 0 -128 0z"/>'],
+    'pierre-tombale': ['0 0 512 512', '<path d="M256 46c-81.822 0-150 63.366-150 150v150c0 6.668-.757 23.558 0 30h300c.757-6.442 0-23.332 0-30V196c0-86.634-68.178-150-150-150M16 406v60h480v-60z"/>'], // game-icons.net, Lorc, CC BY 3.0
     'pioche': ['0 0 24 24', '<path d="M14.79 10.62L3.5 21.9l-1.4-1.4L13.38 9.21zm4.48-2.89l.59-.59l-.79-.79l.64-.64l-1.42-1.42l-.64.64l-.79-.79l-.59.59c-1.74-1.42-3.7-2.56-5.8-3.36l-.83 1.79c1.75.92 3.36 2.03 4.86 3.34L14 7l3 3l.5-.5c1.31 1.5 2.42 3.11 3.34 4.86l1.79-.83c-.8-2.1-1.94-4.06-3.36-5.8"/>'], // Material Design Icons, Apache 2.0
     'gyrophare': ['0 0 256 256', '<path d="M120 16V8a8 8 0 0 1 16 0v8a8 8 0 0 1-16 0m80 32a8 8 0 0 0 5.66-2.34l8-8a8 8 0 0 0-11.32-11.32l-8 8A8 8 0 0 0 200 48M50.34 45.66a8 8 0 0 0 11.32-11.32l-8-8a8 8 0 0 0-11.32 11.32ZM232 176v24a16 16 0 0 1-16 16H40a16 16 0 0 1-16-16v-24a16 16 0 0 1 16-16v-32a88 88 0 0 1 88.67-88c48.15.36 87.33 40.29 87.33 89v31a16 16 0 0 1 16 16m-97.32-88.11C153.67 91.08 168 108.32 168 128a8 8 0 0 0 16 0c0-27.4-20.07-51.43-46.68-55.89a8 8 0 1 0-2.64 15.78M216 200v-24H40v24z"/>'], // Phosphor, MIT
     'tarte': ['0 0 24 24', '<g transform="translate(15.4 12) rotate(78) scale(1.02) translate(-12 -13.1)"><path d="M2.5 14.6h19l-2.1 5.1a1.3 1.3 0 0 1-1.2.8H5.8a1.3 1.3 0 0 1-1.2-.8z"/><circle cx="7" cy="11.3" r="3"/><circle cx="12" cy="9.7" r="4"/><circle cx="17" cy="11.3" r="3"/><rect x="4" y="11" width="16" height="2.7" rx="1"/></g><path d="M1 7.4h3.8M.7 12h3.2M1 16.6h3.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'], // dessin original

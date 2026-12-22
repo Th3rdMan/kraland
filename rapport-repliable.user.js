@@ -145,6 +145,8 @@
     ['theater-masks', 'Spectacle', word('spectacle|diverti|divertie')],
     [playIcon, 'Jeu', word('jouée?s?(?=\\s+avec\\s)')],
     ['search', 'Fouille', word('fouillé')],
+    // « fureté à travers les rayons couverts de livres » : recherche en bibliothèque
+    ['book-open', 'Recherche dans les rayons', word('furetée?s?|fureter')],
     ['eye', 'Espionnage', word('épié|épier|espionné|espionnée|espionner|surveillé|surveillée|surveiller')],
     ['eye-slash', 'Se cacher', word('caché|cachée|cachés|cacher|cachette')],
     // Fausse piste semée à l'auberge : brouiller la prochaine localisation, c'est encore se cacher

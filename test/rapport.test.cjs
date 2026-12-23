@@ -659,6 +659,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous avez volé 20 Co à Hector Lune.', 'mask'],
       ['Vous avez donné un spectacle distrayant. Vous avez gagné 151 Co.', 'theater-masks'],
       ['Vous avez donné 2 Pains à Lina Cœurdor.', 'gift'],
+      ['Le Père Noël est passé ! Vous découvrez un paquet cadeau dans votre matériel...', 'gift'],
+      ['Vous découvrez 2 paquets cadeaux dans votre matériel.', 'gift'],
       ['Vous avez donné 10 Briques (le magasin a payé 90 Co d\'impôts sur le don).', 'dolly'],
       ['Hector Lune a donné 10 Briques (90 Co d\'impôts sur le don).', 'dolly'],
       ['Vous avez prié votre divinité.', 'praying-hands'],

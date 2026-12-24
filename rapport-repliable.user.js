@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.7.15
+// @version      1.7.16
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -225,8 +225,10 @@
       + '|sanctions\\s+économiques|accords?\\s+diplomatiques?|(proposée?|déclarée?)\\s+la\\s+(guerre|paix)')],
     ['fighter-jet', 'Militaire', word('missiles?|commandos?|arme\\s+absolue|(défilés?|opérations?|instructions?)\\s+militaires?|bombardée?s?|bombardements?')],
     ['medal', 'Décoration', word('médailles?|croix\\s+de\\s+guerre|décorée?s?|décorations?|récompenses?\\s+provinciales?|accordée?s?\\s+(la|une)\\s+récompenses?')],
+    // Ministère de l'Intérieur, dont « autorisé les duels » (aussi la chasse et nourrir les monstres)
     ['shield-alt', 'Ordre public', word('couvre-feux?|perquisitions?|perquisitionnée?s?|perquisitionner|contraventions?|prohibition'
-      + '|brisée?\\s+la\\s+grève|rétabli\\s+l[\'’]ordre')],
+      + '|brisée?\\s+la\\s+grève|rétabli\\s+l[\'’]ordre'
+      + '|(autorisée?s?|interdite?s?)(?=\\s[^.!?:]*?(duels?|chasse|nourrir)(?!\\p{L}))')],
     ['vote-yea', 'Élections', word('élections?|électorale?s?|scrutins?|sécessions?|successeurs?')],
     ['bullhorn', 'Propagande', word('propagande|émissions?\\s+de\\s+propagande')],
     ['newspaper', 'Page d\'accueil', word('pages?\\s+d[\'’]accueil')],

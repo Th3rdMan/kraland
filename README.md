@@ -1,6 +1,6 @@
 # 🧹 Kraland – Rapport épuré
 
-![Version](https://img.shields.io/badge/Version-1.7.16-blue)
+![Version](https://img.shields.io/badge/Version-1.7.17-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -8,7 +8,7 @@
 
 **Rapport épuré** est un userscript pour [Kraland Interactif](http://www.kraland.org) qui nettoie le rapport privé.
 
-Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets et les longues listes de noms se déplient à la demande. Un onglet **Seulement moi** ne garde que ce qui concerne ton personnage, et tes changements de pièces peuvent être masqués. Rien n’est supprimé : tout se réaffiche d’un clic.
+Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets et les longues listes de noms se déplient à la demande. Un onglet **Seulement moi** ne garde que ce qui concerne ton personnage, et tes changements de pièces peuvent être masqués. Rien n’est supprimé : tout se réaffiche d’un clic. Le rapport chargé peut aussi être téléchargé en JSON.
 
 ---
 
@@ -45,6 +45,9 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
 - ↕️ **Tout déplier, tout replier**  
   **Déplier tous les textes** et **Déplier tous les détails** ouvrent ou ferment tout d’un coup. Le choix est mémorisé pour les pages suivantes.
 
+- 💾 **Export JSON**  
+  **Exporter (JSON)** télécharge un fichier avec toutes les lignes chargées dans la page, y compris celles que les filtres masquent : date, type d’action, action, texte, détails, jet de % et si l’entrée te concerne (voir **Format de l’export** plus bas). Rien n’est envoyé ailleurs, et la page n’est pas rechargée.
+
 - 🎨 **Thème du site**  
   Les boutons reprennent le style des boutons du site et suivent le thème choisi. À défaut, ils prennent un style neutre.
 
@@ -79,13 +82,48 @@ Une entrée sans texte ni détails n’est pas modifiée.
 
 ---
 
+## 💾 Format de l’export
+
+Un objet JSON, avec une entrée par ligne du rapport, dans l’ordre de la page (la plus récente en haut) :
+
+```json
+{
+  "format": "kraland-rapport/1",
+  "exporte": "2026-12-27T19:14",
+  "personnage": "Gaspard Tournesol",
+  "entrees": [
+    {
+      "date": "2026-12-10T17:12",
+      "type": "Œuvre",
+      "action": "Vous avez achevé l'œuvre Sculpture « Le Penseur » (la qualité baisse de 1%).",
+      "texte": null,
+      "details": ["[PM] -10"],
+      "jet": { "tirage": 62, "chance": 75, "reussi": true },
+      "moi": true
+    }
+  ]
+}
+```
+
+- `format` change si un champ change de nom ou de sens.
+- `type` est le nom de l’icône (celui qui s’affiche au survol), `null` pour une action non reconnue.
+- `texte` est le contenu de **▸ Texte**, avec ses retours à la ligne, ou `null`.
+- `details` donne une ligne par effet ou par bilan chiffré. Les listes de noms restent dans `action`, et un trajet fusionné redevient ses deux lignes.
+- `jet` vaut `null` sans % de chance. Si l’infobulle ne donne pas le tirage, `tirage` et `chance` valent `null` et `reussi` suit la tournure.
+- `moi` suit la même règle que l’onglet **Seulement moi**.
+
+Le fichier contient tes messages et des noms de joueurs : ne le partage pas tel quel.
+
+---
+
 ## ⚠️ Limites connues
 
 - Les règles de découpage viennent de captures d’écran et d’une page du rapport : tous les types d’évènements n’ont pas été vus.
 - Comptent comme changements de pièces : « entré dans… », « sorti du… » et « allé à l’extérieur », pour toi ou pour le chef de ton groupe, sauf si la ligne parle d’un bâtiment, d’une ville ou d’une province. Ce sont les seules formes vues jusqu’ici. Les déplacements des autres restent affichés.
 - Les icônes sont choisies d’après le premier verbe reconnu dans l’action (« a dit », « a serré la main », « a fouillé »…) : un type d’action jamais vu n’en a pas, et une tournure inhabituelle peut tromper le script. Pour une partie des ordres (prier, soigner, donner, ligoter, boire une potion, recevoir un appel, voyager, jouer avec un autre objet que la guitare, la plupart des prérogatives, poser un implant, vendre, planter un arbre…), la tournure a été déduite de la [liste des ordres](http://www.kraland.org/regles/ordres) sans avoir été vue dans un rapport. Seuls sont gardés les types qui correspondent à un ordre des [règles](http://www.kraland.org/regles) ou à une ligne vue dans un rapport.
 - Le filtre reconnaît des mots, pas le sens. Un surnom, un prénom seul ou « les occupants du commerce » ne sont pas reconnus, et « rendez-vous » compte comme « vous ».
-- Le rapport ne donne pas l’année : le jour de la semaine suppose l’année en cours, ou la précédente si la date tombe plus tard qu’après-demain.
+- Le rapport ne donne pas l’année : le jour de la semaine et les dates de l’export supposent l’année en cours, ou la précédente si la date tombe plus tard qu’après-demain. Une ligne de plus d’un an aurait une année fausse.
+- L’export ne prend que les lignes chargées dans la page : les pages plus anciennes du rapport s’exportent une par une, chacune dans son fichier.
 - La couleur du % suit le jet de l’infobulle (« 13/38% » : réussi si le jet ne dépasse pas la chance). Si le site change ce format, le script se rabat sur la tournure (« n’avez pas réussi », « bafouillé », « tenté de »…), et une autre formulation compte alors comme une réussite.
 - Seuls tes trajets sont regroupés (« Vous êtes sorti du bâtiment… » puis « Vous êtes entré dans le bâtiment… », à une minute près) ; ceux du chef de groupe restent sur deux lignes.
 - Comme le script est actif sur tout le site, un autre tableau `table-condensed` dont les lignes commencent par une date `jj/mm (hh:mm)` serait replié lui aussi.
@@ -114,6 +152,7 @@ Une seule source suffit : c’est le même script, et l’extension le met ensui
 2. Clique sur **▸ Texte** ou **▸ Détails (N)** pour déplier une entrée, ou sur les boutons du haut pour tout déplier.
 3. Clique sur l’onglet **Seulement moi** pour ne garder que ce qui te concerne ; **Rapport** réaffiche tout.
 4. Clique sur **Masquer les changements de pièces** pour les cacher ; les entrées et sorties de bâtiment, de ville et de province restent affichées.
+5. Clique sur **Exporter (JSON)** pour télécharger les lignes chargées dans un fichier.
 
 ![Aperçu du rapport replié](apercu.png)
 

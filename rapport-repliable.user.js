@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.7.17
+// @version      1.7.18
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -23,9 +23,12 @@
   const STORE_KEY = 'krr-defauts';
   const ONLY_ME_KEY = 'krr-seulement-moi';
   const MOVES_KEY = 'krr-sans-deplacements';
-  const EXPORT_LABEL = 'Exporter (JSON)';
   // À changer si un champ de l'export change de nom ou de sens
   const EXPORT_FORMAT = 'kraland-rapport/1';
+  // Adresse d'une page du rapport : /report/<personnage>[/<numéro>]
+  const PAGE_RE = /^(\/report\/[^/]*\D[^/]*)(?:\/(\d+))?\/?$/;
+  const PAGE_DELAY = 1000;
+  const MAX_PAGES = 500;
   const BLOCKS = new Set(['P', 'DIV', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'TABLE', 'TR']);
 
   // "X a dit : « ... »" : le texte commence au guillemet
@@ -1108,8 +1111,7 @@
       bar.appendChild(btn);
       const exp = el('button', 'krr-export btn btn-default btn-sm');
       exp.type = 'button';
-      exp.textContent = EXPORT_LABEL;
-      exp.title = 'Télécharge le rapport dans un fichier JSON (tout le rapport, filtres ignorés)';
+      exportIdle(exp);
       bar.appendChild(exp);
     }
     table.before(bar);
@@ -1118,7 +1120,7 @@
 
   function labelGlobal(btn) {
     const open = defaults[btn.dataset.krrKind];
-    btn.textContent = (open ? 'Replier tous les ' : 'Déplier tous les ') + btn.dataset.krrNoun;
+    btn.textContent = (open ? 'Replier les ' : 'Déplier les ') + btn.dataset.krrNoun;
     btn.setAttribute('aria-pressed', String(open));
     btn.classList.toggle('active', open);
   }
@@ -1134,18 +1136,88 @@
     btn.classList.toggle('active', hideMoves);
   }
 
-  // Export JSON de toutes les lignes chargées dans la page, masquées comprises.
-  // Aucune requête : on lit une copie de chaque ligne, la page n'est pas touchée.
-  function exportReport(btn) {
+  // Export JSON de tout le rapport, lignes masquées comprises. La page affichée est lue
+  // sur place ; les autres sont chargées une à une, avec une pause entre deux.
+  // Fin : page vide, introuvable, ou identique à la précédente (le site renvoie la dernière).
+  async function exportReport(btn) {
+    if (btn.disabled) return;
+    btn.disabled = true;
     try {
-      const entries = reportRows().filter(isEventRow).map((row) => entryOf(row.cloneNode(true)));
+      const paging = reportPaging();
+      const entries = [];
+      let previous = null;
+      let requests = 0;
+      for (let n = 1; n <= (paging ? MAX_PAGES : 1); n++) {
+        let page;
+        if (!paging || n === paging.current) {
+          page = reportRows().filter(isEventRow).map((row) => entryOf(row.cloneNode(true)));
+        } else {
+          exportShow(btn, 'spinner fa-spin', n + (n <= paging.last ? '/' + paging.last : ''));
+          if (requests++) await new Promise((r) => setTimeout(r, PAGE_DELAY));
+          page = await pageEntries(n === 1 ? paging.base : paging.base + '/' + n);
+        }
+        const signature = JSON.stringify(page);
+        if (!page.length || signature === previous) {
+          // Avant la page affichée, une page manquante est une erreur, pas la fin
+          if (paging && n < paging.current) throw new Error('page ' + n);
+          break;
+        }
+        previous = signature;
+        entries.push(...page);
+      }
       const now = new Date();
       const data = { format: EXPORT_FORMAT, exporte: isoLocal(now, true), personnage: myName, entrees: entries };
       download(JSON.stringify(data, null, 2), 'rapport-kraland-' + isoLocal(now, false) + '.json');
+      exportIdle(btn);
     } catch (err) {
-      btn.textContent = 'Export impossible';
-      setTimeout(() => { btn.textContent = EXPORT_LABEL; }, 4000);
+      exportShow(btn, 'exclamation-triangle', 'Échec');
+      btn.title = 'Export impossible';
+      setTimeout(() => exportIdle(btn), 4000);
+    } finally {
+      btn.disabled = false;
     }
+  }
+
+  // Bouton d'export : une icône seule, pour que la barre tienne sur une ligne
+  function exportIdle(btn) {
+    exportShow(btn, 'file-download', '');
+    btn.title = 'Exporter tout le rapport en JSON (toutes les pages, filtres ignorés)';
+    btn.setAttribute('aria-label', 'Exporter le rapport en JSON');
+  }
+
+  function exportShow(btn, icon, text) {
+    const i = el('i', 'fa fa-' + icon);
+    i.setAttribute('aria-hidden', 'true');
+    btn.replaceChildren(i, text ? ' ' + text : '');
+  }
+
+  // Pages du rapport : /report/<personnage> puis /report/<personnage>/2, /3…
+  // Le personnage vient de l'adresse, d'un lien vers une autre page, ou du menu des personnages.
+  function reportPaging() {
+    const here = location.pathname.match(PAGE_RE);
+    const links = [...document.querySelectorAll('a[href]')].map((a) => a.pathname.match(PAGE_RE)).filter((m) => m && m[2]);
+    let base = (here && here[1]) || (links[0] && links[0][1]);
+    if (!base) {
+      const select = document.querySelector('select[name="top"]');
+      if (select && /\D/.test(select.value)) base = '/report/' + select.value;
+    }
+    if (!base) return null;
+    const current = here && here[2] ? +here[2] : 1;
+    // Nombre de pages d'après la pagination, pour la progression seulement : la fin reste la page vide
+    const numbers = links.filter((m) => m[1] === base).map((m) => +m[2]);
+    return { base, current, last: numbers.length ? Math.max(current, ...numbers) : 0 };
+  }
+
+  async function pageEntries(url) {
+    const res = await fetch(url, { credentials: 'same-origin' });
+    if (res.status === 404) return [];
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const html = new TextDecoder(document.characterSet).decode(await res.arrayBuffer());
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    return [...doc.querySelectorAll('table.table-condensed')]
+      .flatMap((t) => [...t.rows])
+      .filter(isEventRow)
+      .map((row) => entryOf(document.importNode(row, true)));
   }
 
   // Copie d'une ligne : même découpage action / Texte / Détails qu'à l'affichage

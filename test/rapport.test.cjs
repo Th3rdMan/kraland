@@ -10,6 +10,13 @@ const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..');
 const SCRIPT = path.join(ROOT, 'rapport-repliable.user.js');
 const FIXTURE = fs.readFileSync(path.join(__dirname, 'fixture-rapport.html'));
+// Page 2 du rapport, pour l'export. La page 3 renvoie la même chose, comme le site après la dernière page.
+const PAGE_2 = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><table class="table table-condensed">'
+  + '<tr><th>Date</th><th>Évènement</th></tr>'
+  + '<tr><td>09/12 (23:50)</td><td>Hector Lune a dit à tous ceux présents : « Bonne nuit ! »</td></tr>'
+  + '<tr><td>09/12 (23:40)</td><td>Vous avez dormi.<div class="text-muted mini">[PV] +2</div></td></tr>'
+  + '</table></body></html>';
+const pagesAsked = [];
 
 const results = [];
 async function test(name, fn) {
@@ -32,8 +39,15 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
 
 (async () => {
   const server = http.createServer((req, res) => {
+    const page = req.url.match(/^\/report\/[^/]+\/(\d+)$/);
+    if (page) pagesAsked.push(req.url);
+    if (page && !['2', '3'].includes(page[1])) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(FIXTURE);
+    res.end(page ? PAGE_2 : FIXTURE);
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${server.address().port}/report`;
@@ -187,7 +201,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await page.$$eval('.krr-global', (n) => n.length), 1);
     assert.equal(await page.$eval('.krr-global', (n) => n.nextElementSibling.tagName), 'TABLE');
     assert.deepEqual(await page.$$eval('.krr-all', (bs) => bs.map((b) => b.textContent)),
-      ['Déplier tous les textes', 'Déplier tous les détails']);
+      ['Déplier les textes', 'Déplier les détails']);
   });
 
   await test('table ajoutée après coup (page suivante) : traitée aussi', async () => {
@@ -216,12 +230,12 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await visibleText(page, 'r-tardive'), 'Pépin Lefort chante :');
   });
 
-  await test('« Déplier tous les détails » : appliqué partout et mémorisé', async () => {
+  await test('« Déplier les détails » : appliqué partout et mémorisé', async () => {
     await page.click('.krr-all[data-krr-kind="details"]');
     const shown = await page.$$eval('.krr-details', (ps) => ps.map((p) => getComputedStyle(p).display !== 'none'));
     assert.equal(shown.length, 8);
     assert.equal(shown.every(Boolean), true);
-    assert.equal(await page.$eval('.krr-all[data-krr-kind="details"]', (b) => b.textContent), 'Replier tous les détails');
+    assert.equal(await page.$eval('.krr-all[data-krr-kind="details"]', (b) => b.textContent), 'Replier les détails');
 
     await page.reload();
     await page.addScriptTag({ path: SCRIPT });
@@ -248,7 +262,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await other.reload();
     await other.addScriptTag({ path: SCRIPT });
     assert.equal(await isShown(other, '#r-tournee .krr-details'), true);
-    assert.equal(await other.$eval('.krr-all[data-krr-kind="details"]', (b) => b.textContent), 'Replier tous les détails');
+    assert.equal(await other.$eval('.krr-all[data-krr-kind="details"]', (b) => b.textContent), 'Replier les détails');
     await other.close();
   });
 
@@ -439,7 +453,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     const label = () => p.$eval('.krr-moves', (b) => b.textContent);
     // Les deux premiers dépendent du réglage laissé par les tests précédents
     assert.deepEqual(await p.$$eval('.krr-global button', (bs) => bs.map((b) => b.textContent.replace(/^\S+ /, ''))),
-      ['tous les textes', 'tous les détails', 'les changements de pièces (3)', '(JSON)']);
+      ['les textes', 'les détails', 'les changements de pièces (3)', '']);
     assert.equal(await label(), 'Masquer les changements de pièces (3)');
     assert.equal(await hidden(p, 'r-entree'), false);
 
@@ -1150,7 +1164,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await page.$eval('#r-fiche', (r) => r.dataset.krr || r.dataset.krrMoi || ''), '');
   });
 
-  await test('export JSON : tout le rapport, découpé comme à l\'affichage, page intacte', async () => {
+  await test('export JSON : toutes les pages, découpées comme à l\'affichage, page intacte', async () => {
+    pagesAsked.length = 0;
     // Avec des lignes masquées : l'export les garde
     const hidden = () => page.$$eval('tr[data-krr-moi]', (rows) => rows.filter((r) => getComputedStyle(r).display === 'none').length);
     const toggled = !(await hidden());
@@ -1164,8 +1179,15 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(data.format, 'kraland-rapport/1');
     assert.equal(data.personnage, 'Gaspard Tournesol');
     assert.match(data.exporte, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
-    // Toutes les lignes du rapport, masquées comprises, trajets non fusionnés
-    assert.equal(data.entrees.length, await page.$$eval('tr[data-krr-moi]', (rows) => rows.length));
+    // Page affichée (lignes masquées comprises, trajets non fusionnés), puis la page 2.
+    // Le personnage vient du menu (« gaspard-tournesol-2 ») ; la page 3, identique à la 2, arrête l'export.
+    assert.deepEqual(pagesAsked, ['/report/gaspard-tournesol-2/2', '/report/gaspard-tournesol-2/3']);
+    const shown = await page.$$eval('tr[data-krr-moi]', (rows) => rows.length);
+    assert.equal(data.entrees.length, shown + 2);
+    const [nuit, dodo] = data.entrees.slice(shown);
+    assert.match(nuit.date, /^\d{4}-12-09T23:50$/);
+    assert.equal(nuit.texte, '« Bonne nuit ! »');
+    assert.deepEqual(dodo.details, ['[PV] +2']);
     const by = (start) => data.entrees.find((e) => e.action.startsWith(start));
     assert.deepEqual(by('Vous avez achevé l\'œuvre'), {
       date: by('Vous avez achevé l\'œuvre').date,
@@ -1197,7 +1219,17 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.ok(by('Vous êtes entré dans le bâtiment Restaurant'));
     // La page affichée n'a pas bougé
     assert.equal(await page.$$eval('tr', (rows) => rows.length), rowsBefore);
-    assert.equal(await page.$eval('.krr-export', (b) => b.textContent + (b.disabled ? ' (inactif)' : '')), 'Exporter (JSON)');
+    assert.equal(await page.$eval('.krr-export', (b) => b.innerHTML + (b.disabled ? ' (inactif)' : '')),
+      '<i class="fa fa-file-download" aria-hidden="true"></i>');
+  });
+
+  await test('barre du haut sur une seule ligne, même à 600 px de large', async () => {
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 600, height: size.height });
+    const tops = await page.$$eval('.krr-global button', (bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)));
+    await page.setViewportSize(size);
+    assert.equal(tops.length, 4);
+    assert.equal(new Set(tops).size, 1, 'boutons sur plusieurs lignes : ' + tops.join(', '));
   });
 
   await test('aucune erreur JavaScript', async () => {

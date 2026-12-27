@@ -15,6 +15,7 @@ const PAGE_2 = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><t
   + '<tr><th>Date</th><th>Évènement</th></tr>'
   + '<tr><td>09/12 (23:50)</td><td>Hector Lune a dit à tous ceux présents : « Bonne nuit ! »</td></tr>'
   + '<tr><td>09/12 (23:40)</td><td>Vous avez dormi.<div class="text-muted mini">[PV] +2</div></td></tr>'
+  + '<tr><td>09/12 (23:30)</td><td>Lina Cœurdor a dit : « Regarde ! » <img src="/image-page-2.gif" alt=":)"></td></tr>'
   + '</table></body></html>';
 const pagesAsked = [];
 
@@ -40,14 +41,20 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
 (async () => {
   const server = http.createServer((req, res) => {
     const page = req.url.match(/^\/report\/[^/]+\/(\d+)$/);
-    if (page) pagesAsked.push(req.url);
+    if (page || req.url.startsWith('/image')) pagesAsked.push(req.url);
     // Personnage « sans-rapport » : ses pages n'ont pas de tableau, comme une page de connexion
     if (page && req.url.startsWith('/report/sans-rapport-1/')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end('<!DOCTYPE html><html><head><title>Connexion</title></head><body><form></form></body></html>');
       return;
     }
-    if (page && !['2', '3'].includes(page[1])) {
+    // Personnage « sur-page-2 » : on ouvre sa page 2 (la page de test) ; sa page 1 est courte, il n'a pas de page 3
+    if (page && req.url.startsWith('/report/sur-page-2-5/') && page[1] !== '3') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(page[1] === '1' ? PAGE_2 : FIXTURE);
+      return;
+    }
+    if (page && (!['2', '3'].includes(page[1]) || req.url.startsWith('/report/sur-page-2-5/'))) {
       res.writeHead(404);
       res.end();
       return;
@@ -1187,15 +1194,17 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.match(data.exporte, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
     // Page affichée (lignes masquées comprises, trajets non fusionnés), puis la page 2.
     // Le personnage vient du menu (« gaspard-tournesol-2 ») ; la page 3, identique à la 2, arrête l'export.
+    // Aucune image des pages lues n'est téléchargée
     assert.deepEqual(pagesAsked, ['/report/gaspard-tournesol-2/2', '/report/gaspard-tournesol-2/3']);
     const shown = await page.$$eval('tr[data-krr-moi]', (rows) => rows.length);
-    assert.equal(data.entrees.length, shown + 2);
+    assert.equal(data.entrees.length, shown + 3);
     assert.deepEqual(data.pages, [
       { page: 1, adresse: '/report', lignes: shown },
-      { page: 2, adresse: '/report/gaspard-tournesol-2/2', statut: 200, lignes: 2 },
-      { page: 3, adresse: '/report/gaspard-tournesol-2/3', statut: 200, lignes: 2, fin: 'identique à la précédente' },
+      { page: 2, adresse: '/report/gaspard-tournesol-2/2', statut: 200, lignes: 3 },
+      { page: 3, adresse: '/report/gaspard-tournesol-2/3', statut: 200, lignes: 3, fin: 'identique à la précédente' },
     ]);
-    const [nuit, dodo] = data.entrees.slice(shown);
+    const [nuit, dodo, regarde] = data.entrees.slice(shown);
+    assert.equal(regarde.texte, '« Regarde ! » :)');
     assert.match(nuit.date, /^\d{4}-12-09T23:50$/);
     assert.equal(nuit.texte, '« Bonne nuit ! »');
     assert.deepEqual(dodo.details, ['[PV] +2']);
@@ -1245,6 +1254,49 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     });
     assert.equal(data.pages.length, 2);
     assert.equal(data.entrees.length, data.pages[0].lignes);
+  });
+
+  await test('export JSON : personnage lu dans les liens de pagination, pas dans un lien isolé', async () => {
+    await page.evaluate(() => {
+      const nav = document.createElement('ul');
+      nav.id = 'pagination-test';
+      nav.innerHTML = '<li><a href="/report/autre-perso-9/4">autre</a></li>'
+        + '<li><a href="/report/hector-lune-7/2">2</a></li><li><a href="/report/hector-lune-7/3">3</a></li>'
+        + '<li><a href="/report/hector-lune-7/2">»</a></li>';
+      document.querySelector('table.table-condensed').after(nav);
+    });
+    pagesAsked.length = 0;
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.krr-global .krr-export')]);
+    await page.evaluate(() => document.getElementById('pagination-test').remove());
+    const data = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    assert.deepEqual(pagesAsked, ['/report/hector-lune-7/2', '/report/hector-lune-7/3']);
+    assert.equal(data.pages[2].fin, 'identique à la précédente');
+  });
+
+  await test('export JSON depuis la page 2 : la page 1 d\'abord, arrêt sur la page 3 introuvable', async () => {
+    const p2 = await context.newPage();
+    p2.on('pageerror', (e) => errors.push(e));
+    await p2.goto(url.replace(/\/report$/, '/report/sur-page-2-5/2'));
+    await p2.evaluate(() => {
+      const link = document.createElement('a');
+      link.href = '/report/sur-page-2-5/1';
+      link.textContent = '1';
+      document.body.appendChild(link);
+    });
+    await p2.addScriptTag({ path: SCRIPT });
+    pagesAsked.length = 0;
+    const [dl] = await Promise.all([p2.waitForEvent('download'), p2.click('.krr-global .krr-export')]);
+    const data = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    const shown = await p2.$$eval('tr[data-krr-moi]', (rows) => rows.length);
+    await p2.close();
+    assert.deepEqual(pagesAsked, ['/report/sur-page-2-5/1', '/report/sur-page-2-5/3']);
+    assert.deepEqual(data.pages, [
+      { page: 1, adresse: '/report/sur-page-2-5/1', statut: 200, lignes: 3 },
+      { page: 2, adresse: '/report/sur-page-2-5/2', lignes: shown },
+      { page: 3, adresse: '/report/sur-page-2-5/3', statut: 404, lignes: 0, fin: 'aucune ligne' },
+    ]);
+    assert.equal(data.entrees.length, 3 + shown);
+    assert.equal(data.entrees[0].texte, '« Bonne nuit ! »');
   });
 
   await test('barre du haut sur une seule ligne, même à 600 px de large', async () => {

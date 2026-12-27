@@ -26,7 +26,7 @@
   // À changer si un champ de l'export change de nom ou de sens
   const EXPORT_FORMAT = 'kraland-rapport/1';
   // Adresse d'une page du rapport : /report/<personnage>[/<numéro>]
-  const PAGE_RE = /^(\/report\/[^/]*\D[^/]*)(?:\/(\d+))?\/?$/;
+  const PAGE_RE = /^(\/report\/[^/]*[^/\d][^/]*)(?:\/(\d+))?\/?$/;
   const PAGE_DELAY = 1000;
   const MAX_PAGES = 500;
   const BLOCKS = new Set(['P', 'DIV', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'TABLE', 'TR']);
@@ -1144,6 +1144,8 @@
     btn.disabled = true;
     try {
       const paging = reportPaging();
+      // Copie dans un document sans fenêtre : les images des lignes n'y sont pas chargées
+      const inert = document.implementation.createHTMLDocument('');
       const entries = [];
       // Ce que chaque page a donné, et pourquoi l'export s'est arrêté : de quoi comprendre un fichier incomplet
       const pages = [];
@@ -1153,12 +1155,12 @@
         let page;
         let info;
         if (!paging || n === paging.current) {
-          page = reportRows().filter(isEventRow).map((row) => entryOf(row.cloneNode(true)));
+          page = reportRows().filter(isEventRow).map((row) => entryOf(inert.importNode(row, true)));
           info = { page: n, adresse: location.pathname, lignes: page.length };
         } else {
           exportShow(btn, 'spinner fa-spin', n + (n <= paging.last ? '/' + paging.last : ''));
           if (requests++) await new Promise((r) => setTimeout(r, PAGE_DELAY));
-          const got = await pageEntries(n === 1 ? paging.base : paging.base + '/' + n);
+          const got = await pageEntries(paging.url(n));
           page = got.entries;
           info = { page: n, adresse: got.path, statut: got.status, lignes: page.length, ...got.empty };
         }
@@ -1200,21 +1202,27 @@
     btn.replaceChildren(i, text ? ' ' + text : '');
   }
 
-  // Pages du rapport : /report/<personnage> puis /report/<personnage>/2, /3…
-  // Le personnage vient de l'adresse, d'un lien vers une autre page, ou du menu des personnages.
+  // Pages du rapport : /report (ou /report/<personnage>) puis /report/<personnage>/2, /3…
+  // Le personnage vient de l'adresse, des liens de pagination, ou du menu des personnages.
   function reportPaging() {
     const here = location.pathname.match(PAGE_RE);
     const links = [...document.querySelectorAll('a[href]')].map((a) => a.pathname.match(PAGE_RE)).filter((m) => m && m[2]);
-    let base = (here && here[1]) || (links[0] && links[0][1]);
+    // Parmi les liens numérotés, la pagination est celle qui revient le plus souvent
+    const counts = new Map();
+    links.forEach((m) => counts.set(m[1], (counts.get(m[1]) || 0) + 1));
+    const frequent = [...counts].sort((a, b) => b[1] - a[1])[0];
+    let base = (here && here[1]) || (frequent && frequent[0]);
     if (!base) {
       const select = document.querySelector('select[name="top"]');
       if (select && /\D/.test(select.value)) base = '/report/' + select.value;
     }
     if (!base) return null;
     const current = here && here[2] ? +here[2] : 1;
-    // Nombre de pages d'après la pagination, pour la progression seulement : la fin reste la page vide
-    const numbers = links.filter((m) => m[1] === base).map((m) => +m[2]);
-    return { base, current, last: numbers.length ? Math.max(current, ...numbers) : 0 };
+    // Adresse d'une page : celle du lien de pagination s'il y en a un, sinon /report pour la 1, base/n ensuite.
+    // Le nombre de pages ne sert qu'à la progression : la fin reste la page vide.
+    const byNumber = new Map(links.filter((m) => m[1] === base).map((m) => [+m[2], m[0]]));
+    const url = (n) => byNumber.get(n) || (n === 1 ? '/report' : base + '/' + n);
+    return { base, current, url, last: byNumber.size ? Math.max(current, ...byNumber.keys()) : 0 };
   }
 
   // Adresse finale (après une éventuelle redirection), statut et lignes d'une page
@@ -1227,7 +1235,8 @@
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const tables = [...doc.querySelectorAll('table.table-condensed')];
     const rows = tables.flatMap((t) => [...t.rows]);
-    const entries = rows.filter(isEventRow).map((row) => entryOf(document.importNode(row, true)));
+    // Les lignes restent dans le document lu, qui ne charge pas d'images
+    const entries = rows.filter(isEventRow).map((row) => entryOf(row));
     // Page sans ligne : de quoi savoir si le tableau manque (page de connexion, rapport chargé à part…)
     const empty = entries.length ? null : { titre: doc.title.trim(), tableaux: tables.length, rangees: rows.length };
     return { path, status: res.status, entries, empty };

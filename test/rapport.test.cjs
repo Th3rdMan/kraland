@@ -439,7 +439,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     const label = () => p.$eval('.krr-moves', (b) => b.textContent);
     // Les deux premiers dépendent du réglage laissé par les tests précédents
     assert.deepEqual(await p.$$eval('.krr-global button', (bs) => bs.map((b) => b.textContent.replace(/^\S+ /, ''))),
-      ['tous les textes', 'tous les détails', 'les changements de pièces (3)']);
+      ['tous les textes', 'tous les détails', 'les changements de pièces (3)', '(JSON)']);
     assert.equal(await label(), 'Masquer les changements de pièces (3)');
     assert.equal(await hidden(p, 'r-entree'), false);
 
@@ -1148,6 +1148,56 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   await test('autre tableau « table-condensed » sans date « jj/mm (hh:mm) » : intact', async () => {
     assert.equal(await page.$eval('#r-fiche', (r) => r.cells[1].innerHTML), 'Points de vie<br>stables');
     assert.equal(await page.$eval('#r-fiche', (r) => r.dataset.krr || r.dataset.krrMoi || ''), '');
+  });
+
+  await test('export JSON : tout le rapport, découpé comme à l\'affichage, page intacte', async () => {
+    // Avec des lignes masquées : l'export les garde
+    const hidden = () => page.$$eval('tr[data-krr-moi]', (rows) => rows.filter((r) => getComputedStyle(r).display === 'none').length);
+    const toggled = !(await hidden());
+    if (toggled) await page.click('.krr-moves');
+    assert.ok((await hidden()) > 0);
+    const rowsBefore = await page.$$eval('tr', (rows) => rows.length);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.krr-global .krr-export')]);
+    if (toggled) await page.click('.krr-moves');
+    assert.match(dl.suggestedFilename(), /^rapport-kraland-\d{4}-\d{2}-\d{2}\.json$/);
+    const data = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    assert.equal(data.format, 'kraland-rapport/1');
+    assert.equal(data.personnage, 'Gaspard Tournesol');
+    assert.match(data.exporte, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+    // Toutes les lignes du rapport, masquées comprises, trajets non fusionnés
+    assert.equal(data.entrees.length, await page.$$eval('tr[data-krr-moi]', (rows) => rows.length));
+    const by = (start) => data.entrees.find((e) => e.action.startsWith(start));
+    assert.deepEqual(by('Vous avez achevé l\'œuvre'), {
+      date: by('Vous avez achevé l\'œuvre').date,
+      type: 'Œuvre',
+      action: 'Vous avez achevé l\'œuvre Sculpture « Le Penseur » (la qualité baisse de 1%).',
+      texte: null,
+      details: ['[PM] -10'],
+      jet: { tirage: 62, chance: 75, reussi: true },
+      moi: true,
+    });
+    assert.match(by('Vous avez achevé l\'œuvre').date, /^\d{4}-12-10T17:12$/);
+    const tournee = by('Barnabé le Repenti a payé une tournée générale');
+    assert.equal(tournee.type, 'Tournée');
+    assert.ok(tournee.texte.startsWith('« Je salue toutes les personnes présentes'));
+    assert.ok(tournee.texte.includes('!\n\nC\'est réellement un plaisir'));
+    assert.equal(tournee.details.length, 8);
+    assert.equal(tournee.details[3], 'Hector Lune : C\'était mauvais au point de rendre malade.');
+    assert.equal(by('Kramail de Zoé Martel').texte, 'Coucou, on se voit à l\'auberge ?');
+    // Les listes de noms restent dans l'action, sans « (10 noms) »
+    const spectacle = by('Vous avez donné un spectacle distrayant');
+    assert.ok(spectacle.action.includes('applaudi (Léa Rousseau, Hugo Martin, Zoé Martel'));
+    assert.ok(!spectacle.action.includes('noms)'));
+    assert.deepEqual(by('Ophélie Durand est arrivée'), {
+      date: by('Ophélie Durand est arrivée').date, type: null, action: 'Ophélie Durand est arrivée dans la zone.',
+      texte: null, details: [], jet: null, moi: false,
+    });
+    assert.equal(by('Igor de Valbrume vous a attaqué').moi, true);
+    assert.ok(by('Vous êtes sorti du bâtiment Hôtel'));
+    assert.ok(by('Vous êtes entré dans le bâtiment Restaurant'));
+    // La page affichée n'a pas bougé
+    assert.equal(await page.$$eval('tr', (rows) => rows.length), rowsBefore);
+    assert.equal(await page.$eval('.krr-export', (b) => b.textContent + (b.disabled ? ' (inactif)' : '')), 'Exporter (JSON)');
   });
 
   await test('aucune erreur JavaScript', async () => {

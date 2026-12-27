@@ -3,8 +3,8 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.7.16
-// @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables. Rien n'est supprimé, tout se réaffiche d'un clic.
+// @version      1.7.17
+// @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
 // @match        http://kraland.org/*
@@ -23,6 +23,10 @@
   const STORE_KEY = 'krr-defauts';
   const ONLY_ME_KEY = 'krr-seulement-moi';
   const MOVES_KEY = 'krr-sans-deplacements';
+  const EXPORT_LABEL = 'Exporter (JSON)';
+  // À changer si un champ de l'export change de nom ou de sens
+  const EXPORT_FORMAT = 'kraland-rapport/1';
+  const BLOCKS = new Set(['P', 'DIV', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'TABLE', 'TR']);
 
   // "X a dit : « ... »" : le texte commence au guillemet
   const QUOTE_RE = /:\s*«/;
@@ -649,12 +653,15 @@
   }
 
   // Le rapport ne donne pas l'année : une date plus tard qu'après-demain est de l'an dernier
-  function dayLabel(date) {
+  function dayOf(date) {
     const now = new Date();
     const limit = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
-    let when = new Date(now.getFullYear(), date.month - 1, date.day);
-    if (when > limit) when = new Date(now.getFullYear() - 1, date.month - 1, date.day);
-    return DAYS[when.getDay()] + ' ' + date.key;
+    const when = new Date(now.getFullYear(), date.month - 1, date.day);
+    return when > limit ? new Date(now.getFullYear() - 1, date.month - 1, date.day) : when;
+  }
+
+  function dayLabel(date) {
+    return DAYS[dayOf(date).getDay()] + ' ' + date.key;
   }
 
   // « sorti du bâtiment A » puis « entré dans le bâtiment B » à la même minute (ou presque) :
@@ -1053,6 +1060,13 @@
       setOnlyMe(!!mine && !onlyMe);
       return;
     }
+    const exp = e.target.closest('.krr-export');
+    if (exp) {
+      e.preventDefault();
+      e.stopPropagation();
+      exportReport(exp);
+      return;
+    }
     if (e.target.closest('.krr-moves')) {
       e.preventDefault();
       e.stopPropagation();
@@ -1092,6 +1106,11 @@
       const btn = el('button', 'krr-moves btn btn-default btn-sm');
       btn.type = 'button';
       bar.appendChild(btn);
+      const exp = el('button', 'krr-export btn btn-default btn-sm');
+      exp.type = 'button';
+      exp.textContent = EXPORT_LABEL;
+      exp.title = 'Télécharge le rapport dans un fichier JSON (tout le rapport, filtres ignorés)';
+      bar.appendChild(exp);
     }
     table.before(bar);
     labelMoves();
@@ -1113,6 +1132,110 @@
       + 'Les entrées et sorties de bâtiment, de ville et de province restent affichées.';
     btn.setAttribute('aria-pressed', String(hideMoves));
     btn.classList.toggle('active', hideMoves);
+  }
+
+  // Export JSON de toutes les lignes chargées dans la page, masquées comprises.
+  // Aucune requête : on lit une copie de chaque ligne, la page n'est pas touchée.
+  function exportReport(btn) {
+    try {
+      const entries = reportRows().filter(isEventRow).map((row) => entryOf(row.cloneNode(true)));
+      const now = new Date();
+      const data = { format: EXPORT_FORMAT, exporte: isoLocal(now, true), personnage: myName, entrees: entries };
+      download(JSON.stringify(data, null, 2), 'rapport-kraland-' + isoLocal(now, false) + '.json');
+    } catch (err) {
+      btn.textContent = 'Export impossible';
+      setTimeout(() => { btn.textContent = EXPORT_LABEL; }, 4000);
+    }
+  }
+
+  // Copie d'une ligne : même découpage action / Texte / Détails qu'à l'affichage
+  function entryOf(row) {
+    const cell = lastCell(row);
+    const date = dateOf(row);
+    // Un trajet fusionné redevient sa ligne d'origine
+    cell.classList.remove('krr-trajet');
+    if (row.dataset.krr !== '1') enhance(cell);
+    const found = actionIcon(cell);
+    const moi = concernsMe(cell) !== '0';
+    const roll = rollOf(row, cell);
+    const action = cell.cloneNode(true);
+    action.querySelectorAll('.krr-bar, .krr-panel').forEach((n) => n.remove());
+    const text = cell.querySelector(':scope > .krr-text');
+    const details = cell.querySelector(':scope > .krr-details');
+    // Les listes de noms reprennent leur place dans l'action, à la place de « (10 noms) »
+    const names = details ? [...details.querySelectorAll(':scope > .krr-liste')] : [];
+    action.querySelectorAll('.krr-compte').forEach((count, i) => {
+      if (names[i]) count.replaceWith(...names[i].childNodes);
+    });
+    names.forEach((n) => n.remove());
+    return {
+      date: date && isoDate(date),
+      type: found ? found[1] : null,
+      action: plainText(action).replace(/\s+/g, ' '),
+      texte: (text && plainText(text)) || null,
+      details: details ? detailLines(details) : [],
+      jet: roll,
+      moi,
+    };
+  }
+
+  function rollOf(row, cell) {
+    const pct = row.querySelector('.fa-percentage');
+    if (!pct) return null;
+    const holder = pct.closest('[title], [data-original-title]');
+    const m = holder && row.contains(holder)
+      && ROLL_RE.exec(holder.getAttribute('title') || holder.getAttribute('data-original-title') || '');
+    if (m) return { tirage: +m[1], chance: +m[2], reussi: +m[1] <= +m[2] };
+    return { tirage: null, chance: null, reussi: !FAIL_RE.test(actionText(cell)) };
+  }
+
+  // Une ligne par effet, par bloc de statistiques ou par liste de noms
+  function detailLines(panel) {
+    return [...panel.children]
+      .flatMap((n) => (n.matches('ul, ol') ? [...n.children].filter((li) => li.tagName === 'LI') : [n]))
+      .map((n) => plainText(n).replace(/\s+/g, ' '))
+      .filter(Boolean);
+  }
+
+  // Texte avec ses retours à la ligne (innerText ne marche pas hors de la page)
+  function plainText(node) {
+    let out = '';
+    const walk = (n) => {
+      if (n.nodeType === Node.TEXT_NODE) { out += n.data; return; }
+      if (n.nodeType !== Node.ELEMENT_NODE) return;
+      if (n.tagName === 'BR') { out += '\n'; return; }
+      if (n.tagName === 'IMG') { out += n.alt || ''; return; }
+      const block = BLOCKS.has(n.tagName);
+      if (block) out += '\n';
+      n.childNodes.forEach(walk);
+      if (block) out += '\n';
+    };
+    walk(node);
+    return out.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  function isoDate(date) {
+    const day = dayOf(date);
+    const pad = (n) => String(n).padStart(2, '0');
+    return day.getFullYear() + '-' + pad(date.month) + '-' + pad(date.day)
+      + 'T' + pad(Math.floor(date.minutes / 60)) + ':' + pad(date.minutes % 60);
+  }
+
+  function isoLocal(d, withTime) {
+    const pad = (n) => String(n).padStart(2, '0');
+    const day = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    return withTime ? day + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) : day;
+  }
+
+  function download(text, name) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   // Onglets Rapport / Combats. onReport : Rapport est l'onglet actif.

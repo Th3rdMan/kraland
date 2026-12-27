@@ -1,6 +1,6 @@
 # 🧹 Kraland – Rapport épuré
 
-![Version](https://img.shields.io/badge/Version-1.7.18-blue)
+![Version](https://img.shields.io/badge/Version-1.7.19-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -94,6 +94,11 @@ Un objet JSON, avec une entrée par ligne du rapport, dans l’ordre du site : l
   "format": "kraland-rapport/1",
   "exporte": "2026-12-27T19:14",
   "personnage": "Gaspard Tournesol",
+  "pages": [
+    { "page": 1, "adresse": "/report/gaspard-tournesol-2", "lignes": 50 },
+    { "page": 2, "adresse": "/report/gaspard-tournesol-2/2", "statut": 200, "lignes": 50 },
+    { "page": 3, "adresse": "/report/gaspard-tournesol-2/3", "statut": 404, "lignes": 0, "fin": "aucune ligne" }
+  ],
   "entrees": [
     {
       "date": "2026-12-10T17:12",
@@ -109,6 +114,7 @@ Un objet JSON, avec une entrée par ligne du rapport, dans l’ordre du site : l
 ```
 
 - `format` change si un champ change de nom ou de sens.
+- `pages` dit ce que chaque page a donné et pourquoi l’export s’est arrêté (`fin`) ; pour une page sans ligne, il note aussi son titre et le nombre de tableaux trouvés. Si le fichier te semble incomplet, c’est là qu’il faut regarder.
 - `type` est le nom de l’icône (celui qui s’affiche au survol), `null` pour une action non reconnue.
 - `texte` est le contenu de **▸ Texte**, avec ses retours à la ligne, ou `null`.
 - `details` donne une ligne par effet ou par bilan chiffré. Les listes de noms restent dans `action`, et un trajet fusionné redevient ses deux lignes.

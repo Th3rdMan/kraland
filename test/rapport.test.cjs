@@ -41,6 +41,12 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   const server = http.createServer((req, res) => {
     const page = req.url.match(/^\/report\/[^/]+\/(\d+)$/);
     if (page) pagesAsked.push(req.url);
+    // Personnage « sans-rapport » : ses pages n'ont pas de tableau, comme une page de connexion
+    if (page && req.url.startsWith('/report/sans-rapport-1/')) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end('<!DOCTYPE html><html><head><title>Connexion</title></head><body><form></form></body></html>');
+      return;
+    }
     if (page && !['2', '3'].includes(page[1])) {
       res.writeHead(404);
       res.end();
@@ -1184,6 +1190,11 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.deepEqual(pagesAsked, ['/report/gaspard-tournesol-2/2', '/report/gaspard-tournesol-2/3']);
     const shown = await page.$$eval('tr[data-krr-moi]', (rows) => rows.length);
     assert.equal(data.entrees.length, shown + 2);
+    assert.deepEqual(data.pages, [
+      { page: 1, adresse: '/report', lignes: shown },
+      { page: 2, adresse: '/report/gaspard-tournesol-2/2', statut: 200, lignes: 2 },
+      { page: 3, adresse: '/report/gaspard-tournesol-2/3', statut: 200, lignes: 2, fin: 'identique à la précédente' },
+    ]);
     const [nuit, dodo] = data.entrees.slice(shown);
     assert.match(nuit.date, /^\d{4}-12-09T23:50$/);
     assert.equal(nuit.texte, '« Bonne nuit ! »');
@@ -1221,6 +1232,19 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(await page.$$eval('tr', (rows) => rows.length), rowsBefore);
     assert.equal(await page.$eval('.krr-export', (b) => b.innerHTML + (b.disabled ? ' (inactif)' : '')),
       '<i class="fa fa-file-download" aria-hidden="true"></i>');
+  });
+
+  await test('export JSON : une page sans tableau arrête l\'export, et le fichier dit pourquoi', async () => {
+    await page.$eval('select[name="top"]', (s) => { s.selectedOptions[0].value = 'sans-rapport-1'; });
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.krr-global .krr-export')]);
+    await page.$eval('select[name="top"]', (s) => { s.selectedOptions[0].value = 'gaspard-tournesol-2'; });
+    const data = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    assert.deepEqual(data.pages[1], {
+      page: 2, adresse: '/report/sans-rapport-1/2', statut: 200, lignes: 0,
+      titre: 'Connexion', tableaux: 0, rangees: 0, fin: 'aucune ligne',
+    });
+    assert.equal(data.pages.length, 2);
+    assert.equal(data.entrees.length, data.pages[0].lignes);
   });
 
   await test('barre du haut sur une seule ligne, même à 600 px de large', async () => {

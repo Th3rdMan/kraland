@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.7.18
+// @version      1.7.19
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -1145,33 +1145,42 @@
     try {
       const paging = reportPaging();
       const entries = [];
+      // Ce que chaque page a donné, et pourquoi l'export s'est arrêté : de quoi comprendre un fichier incomplet
+      const pages = [];
       let previous = null;
       let requests = 0;
       for (let n = 1; n <= (paging ? MAX_PAGES : 1); n++) {
         let page;
+        let info;
         if (!paging || n === paging.current) {
           page = reportRows().filter(isEventRow).map((row) => entryOf(row.cloneNode(true)));
+          info = { page: n, adresse: location.pathname, lignes: page.length };
         } else {
           exportShow(btn, 'spinner fa-spin', n + (n <= paging.last ? '/' + paging.last : ''));
           if (requests++) await new Promise((r) => setTimeout(r, PAGE_DELAY));
-          page = await pageEntries(n === 1 ? paging.base : paging.base + '/' + n);
+          const got = await pageEntries(n === 1 ? paging.base : paging.base + '/' + n);
+          page = got.entries;
+          info = { page: n, adresse: got.path, statut: got.status, lignes: page.length, ...got.empty };
         }
+        pages.push(info);
         const signature = JSON.stringify(page);
         if (!page.length || signature === previous) {
+          info.fin = page.length ? 'identique à la précédente' : 'aucune ligne';
           // Avant la page affichée, une page manquante est une erreur, pas la fin
-          if (paging && n < paging.current) throw new Error('page ' + n);
+          if (paging && n < paging.current) throw new Error('page ' + n + ' : ' + info.fin);
           break;
         }
         previous = signature;
         entries.push(...page);
       }
       const now = new Date();
-      const data = { format: EXPORT_FORMAT, exporte: isoLocal(now, true), personnage: myName, entrees: entries };
+      const data = { format: EXPORT_FORMAT, exporte: isoLocal(now, true), personnage: myName, pages, entrees: entries };
       download(JSON.stringify(data, null, 2), 'rapport-kraland-' + isoLocal(now, false) + '.json');
       exportIdle(btn);
     } catch (err) {
+      console.warn('Rapport épuré : export impossible', err);
       exportShow(btn, 'exclamation-triangle', 'Échec');
-      btn.title = 'Export impossible';
+      btn.title = 'Export impossible : ' + err.message;
       setTimeout(() => exportIdle(btn), 4000);
     } finally {
       btn.disabled = false;
@@ -1208,16 +1217,20 @@
     return { base, current, last: numbers.length ? Math.max(current, ...numbers) : 0 };
   }
 
+  // Adresse finale (après une éventuelle redirection), statut et lignes d'une page
   async function pageEntries(url) {
     const res = await fetch(url, { credentials: 'same-origin' });
-    if (res.status === 404) return [];
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const path = new URL(res.url || url, location.href).pathname;
+    if (res.status === 404) return { path, status: 404, entries: [] };
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' sur ' + path);
     const html = new TextDecoder(document.characterSet).decode(await res.arrayBuffer());
     const doc = new DOMParser().parseFromString(html, 'text/html');
-    return [...doc.querySelectorAll('table.table-condensed')]
-      .flatMap((t) => [...t.rows])
-      .filter(isEventRow)
-      .map((row) => entryOf(document.importNode(row, true)));
+    const tables = [...doc.querySelectorAll('table.table-condensed')];
+    const rows = tables.flatMap((t) => [...t.rows]);
+    const entries = rows.filter(isEventRow).map((row) => entryOf(document.importNode(row, true)));
+    // Page sans ligne : de quoi savoir si le tableau manque (page de connexion, rapport chargé à part…)
+    const empty = entries.length ? null : { titre: doc.title.trim(), tableaux: tables.length, rangees: rows.length };
+    return { path, status: res.status, entries, empty };
   }
 
   // Copie d'une ligne : même découpage action / Texte / Détails qu'à l'affichage

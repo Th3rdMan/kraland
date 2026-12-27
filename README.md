@@ -1,6 +1,6 @@
 # 🧹 Kraland – Rapport épuré
 
-![Version](https://img.shields.io/badge/Version-1.7.18-blue)
+![Version](https://img.shields.io/badge/Version-1.7.19-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -94,6 +94,11 @@ Un objet JSON, avec une entrée par ligne du rapport, dans l’ordre du site : l
   "format": "kraland-rapport/1",
   "exporte": "2026-12-27T19:14",
   "personnage": "Gaspard Tournesol",
+  "pages": [
+    { "page": 1, "adresse": "/report", "lignes": 50 },
+    { "page": 2, "adresse": "/report/gaspard-tournesol-2/2", "statut": 200, "lignes": 50 },
+    { "page": 3, "adresse": "/report/gaspard-tournesol-2/3", "statut": 404, "lignes": 0, "fin": "aucune ligne" }
+  ],
   "entrees": [
     {
       "date": "2026-12-10T17:12",
@@ -109,6 +114,7 @@ Un objet JSON, avec une entrée par ligne du rapport, dans l’ordre du site : l
 ```
 
 - `format` change si un champ change de nom ou de sens.
+- `pages` dit ce que chaque page a donné et pourquoi l’export s’est arrêté (`fin`) ; pour une page sans ligne, il note aussi son titre et le nombre de tableaux trouvés. Si le fichier te semble incomplet, c’est là qu’il faut regarder.
 - `type` est le nom de l’icône (celui qui s’affiche au survol), `null` pour une action non reconnue.
 - `texte` est le contenu de **▸ Texte**, avec ses retours à la ligne, ou `null`.
 - `details` donne une ligne par effet ou par bilan chiffré. Les listes de noms restent dans `action`, et un trajet fusionné redevient ses deux lignes.
@@ -126,7 +132,7 @@ Le fichier contient tes messages et des noms de joueurs : ne le partage pas tel 
 - Les icônes sont choisies d’après le premier verbe reconnu dans l’action (« a dit », « a serré la main », « a fouillé »…) : un type d’action jamais vu n’en a pas, et une tournure inhabituelle peut tromper le script. Pour une partie des ordres (prier, soigner, donner, ligoter, boire une potion, recevoir un appel, voyager, jouer avec un autre objet que la guitare, la plupart des prérogatives, poser un implant, vendre, planter un arbre…), la tournure a été déduite de la [liste des ordres](http://www.kraland.org/regles/ordres) sans avoir été vue dans un rapport. Seuls sont gardés les types qui correspondent à un ordre des [règles](http://www.kraland.org/regles) ou à une ligne vue dans un rapport.
 - Le filtre reconnaît des mots, pas le sens. Un surnom, un prénom seul ou « les occupants du commerce » ne sont pas reconnus, et « rendez-vous » compte comme « vous ».
 - Le rapport ne donne pas l’année : le jour de la semaine et les dates de l’export supposent l’année en cours, ou la précédente si la date tombe plus tard qu’après-demain. Une ligne de plus d’un an aurait une année fausse.
-- L’export suit les adresses des pages du rapport (`/report/<personnage>/2`, `/3`…) et s’arrête à la première page vide, introuvable ou identique à la précédente. Si le site change ces adresses, il n’exporte plus que la page affichée. Une ligne arrivée pendant l’export peut apparaître deux fois, en bas d’une page et en haut de la suivante.
+- L’export suit les adresses des pages du rapport (`/report`, puis `/report/<personnage>/2`, `/3`…, le personnage étant lu dans les liens de pagination) et s’arrête à la première page vide, introuvable ou identique à la précédente. Si le site change ces adresses, il n’exporte plus que la page affichée. Une ligne arrivée pendant l’export peut apparaître deux fois, en bas d’une page et en haut de la suivante.
 - La couleur du % suit le jet de l’infobulle (« 13/38% » : réussi si le jet ne dépasse pas la chance). Si le site change ce format, le script se rabat sur la tournure (« n’avez pas réussi », « bafouillé », « tenté de »…), et une autre formulation compte alors comme une réussite.
 - Seuls tes trajets sont regroupés (« Vous êtes sorti du bâtiment… » puis « Vous êtes entré dans le bâtiment… », à une minute près) ; ceux du chef de groupe restent sur deux lignes.
 - Comme le script est actif sur tout le site, un autre tableau `table-condensed` dont les lignes commencent par une date `jj/mm (hh:mm)` serait replié lui aussi.

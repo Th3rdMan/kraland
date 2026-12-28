@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.7.19
+// @version      1.7.20
 // @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON. Rien n'est supprimé, tout se réaffiche d'un clic.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -147,6 +147,8 @@
     ['chopes', 'Tournée', word('payé\\s+(une|sa)\\s+tournée|tournée')],
     ['raisin', 'Débauche', word('débauche')],
     ['glass-cheers', 'Fête', word('fêtes?')],
+    // « Une ambiance hostile règne dans la chambre… » : statut de la pièce
+    ['angry', 'Ambiance hostile', word('ambiance\\s+hostile')],
     ['utensils', 'Repas', word('mangé|repas|nourrissant')],
     ['bed', 'Sommeil', word('dormi')],
     ['theater-masks', 'Spectacle', word('spectacle|diverti|divertie')],

@@ -1,4 +1,4 @@
-# 🧹 Kraland – Rapport épuré
+# 🛋️ Kraland Confort
 
 ![Version](https://img.shields.io/badge/Version-1.11.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
@@ -6,9 +6,11 @@
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
 [![Author: Th3rD](https://img.shields.io/badge/github-Th3rdMan-181717?logo=github)](https://github.com/Th3rdMan)
 
-**Rapport épuré** est un userscript pour [Kraland Interactif](http://www.kraland.org) qui nettoie le rapport privé, et retouche au passage un détail de l’interface.
+**Kraland Confort** est un userscript pour [Kraland Interactif](http://www.kraland.org) qui rend le jeu plus agréable à lire : rapport privé nettoyé, cartes des groupes plus parlantes. Il s’appelait « Kraland – Rapport épuré » jusqu’à la 1.10.1.
 
-Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets et les longues listes de noms se déplient à la demande. Un onglet **Seulement moi** ne garde que ce qui concerne ton personnage, et tes changements de pièces peuvent être masqués. Rien n’est supprimé : tout se réaffiche d’un clic. Le rapport complet peut aussi être téléchargé en JSON. Dans les groupes, l’étoile des employés devient une étiquette **Employé** et l’avatar des joueurs est agrandi.
+**Dans le rapport**, chaque entrée n’affiche plus que sa date et l’action : le texte, les effets et les longues listes de noms se déplient à la demande. Un onglet **Seulement moi** ne garde que ce qui concerne ton personnage, et tes changements de pièces peuvent être masqués. Rien n’est supprimé : tout se réaffiche d’un clic. Le rapport complet peut aussi être téléchargé en JSON.
+
+**Dans les groupes**, l’étoile des employés devient une étiquette **Employé**, l’avatar des joueurs est agrandi et leur drapeau passe en fond de carte.
 
 ---
 
@@ -74,7 +76,7 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
 
 ## 🎯 Objectif
 
-Rapport épuré ne touche qu’à l’affichage (le rapport, et dans les groupes l’étoile des employés, l’avatar et le fond de carte des joueurs, et le trait blanc de la barre de vie). Il reste volontairement simple et passif :
+Kraland Confort ne touche qu’à l’affichage (le rapport, et dans les groupes l’étoile des employés, l’avatar et le fond de carte des joueurs, et le trait blanc de la barre de vie). Il reste volontairement simple et passif :
 
 - pas de requête réseau, sauf les images de drapeaux, prises sur le serveur d’images du site, et l’export quand tu le demandes : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
 - pas d’action en jeu ;

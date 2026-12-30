@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name         Kraland – Rapport épuré
+// @name         Kraland Confort
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
 // @version      1.11.0
-// @description  Nettoie le rapport privé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON) et, dans les groupes, remplace l'étoile des employés par une étiquette « Employé » agrandit l'avatar des joueurs et met leur drapeau en fond. Rien n'est supprimé.
+// @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, avatar des joueurs agrandi, leur drapeau en fond. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
 // @match        http://kraland.org/*
@@ -152,7 +152,7 @@
     try {
       fn();
     } catch (err) {
-      console.warn('Rapport épuré : étape ignorée', err);
+      console.warn('Kraland Confort : étape ignorée', err);
     }
   }
 
@@ -231,7 +231,7 @@
     try {
       return enhance(cell);
     } catch (err) {
-      console.warn('Rapport épuré : ligne laissée telle quelle', err);
+      console.warn('Kraland Confort : ligne laissée telle quelle', err);
       cell.replaceChildren(...original.childNodes);
       return false;
     }
@@ -1015,7 +1015,7 @@
       if (missing) exportIncomplete(btn, missing);
       else exportIdle(btn);
     } catch (err) {
-      console.warn('Rapport épuré : export impossible', err);
+      console.warn('Kraland Confort : export impossible', err);
       exportShow(btn, 'exclamation-triangle', 'Échec');
       btn.title = 'Export impossible : ' + err.message;
       setTimeout(() => exportIdle(btn), 4000);

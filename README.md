@@ -1,6 +1,6 @@
 # 🧹 Kraland – Rapport épuré
 
-![Version](https://img.shields.io/badge/Version-1.8.3-blue)
+![Version](https://img.shields.io/badge/Version-1.8.4-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -15,10 +15,10 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
 ## 🔍 Fonctionnalités
 
 - 📝 **Texte repliable**  
-  Ce que dit ou écrit le personnage passe derrière un bouton **▸ Texte**.
+  Ce que dit ou écrit le personnage passe derrière un bouton **bulle**.
 
 - 📋 **Détails repliables**  
-  Les effets (qui a apprécié la tournée), le bilan chiffré (`[PM] -10`, `[Co] 342 - 13 = 329`) et les longues listes de noms passent derrière **▸ Détails (N)**, avec le nombre d’éléments.  
+  Les effets (qui a apprécié la tournée), le bilan chiffré (`[PM] -10`, `[Co] 342 - 13 = 329`) et les longues listes de noms passent derrière un bouton **liste**, avec le nombre d’éléments.  
   Dans l’action, une liste de spectateurs devient « applaudi (147 noms) ».
 
 - 🏷️ **Icône par type d’action**  
@@ -43,7 +43,7 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
   Les entrées et sorties de bâtiment, de ville et de province restent affichées, comme toute ligne où il se passe autre chose. Le choix est mémorisé, et vaut aussi dans **Seulement moi**.
 
 - ↕️ **Tout déplier, tout replier**  
-  **Déplier les textes** et **Déplier les détails** ouvrent ou ferment tout d’un coup. Le choix est mémorisé pour les pages suivantes.
+  **Déplier les textes** et **Déplier les détails** ouvrent ou ferment tout d’un coup ; ils portent les mêmes icônes que les boutons de chaque entrée. Le choix est mémorisé pour les pages suivantes.
 
 - 💾 **Export JSON**  
   Le bouton à l’icône de fichier, au bout de la barre du haut, télécharge tout le rapport dans un fichier JSON, y compris les lignes que les filtres masquent : date, type d’action, action, texte, détails, jet de % et si l’entrée te concerne (voir **Format de l’export** plus bas).  
@@ -122,7 +122,7 @@ Un objet JSON, avec une entrée par ligne du rapport, dans l’ordre du site : l
 - `complet` vaut `false` s’il manque des pages : l’export s’est arrêté avant la fin du rapport.
 - `pages` dit ce que chaque page a donné et pourquoi l’export s’est arrêté (`fin`) ; pour une page sans ligne, il note aussi son titre et le nombre de tableaux trouvés. Si le fichier te semble incomplet, c’est là qu’il faut regarder.
 - `type` est le nom de l’icône (celui qui s’affiche au survol), `null` pour une action non reconnue.
-- `texte` est le contenu de **▸ Texte**, avec ses retours à la ligne, ou `null`.
+- `texte` est le contenu du bouton **Texte** (la bulle), avec ses retours à la ligne, ou `null`.
 - `details` donne une ligne par effet ou par bilan chiffré. Les listes de noms restent dans `action`, et un trajet fusionné redevient ses deux lignes.
 - `jet` vaut `null` sans % de chance. Si l’infobulle ne donne pas le tirage, `tirage` et `chance` valent `null` et `reussi` suit la tournure.
 - `moi` suit la même règle que l’onglet **Seulement moi**.
@@ -164,7 +164,7 @@ Une seule source suffit : c’est le même script, et l’extension le met ensui
 ## 🧭 Utilisation
 
 1. Ouvre ton rapport sur Kraland : chaque entrée n’affiche plus que la date et l’action.
-2. Clique sur **▸ Texte** ou **▸ Détails (N)** pour déplier une entrée, ou sur les boutons du haut pour tout déplier.
+2. Clique sur la **bulle** (texte) ou la **liste** (détails) pour déplier une entrée, ou sur les boutons du haut pour tout déplier.
 3. Clique sur l’onglet **Seulement moi** pour ne garder que ce qui te concerne ; **Rapport** réaffiche tout.
 4. Clique sur **Masquer les changements de pièces** pour les cacher ; les entrées et sorties de bâtiment, de ville et de province restent affichées.
 5. Clique sur le bouton à l’icône de fichier, au bout de la barre du haut, pour télécharger tout le rapport en JSON.

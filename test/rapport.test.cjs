@@ -290,7 +290,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
 
   await test('boutons aux classes Bootstrap du site, « active » quand déplié', async () => {
     const classes = () => page.$eval('#r-tournee .krr-btn[data-krr-kind="text"]', (b) => b.className);
-    assert.equal(await classes(), 'btn btn-default krr-btn btn-xs');
+    assert.equal(await classes(), 'krr-btn btn btn-default btn-xs');
     await page.click('#r-tournee .krr-btn[data-krr-kind="text"]');
     assert.equal(await classes(), 'krr-btn btn btn-default btn-xs active');
     assert.match(await page.$eval('.krr-all[data-krr-kind="details"]', (b) => b.className), /\bbtn btn-default btn-sm\b/);
@@ -422,7 +422,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
 
   await test('entrée remplacée par un texte de même longueur : reclassée', async () => {
     const p = await openPage();
-    await p.$eval('#r-attaque td:last-child', (td) => { td.textContent = 'Igor de Valbrume vous a remercié'.slice(0, td.textContent.length - 6) + 'salué.'; });
+    await p.$eval('#r-attaque td:last-child', (td) => { td.textContent = td.textContent.replace('attaqué.', 'saluée !'); });
     await p.waitForFunction(() => document.querySelector('#r-attaque .krr-icone').title === 'Salut', null, { timeout: 3000 });
     await p.close();
   });
@@ -881,6 +881,8 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['La Milice du Port a dit : « Halte ! »', 'comment'],
       ['Rose Combat a acheté 1 Pain.', 'shopping-basket'],
       // Tournures vues dans un vrai rapport
+      ['Vous avez dégusté 1 Repas de Luxe au prix de 40 Co (-2 Co d\'impôts sur la vente). C\'était nourrissant.', 'utensils'],
+      ['Hector Lune a trouvé 1 Pain (-2 Co d\'impôts sur la vente).', ''],
       ['Vous avez pris 1 Verre (le magasin paie 38 Co d\'impôts sur la vente).', 'dolly'],
       ['Vous avez prélevé 4000 Co dans la caisse du bâtiment.', 'coins'],
       ['Votre Perception se développe.', 'chart-line'],

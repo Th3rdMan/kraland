@@ -275,7 +275,7 @@
     const { icon, name } = KINDS[kind];
     const label = count ? name + ' (' + count + ')' : name;
     // Icône seule (et le nombre) : le nom est au survol et pour les lecteurs d'écran
-    const btn = button('krr-btn btn-xs');
+    const btn = button('krr-btn', 'btn-xs');
     btn.dataset.krrKind = kind;
     btn.title = label;
     btn.setAttribute('aria-label', label);
@@ -865,15 +865,15 @@
     if (!anchor) return;
     const bar = el('div', 'krr-global');
     for (const kind of Object.keys(KINDS)) {
-      const btn = button('krr-all btn-sm');
+      const btn = button('krr-all', 'btn-sm');
       btn.dataset.krrKind = kind;
       labelGlobal(btn);
       bar.appendChild(btn);
     }
     if (tabs) {
-      const exp = button('krr-export btn-sm');
+      const exp = button('krr-export', 'btn-sm');
       exportIdle(exp);
-      bar.append(button('krr-moves btn-sm'), exp);
+      bar.append(button('krr-moves', 'btn-sm'), exp);
     }
     anchor.closest('table').before(bar);
   }
@@ -1311,8 +1311,8 @@
   }
 
   // Bouton aux classes Bootstrap du site
-  function button(className) {
-    const btn = el('button', 'btn btn-default ' + className);
+  function button(className, size) {
+    const btn = el('button', className + ' btn btn-default ' + size);
     btn.type = 'button';
     return btn;
   }
@@ -1509,8 +1509,8 @@
     // « Une ambiance hostile règne dans la chambre… » : statut de la pièce
     ['angry', 'Ambiance hostile', word('ambiance\\s+hostile')],
     // « convaincu Zoé de vous payer 1 Repas », « de lui payer 1 Vin » : ce qui est consommé, pas l'argent
-    ['utensils', 'Repas', word('mangé|repas|nourrissant|payer(?=\\s+\\d+\\s+repas)')],
-    [drinkIcon, 'Boisson', word('payer(?=\\s+\\d+\\s+(' + DRINK_NAMES + ')(?!\\p{L}))')],
+    [drinkIcon, 'Boisson', word('(payer|dégusté)(?=\\s+\\d+\\s+(' + DRINK_NAMES + ')(?!\\p{L}))')],
+    ['utensils', 'Repas', word('mangé|dégusté|repas|nourrissant|payer(?=\\s+\\d+\\s+repas)')],
     ['bed', 'Sommeil', word('dormi')],
     ['theater-masks', 'Spectacle', word('spectacle|diverti|divertie')],
     [playIcon, 'Jeu', word('jouée?s?(?=\\s+avec\\s)')],
@@ -1592,7 +1592,8 @@
       + '|portée?s?(?=\\s+plaintes?(?!\\p{L}))|plaintes?'
       + '|torturée?s?|torturer|tortures?|innocentée?s?|innocenter|tribunal|tribunaux|peines?\\s+politiques?|remises?\\s+de\\s+peine')],
     ['sac-pourcent', 'Impôts et taxes', word('modifiée?s?(?=\\s[^.!?]*\\s(taux|taxes?|impôts?|imposition)(?!\\p{L}))'
-      + '|taxes?|impôts?|imposition|fiscale?s?|fiscaux')],
+      // Pas entre parenthèses : « (-2 Co d'impôts sur la vente) » accompagne n'importe quelle action
+      + '|(taxes?|impôts?|imposition|fiscale?s?|fiscaux)(?![^()]*\\))')],
     ['money-bill-wave', 'Finances publiques', word('(modifiée?s?|versée?s?)(?=\\s[^.!?]*\\s(budgets?|subventions?)(?!\\p{L}))'
       + '|subventions?|subventionnée?s?|subventionner|budgets?|redistributions?|dévaluations?|dévaluée?s?')],
     ['flag', 'Diplomatie', word('versée?s?(?=\\s[^.!?]*\\stributs?(?!\\p{L}))|tributs?|ambassadeurs?|ambassadrices?|ambassades?|trêves?'

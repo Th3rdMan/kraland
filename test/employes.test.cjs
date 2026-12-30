@@ -201,7 +201,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       const flag = /flag\d\.gif/.exec(before.backgroundImage);
       return [a.id.slice(3), flag && [flag[0], before.zIndex, before.opacity]];
     })));
-    assert.deepEqual(flags, { joueur: ['flag8.gif', '-1', '0.25'], pnj: null, 'pnj-image-perso': null, 'pnj-sans-bouton': null, objet: null, batiment: null });
+    assert.deepEqual(flags, { joueur: ['flag8.gif', '-1', '0.15'], pnj: null, 'pnj-image-perso': null, 'pnj-sans-bouton': null, objet: null, batiment: null });
     const other = await page.$eval('#av-joueur', (a) => {
       a.querySelector('img[src*="/world/"]').src = '/2/world/f3.png';
       return getComputedStyle(a, '::before').backgroundImage;
@@ -223,9 +223,9 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       }, shot.toString('base64'));
     };
     assert.deepEqual(await color('pnj'), [50, 56, 62]);
-    // 25 % de magenta sur le fond de la carte, à un arrondi près
+    // 15 % de magenta sur le fond de la carte, à un arrondi près
     const player = await color('joueur');
-    [101, 42, 110].forEach((v, i) => assert.ok(Math.abs(player[i] - v) <= 2, 'couleur affichée : ' + player));
+    [81, 48, 91].forEach((v, i) => assert.ok(Math.abs(player[i] - v) <= 2, 'couleur affichée : ' + player));
   });
 
   await test('PNJ renommés : type complet sous le nom, y compris après un rechargement du groupe', async () => {

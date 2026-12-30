@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.12.0
+// @version      1.12.1
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -1849,11 +1849,12 @@
       width: 50px; height: 50px; margin-top: -6px; margin-bottom: -6px; object-fit: cover;
     }
     /* Drapeau du joueur en fond, estompé : par-dessus la couleur de la carte (survol compris), sous son contenu.
-       Un peu plus large que la carte, pour cacher le bord sombre de l'image. */
+       Un peu plus large que la carte, pour cacher le bord sombre de l'image.
+       À 15 %, le statut sous le nom garde un contraste d'au moins 4,5 sur les neuf drapeaux. */
     ${PLAYER_CARD} { position: relative; isolation: isolate; }
     ${PLAYER_CARD}::before {
       content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
-      background: center / 106% auto no-repeat; opacity: .25;
+      background: center / 106% auto no-repeat; opacity: .15;
     }${FLAG_CSS}
     .krr-masque { display: none !important; }
     .krr-type-court { display: none; }

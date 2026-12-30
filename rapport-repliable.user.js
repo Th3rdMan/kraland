@@ -1938,10 +1938,9 @@
   // Carte d'un joueur : ni bouton PNJ, ni image de PNJ, d'objet ou de bâtiment
   const PLAYER_CARD = 'td > a.ds_game:not(:has(button.xmini, '
     + 'img.pull-left:is([src*="/2/npc/"], [src*="/2/mat/"], [src*="/2/map/"])))';
-  // Pour chaque petit drapeau du site (f8.png), sa grande image : « flag » (flag8.gif, 200 × 140)
-  // ou « logo » (logo8.gif, 106 × 34, tout en longueur)
-  const flagCss = (selector, image) => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `
-    ${selector}:has(img[src$="/2/world/f${n}.png"])::before { background-image: url("//img7.kraland.org/2/world/${image}${n}.gif"); }`).join('');
+  // Grand drapeau (flag8.gif, 200 × 140) de chaque petit drapeau du site (f8.png, 20 × 13)
+  const flagCss = (selector, property) => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `
+    ${selector}:has(img[src$="/2/world/f${n}.png"])::before { ${property}: url("//img7.kraland.org/2/world/flag${n}.gif"); }`).join('');
 
   // Cartes des groupes. Tout en CSS pour les avatars et les drapeaux : les groupes rechargés suivent d'eux-mêmes.
   const GROUP_CSS = `
@@ -1963,7 +1962,7 @@
     ${PLAYER_CARD}::before {
       content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
       background: center / 106% auto no-repeat; opacity: .15;
-    }${flagCss(PLAYER_CARD, 'flag')}
+    }${flagCss(PLAYER_CARD, 'background-image')}
     .krr-masque { display: none !important; }
     .krr-type-court { display: none; }
     .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }
@@ -1996,15 +1995,17 @@
     .krr-carte > .panel-body > * { margin: 0; border: 0; border-top: 1px solid rgba(127, 127, 127, .25); border-radius: 0; }
     .krr-carte > .panel-body > :is(br, .krr-carte-reste) { display: none; }
     /* En-tête : drapeau entier, puis tout est centré dessous. L'avatar n'en couvre que le bas,
-       pour laisser voir l'emblème. */
+       pour laisser voir l'emblème. Le drapeau est moins large que la carte : on découpe ses côtés unis
+       (38 px sur 200) et eux seuls sont étirés ; le milieu, avec l'emblème, garde ses proportions. */
     .krr-carte > .krr-carte-entete {
       display: flex; flex-direction: column; align-items: center; gap: 5px; isolation: isolate;
       padding: 78px 14px 12px; border: 0; background: none; text-shadow: none; color: inherit;
     }
     .krr-carte-entete::before {
-      content: ""; position: absolute; inset: 0 0 auto; height: 86px; z-index: -1; border-radius: 5px 5px 0 0;
-      background: rgba(127, 127, 127, .25) center / 100% 100% no-repeat; opacity: .85;
-    }${flagCss('.krr-carte-entete', 'logo')}
+      content: ""; position: absolute; inset: 0 0 auto; height: 86px; z-index: -1; clip-path: inset(0 round 5px 5px 0 0);
+      background: rgba(127, 127, 127, .25); opacity: .85;
+      border: 0 solid; border-image-slice: 0 38 fill; border-image-width: 0 calc(50% - 38px);
+    }${flagCss('.krr-carte-entete', 'border-image-source')}
     /* Avatar entier : 100 de large, hauteur selon l'image (le site impose 79 × 79 dans la balise) */
     .krr-carte-entete > .btn.alert100 { background: none; box-shadow: none; border-radius: 8px; }
     .krr-carte-entete > .btn.alert100 > div { width: 100px !important; height: auto !important; }

@@ -276,12 +276,13 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
         memeLargeur: Math.max(...widths) - Math.min(...widths) <= 1,
         classes: [...c.querySelectorAll('.krr-carte-classes > a')].map((a) => a.title),
         etoileDansLeCoin: box('.alert107').top < box('.alert100').top,
+        avatar: [box('.alert100 img').width, box('.alert100 img').height],
         boutons: c.querySelectorAll('a.btn').length,
       };
     });
     assert.deepEqual(card.ordre, [...card.ordre].sort((a, b) => a - b));
     delete card.ordre;
-    assert.deepEqual(card, { nom: 'Gaspard Tournesol', fonction: 'Ministre de l\'Information', banniere: 'flag3', lignes: [1, 1], memeLargeur: true, classes: ['Artiste 6'], etoileDansLeCoin: true, boutons: 14 });
+    assert.deepEqual(card, { nom: 'Gaspard Tournesol', fonction: 'Ministre de l\'Information', banniere: 'flag3', lignes: [1, 1], memeLargeur: true, classes: ['Artiste 6'], etoileDansLeCoin: true, avatar: [79, 79], boutons: 14 });
   });
 
   await test('carte de personnage : rechargée, elle est redessinée ; bloc manquant, elle reste celle du site', async () => {

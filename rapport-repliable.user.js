@@ -2004,7 +2004,8 @@
       background: rgba(127, 127, 127, .25) center / cover no-repeat; opacity: .6;
     }${flagCss('.krr-carte-entete')}
     .krr-carte-entete > .btn.alert100 { background: none; box-shadow: none; border-radius: 50%; }
-    .krr-carte-nom { font-size: 17px; font-weight: 500; line-height: 1.2; text-align: center; }
+    .krr-carte-entete > .btn.alert100 img { width: 79px; height: 79px; object-fit: cover; }
+    .krr-carte-nom { font-size: 17px; font-weight: bold; line-height: 1.2; text-align: center; }
     .krr-carte-entete > .btn.alert106 {
       padding: 0 4px; border: 0; background: none; box-shadow: none; text-shadow: none; color: inherit; white-space: normal;
     }

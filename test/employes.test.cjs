@@ -40,7 +40,7 @@ const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</t
   + '.btn { display: inline-block; padding: 6px 12px; font-size: 14px; line-height: 1.42857; border: 1px solid transparent; border-radius: 4px; }'
   + '.btn-xs { padding: 1px 5px; font-size: 12px; line-height: 1.5; border-radius: 3px; }'
   + '.xmini { font-size: 10px; } .btn-warning { background: #f89406; color: #fff; }'
-  + '#avatars a { display: block; width: 300px; box-sizing: border-box; height: 60px; padding: 10px 15px; border: 1px solid; } .pull-left { float: left; }'
+  + '#avatars a { display: block; width: 300px; box-sizing: border-box; height: 60px; padding: 10px 15px; border: 1px solid; background: #32383e; } .pull-left { float: left; }'
   + 'a.ds_game:hover { background-color: #ab6361; } a.ds_game:hover * { color: #FFF; }'
   + '</style></head><body><div class="list-group" id="groupe">'
   + card('rouge', 'Diligence', '', 'btn-warning', 1)
@@ -104,6 +104,11 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e));
+  // Grands drapeaux du serveur d'images du site : un aplat magenta, sans passer par le réseau
+  await page.route('**/2/world/flag*.gif', (route) => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="140"><path fill="#f0f" d="M0 0h200v140H0z"/></svg>',
+  }));
   await page.goto(url);
   await page.addScriptTag({ path: SCRIPT });
 
@@ -185,6 +190,25 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       return getComputedStyle(a, '::before').backgroundImage;
     });
     assert.match(other, /flag3\.gif/);
+  });
+
+  await test('drapeau réellement visible, estompé, par-dessus le fond opaque de la carte', async () => {
+    // Couleur affichée dans une zone vide de la carte, entre le nom et le petit drapeau
+    const color = async (id) => {
+      const shot = await page.locator('#av-' + id).screenshot();
+      return page.evaluate(async (data) => {
+        const img = new Image();
+        img.src = 'data:image/png;base64,' + data;
+        await img.decode();
+        const ctx = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        return [...ctx.getImageData(200, 45, 1, 1).data].slice(0, 3);
+      }, shot.toString('base64'));
+    };
+    assert.deepEqual(await color('pnj'), [50, 56, 62]);
+    // 25 % de magenta sur le fond de la carte, à un arrondi près
+    const player = await color('joueur');
+    [101, 42, 110].forEach((v, i) => assert.ok(Math.abs(player[i] - v) <= 2, 'couleur affichée : ' + player));
   });
 
   await test('étiquette à la hauteur du bouton PNJ, et les clics passent à la carte', async () => {

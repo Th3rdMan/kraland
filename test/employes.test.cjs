@@ -40,7 +40,7 @@ const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</t
   + '.btn { display: inline-block; padding: 6px 12px; font-size: 14px; line-height: 1.42857; border: 1px solid transparent; border-radius: 4px; }'
   + '.btn-xs { padding: 1px 5px; font-size: 12px; line-height: 1.5; border-radius: 3px; }'
   + '.xmini { font-size: 10px; } .btn-warning { background: #f89406; color: #fff; }'
-  + '#avatars a { display: block; box-sizing: border-box; height: 60px; padding: 10px 15px; border: 1px solid; } .pull-left { float: left; }'
+  + '#avatars a { display: block; width: 300px; box-sizing: border-box; height: 60px; padding: 10px 15px; border: 1px solid; } .pull-left { float: left; }'
   + 'a.ds_game:hover { background-color: #ab6361; } a.ds_game:hover * { color: #FFF; }'
   + '</style></head><body><div class="list-group" id="groupe">'
   + card('rouge', 'Diligence', '', 'btn-warning', 1)

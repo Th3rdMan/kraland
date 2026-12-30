@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.8.3
+// @version      1.8.4
 // @description  Nettoie le rapport privé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON) et, dans les groupes, remplace l'étoile des employés par une étiquette « Employé ». Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -29,6 +29,8 @@
   const PAGE_RE = /^(\/report\/[^/]*[^/\d][^/]*)(?:\/(\d+))?\/?$/;
   const PAGE_DELAY = 1000;
   const MAX_PAGES = 500;
+  // Icônes des boutons Texte et Détails (Font Awesome, chargé par le site)
+  const KIND_ICONS = { text: 'comment-dots', details: 'list-ul' };
   const BLOCKS = new Set(['P', 'DIV', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'TABLE', 'TR']);
   // Étoiles des employés dans les groupes : star0.gif jaune, star1.gif rouge (les deux seules du serveur d'images)
   const STAR_RE = /\/2\/star([01])\.gif$/;
@@ -928,7 +930,7 @@
         panel.appendChild(s);
       });
       const count = effectCount + statCount + nameLists.reduce((n, l) => n + l.count, 0);
-      bar.appendChild(toggleButton('details', panel.id, 'Détails (' + count + ')'));
+      bar.appendChild(toggleButton('details', panel.id, 'Détails (' + count + ')', count));
       panels.push(panel);
     }
 
@@ -1130,11 +1132,15 @@
     }
   }
 
-  function toggleButton(kind, panelId, label) {
+  // Icône seule (et le nombre pour Détails) : le nom est au survol et pour les lecteurs d'écran
+  function toggleButton(kind, panelId, label, count) {
     const btn = el('button', 'krr-btn btn btn-default btn-xs');
     btn.type = 'button';
     btn.dataset.krrKind = kind;
-    btn.dataset.krrLabel = label;
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+    btn.append(faIcon(KIND_ICONS[kind]));
+    if (count) btn.append(' ' + count);
     btn.setAttribute('aria-controls', panelId);
     return btn;
   }
@@ -1142,7 +1148,6 @@
   function setOpen(btn, open) {
     btn.setAttribute('aria-expanded', String(open));
     btn.classList.toggle('active', open);
-    btn.textContent = (open ? '▾ ' : '▸ ') + btn.dataset.krrLabel;
     const panel = document.getElementById(btn.getAttribute('aria-controls'));
     if (panel) panel.classList.toggle('krr-open', open);
   }
@@ -1220,7 +1225,7 @@
 
   function labelGlobal(btn) {
     const open = defaults[btn.dataset.krrKind];
-    btn.textContent = (open ? 'Replier les ' : 'Déplier les ') + btn.dataset.krrNoun;
+    btn.replaceChildren(faIcon(KIND_ICONS[btn.dataset.krrKind]), (open ? 'Replier les ' : 'Déplier les ') + btn.dataset.krrNoun);
     btn.setAttribute('aria-pressed', String(open));
     btn.classList.toggle('active', open);
   }
@@ -1320,9 +1325,7 @@
   }
 
   function exportShow(btn, icon, text) {
-    const i = el('i', 'fa fa-' + icon);
-    i.setAttribute('aria-hidden', 'true');
-    btn.replaceChildren(i, text ? ' ' + text : '');
+    btn.replaceChildren(faIcon(icon), text ? ' ' + text : '');
   }
 
   // Pages du rapport : /report (ou /report/<personnage>) puis /report/<personnage>/2, /3…
@@ -1642,6 +1645,12 @@
     return node;
   }
 
+  function faIcon(name) {
+    const icon = el('i', 'fa fa-' + name);
+    icon.setAttribute('aria-hidden', 'true');
+    return icon;
+  }
+
   function hasContent(node) {
     return node.textContent.trim().length > 0 || !!(node.querySelector && node.querySelector('img'));
   }
@@ -1677,6 +1686,7 @@
     style.textContent = `
       .krr-bar { display: inline-flex; gap: .3em; margin-left: .4em; vertical-align: baseline; white-space: nowrap; }
       .krr-bar .btn, .krr-global .btn { margin: 0; }
+      .krr-global .krr-all .fa { margin-right: .4em; }
       .krr-global .krr-moves { margin-left: auto; }
       .krr-bar .btn:focus:not(:focus-visible), .krr-global .btn:focus:not(:focus-visible),
       .krr-moi-tab a:focus:not(:focus-visible) { outline: none; }

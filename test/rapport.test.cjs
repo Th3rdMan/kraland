@@ -35,7 +35,9 @@ const visibleText = (page, id) => page.$eval(`#${id} td:last-child`, (td) => {
   clone.querySelectorAll('.krr-bar, .krr-panel:not(.krr-open)').forEach((n) => n.remove());
   return clone.textContent.replace(/\s+/g, ' ').trim();
 });
-const buttons = (page, id) => page.$$eval(`#${id} .krr-btn`, (bs) => bs.map((b) => b.textContent));
+// Boutons d'une ligne : ▾ ouvert ou ▸ fermé, puis leur nom (ils n'affichent qu'une icône)
+const buttons = (page, id) => page.$$eval(`#${id} .krr-btn`, (bs) => bs.map((b) => (b.getAttribute('aria-expanded') === 'true' ? '▾ ' : '▸ ')
+  + b.getAttribute('aria-label')));
 const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).display !== 'none');
 
 (async () => {
@@ -117,6 +119,13 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   await test('action seule : rien ne change', async () => {
     assert.deepEqual(await buttons(page, 'r-arrivee'), []);
     assert.equal(await visibleText(page, 'r-arrivee'), 'Ophélie Durand est arrivée dans la zone.');
+  });
+
+  await test('boutons en icônes : bulle pour le texte, liste et nombre pour les détails, nom au survol', async () => {
+    const shown = (sel) => page.$$eval(sel, (bs) => bs.map((b) => [b.querySelector('i').className, b.textContent.trim(), b.title]));
+    assert.deepEqual(await shown('#r-tournee .krr-btn'),
+      [['fa fa-comment-dots', '', 'Texte'], ['fa fa-list-ul', '8', 'Détails (8)']]);
+    assert.deepEqual((await shown('.krr-all')).map((b) => b[0]), ['fa fa-comment-dots', 'fa fa-list-ul']);
   });
 
   await test('effets sans texte : seulement le bouton Détails', async () => {

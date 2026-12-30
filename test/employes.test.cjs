@@ -35,6 +35,22 @@ const avatarRow = ([id, src, pnj]) => `<tr><td><a id="av-${id}" class="list-grou
   + `<img src="${src}" width="32" height="32" class="pull-left" alt="" style="margin-right:3px;"><h4 class="list-group-item-heading">Nom `
   + `${pnj ? '<button type="button" class="btn btn-danger btn-xs xmini">PNJ</button>' : ''}</h4><div style="position:absolute; right:9px; top:9px"><img src="/2/world/f8.png" alt="8"></div></a></td></tr>`;
 
+// PNJ renommés : [id, image, type affiché par le site, fonction, ligne attendue sous le nom]
+const TYPES = [
+  ['serveuse', '/2/npc/296.jpg', '[Paysanne Eff.]', '&nbsp;', '[Paysanne Effarouchée]'],
+  ['court', '/2/npc/124.jpg', '[Valet]', '&nbsp;', '[Valet]'],
+  ['feminin', '/2/npc/124.jpg', '[Femme de cha.]', '&nbsp;', '[Femme de chambre]'],
+  ['fonction', '/2/npc/236.jpg', '[Kanard Hosti.]', '[Roi]', '[Kanard Hostile] [Roi]'],
+  ['mage', '/2/npc/333.jpg', '[Primitif Elm.]', '&nbsp;', '[Primitif Elmérien Mage]'],
+  ['image-perso', '/avatars/pnj.gif', '[Paysanne Eff.]', '&nbsp;', '[Paysanne Effarouchée]'],
+  ['ambigu', '/avatars/pnj.gif', '[Primitif Elm.]', '&nbsp;', '[Primitif Elm.]'],
+  ['inconnu', '/2/npc/999.jpg', '[Machin Inconn.]', '&nbsp;', '[Machin Inconn.]'],
+];
+const typeRow = ([id, src, type, job]) => `<tr><td><a id="ty-${id}" class="list-group-item ds_game alert1" href="#">`
+  + `<img src="${src}" width="32" height="32" class="pull-left" alt=""><h4 class="list-group-item-heading">Nom `
+  + `<span class="mini"><sup>${type}</sup></span> <button type="button" class="btn btn-danger btn-xs xmini">PNJ</button></h4>`
+  + `<p class="list-group-item-text">${job}</p></a></td></tr>`;
+
 const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</title><style>'
   + 'body { font: 14px sans-serif; } h4 { font-size: 18px; }'
   + '.btn { display: inline-block; padding: 6px 12px; font-size: 14px; line-height: 1.42857; border: 1px solid transparent; border-radius: 4px; }'
@@ -50,6 +66,7 @@ const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</t
   + siteCard('site-jaune', 'Pépin Lefort', '<span class="mini"><sup>[Ligue des Hérons]</sup></span> ', 'btn-secondary', 0)
   + '</div><table><tr><td id="ailleurs">Classement <img src="/2/star1.gif" alt="r"></td></tr></table>'
   + '<table id="avatars">' + AVATARS.map(avatarRow).join('') + '</table>'
+  + '<table id="types">' + TYPES.map(typeRow).join('') + '</table>'
   + '<div id="vie" style="position:absolute; top:0; right:0; background:#ff00ff"><img style="display:block" src="/2/pdv1.png" width="20" height="8" alt=""></div></body></html>';
 
 const GIF = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64');
@@ -209,6 +226,17 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     // 25 % de magenta sur le fond de la carte, à un arrondi près
     const player = await color('joueur');
     [101, 42, 110].forEach((v, i) => assert.ok(Math.abs(player[i] - v) <= 2, 'couleur affichée : ' + player));
+  });
+
+  await test('PNJ renommés : type complet sous le nom, y compris après un rechargement du groupe', async () => {
+    const read = () => page.$$eval('#types a', (cards) => Object.fromEntries(cards.map((a) => [a.id.slice(3), {
+      nom: a.querySelector('h4').innerText.replace(/\s+/g, ' ').trim(),
+      dessous: a.querySelector('p').innerText.replace(/\s+/g, ' ').trim(),
+    }])));
+    const expected = Object.fromEntries(TYPES.map(([id, , , , line]) => [id, { nom: 'Nom PNJ', dessous: line }]));
+    assert.deepEqual(await read(), expected);
+    await page.evaluate((html) => { document.getElementById('types').innerHTML = html; }, TYPES.map(typeRow).join(''));
+    assert.deepEqual(await read(), expected);
   });
 
   await test('étiquette à la hauteur du bouton PNJ, et les clics passent à la carte', async () => {

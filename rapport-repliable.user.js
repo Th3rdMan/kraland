@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.8.1
+// @version      1.8.2
 // @description  Nettoie le rapport privé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON) et, dans les groupes, remplace l'étoile des employés par une étiquette « Employé ». Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -32,7 +32,8 @@
   const BLOCKS = new Set(['P', 'DIV', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'TABLE', 'TR']);
   // Étoiles des employés dans les groupes : star0.gif jaune, star1.gif rouge (les deux seules du serveur d'images)
   const STAR_RE = /\/2\/star([01])\.gif$/;
-  const STARS = '.ki-cg-card img[src*="star"]';
+  // Cartes du site (a.ds_game) ou redessinées par un autre script (.ki-cg-card)
+  const STARS = 'a.ds_game img[src*="star"], .ki-cg-card img[src*="star"]';
   const STAR_COLORS = { 0: 'krr-jaune', 1: 'krr-rouge' };
 
   // "X a dit : « ... »" : le texte commence au guillemet
@@ -792,8 +793,9 @@
     style.textContent = `
       .krr-masque { display: none !important; }
       .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }
-      .krr-employe.krr-rouge { background-color: #e5534b; border-color: #e5534b; color: #fff; }
-      .krr-employe.krr-jaune { background-color: #f2c94c; border-color: #f2c94c; color: #272b30; }
+      /* !important : au survol, le site passe tout le texte de la carte en blanc */
+      .krr-employe.krr-rouge { background-color: #e5534b !important; border-color: #e5534b !important; color: #fff !important; }
+      .krr-employe.krr-jaune { background-color: #f2c94c !important; border-color: #f2c94c !important; color: #272b30 !important; }
     `;
     document.head.appendChild(style);
     scanStars(document);
@@ -804,7 +806,7 @@
         } else if (mu.target.classList.contains('krr-masque')) {
           // Étoile déjà remplacée dont l'image change : on suit, même si ce n'est plus une étoile
           replaceStar(mu.target);
-        } else if (mu.attributeName === 'src' || mu.target.classList.contains('ki-cg-card')) {
+        } else if (mu.attributeName === 'src' || mu.target.matches('a.ds_game, .ki-cg-card')) {
           // Image posée ou carte nommée après coup
           scanStars(mu.target);
         }

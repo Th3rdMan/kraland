@@ -32,8 +32,8 @@ const AVATARS = [
   ['batiment', '/2/map/1/4024.gif', false],
 ];
 const avatarRow = ([id, src, pnj]) => `<tr><td><a id="av-${id}" class="list-group-item ds_game alert1" href="#">`
-  + `<img src="${src}" width="32" height="32" class="pull-left" alt="" style="margin-right:3px;"><img src="/2/world/f8.png" alt="8"><h4 class="list-group-item-heading">Nom `
-  + `${pnj ? '<button type="button" class="btn btn-danger btn-xs xmini">PNJ</button>' : ''}</h4></a></td></tr>`;
+  + `<img src="${src}" width="32" height="32" class="pull-left" alt="" style="margin-right:3px;"><h4 class="list-group-item-heading">Nom `
+  + `${pnj ? '<button type="button" class="btn btn-danger btn-xs xmini">PNJ</button>' : ''}</h4><div style="position:absolute; right:9px; top:9px"><img src="/2/world/f8.png" alt="8"></div></a></td></tr>`;
 
 const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</title><style>'
   + 'body { font: 14px sans-serif; } h4 { font-size: 18px; }'

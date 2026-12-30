@@ -1,6 +1,6 @@
 # 🧹 Kraland – Rapport épuré
 
-![Version](https://img.shields.io/badge/Version-1.8.2-blue)
+![Version](https://img.shields.io/badge/Version-1.8.3-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -47,7 +47,8 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
 
 - 💾 **Export JSON**  
   Le bouton à l’icône de fichier, au bout de la barre du haut, télécharge tout le rapport dans un fichier JSON, y compris les lignes que les filtres masquent : date, type d’action, action, texte, détails, jet de % et si l’entrée te concerne (voir **Format de l’export** plus bas).  
-  La page affichée est lue sur place, puis les autres pages du rapport sont chargées une à une, une par seconde, avec la progression sur le bouton (« 3/6 »). Le fichier reste sur ton ordinateur.
+  La page affichée est lue sur place, puis les autres pages du rapport sont chargées une à une, une par seconde, avec la progression sur le bouton (« 3/6 »). Le fichier reste sur ton ordinateur.  
+  Si l’export s’arrête avant la fin (coupure réseau, session expirée…), les pages déjà lues sont quand même enregistrées et le bouton affiche **Incomplet** ; survole-le pour savoir pourquoi.
 
   Tous les boutons tiennent sur une ligne, même dans une fenêtre étroite.
 
@@ -97,6 +98,7 @@ Un objet JSON, avec une entrée par ligne du rapport, dans l’ordre du site : l
   "format": "kraland-rapport/1",
   "exporte": "2026-12-27T19:14",
   "personnage": "Gaspard Tournesol",
+  "complet": true,
   "pages": [
     { "page": 1, "adresse": "/report", "lignes": 50 },
     { "page": 2, "adresse": "/report/gaspard-tournesol-2/2", "statut": 200, "lignes": 50 },
@@ -117,6 +119,7 @@ Un objet JSON, avec une entrée par ligne du rapport, dans l’ordre du site : l
 ```
 
 - `format` change si un champ change de nom ou de sens.
+- `complet` vaut `false` s’il manque des pages : l’export s’est arrêté avant la fin du rapport.
 - `pages` dit ce que chaque page a donné et pourquoi l’export s’est arrêté (`fin`) ; pour une page sans ligne, il note aussi son titre et le nombre de tableaux trouvés. Si le fichier te semble incomplet, c’est là qu’il faut regarder.
 - `type` est le nom de l’icône (celui qui s’affiche au survol), `null` pour une action non reconnue.
 - `texte` est le contenu de **▸ Texte**, avec ses retours à la ligne, ou `null`.

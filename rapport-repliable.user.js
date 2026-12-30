@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.15.0
+// @version      1.15.1
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage redessinée, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -51,8 +51,6 @@
   // Cartes du site (a.ds_game) ou redessinées par un autre script (.ki-cg-card)
   const STARS = 'a.ds_game img[src*="star"], .ki-cg-card img[src*="star"]';
   const STAR_COLORS = { 0: 'krr-jaune', 1: 'krr-rouge' };
-  // Objets étiquetés « Œuvre » : d'après leur type, le sens exact des deux couleurs n'étant pas documenté
-  const ARTWORKS = ['Tableau', 'Sculpture'];
 
   // Type abrégé d'un PNJ renommé : « Serveuse [Paysanne Eff.] »
   const NPC_TYPES = 'td > a.ds_game:has(button.xmini) > h4 .mini > sup';
@@ -1268,12 +1266,6 @@
     root.querySelectorAll(STARS).forEach(replaceStar);
   }
 
-  // Le site donne le type de l'objet dans l'infobulle de sa carte
-  function itemLabel(card) {
-    const type = card ? card.dataset.originalTitle || card.title : '';
-    return ARTWORKS.includes(type.trim()) ? 'Œuvre' : 'Perso';
-  }
-
   // L'étoile est masquée, pas supprimée ; l'étiquette prend sa place, à la taille du bouton PNJ.
   // On ne touche aux classes que si elles changent : même sans changement, classList.add
   // réécrit l'attribut, ce qui relancerait l'observateur sans fin.
@@ -1288,15 +1280,13 @@
     const color = STAR_COLORS[m[1]];
     // Sur le matériel, l'étoile suit la charge (« charge 1 ») ; chez les employés, elle est dans le titre
     const item = img.parentElement.matches('.mention');
-    const text = item ? itemLabel(img.closest('a')) : 'Employé';
     if (!label) {
       label = el('span', 'krr-employe btn btn-xs xmini ' + color + (item ? ' krr-objet' : ''));
-      label.textContent = text;
+      label.append(item ? el('i', 'fa fa-star') : 'Employé');
       img.after(label);
     } else if (!label.classList.contains(color)) {
       label.classList.remove(...Object.values(STAR_COLORS));
       label.classList.add(color);
-      label.textContent = text;
     }
     if (!img.classList.contains('krr-masque')) img.classList.add('krr-masque');
   }
@@ -1982,8 +1972,10 @@
     /* !important : au survol, le site passe tout le texte de la carte en blanc */
     .krr-employe.krr-rouge { background-color: #e5534b !important; border-color: #e5534b !important; color: #fff !important; }
     .krr-employe.krr-jaune { background-color: #f2c94c !important; border-color: #f2c94c !important; color: #272b30 !important; }
-    /* Matériel : simple contour, pour ne pas confondre avec un employé */
-    .krr-employe.krr-objet { background: none !important; color: inherit !important; }
+    /* Matériel : étoile dans un cadre de sa couleur */
+    .krr-employe.krr-objet { background: none !important; }
+    .krr-employe.krr-objet.krr-jaune { color: #f2c94c !important; }
+    .krr-employe.krr-objet.krr-rouge { color: #e5534b !important; }
   `;
 
   const STAT_CSS = `

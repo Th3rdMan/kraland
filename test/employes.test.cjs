@@ -87,7 +87,7 @@ const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</t
   + '</div><div class="list-group" id="groupe-site">'
   + siteCard('site-rouge', 'Fiacre', '', 'btn-warning', 1)
   + siteCard('site-jaune', 'Pépin Lefort', '<span class="mini"><sup>[Ligue des Hérons]</sup></span> ', 'btn-secondary', 0)
-  + '</div><div class="list-group" id="materiel">' + [['Vêtement Chic', 0], ['Tableau', 1], ['Sculpture', 0], ['Guitare', 1]].map(([type, n]) => `<a class="list-group-item ds_game" href="#" title="${type}">`
+  + '</div><div class="list-group" id="materiel">' + [['Vêtement Chic', 0], ['Tableau', 1]].map(([type, n]) => `<a class="list-group-item ds_game" href="#" title="${type}">`
     + `<span class="mention pull-right">charge 1 <img src="/2/star${n}.gif" alt="r"></span><h4>${type} « Tableau noir »</h4></a>`).join('')
   + '</div><table><tr><td id="ailleurs">Classement <img src="/2/star1.gif" alt="r"></td></tr></table>'
   + '<table id="avatars">' + AVATARS.map(avatarRow).join('') + '</table>'
@@ -175,17 +175,13 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.equal(color, 'rgb(39, 43, 48)');
   });
 
-  await test('matériel : « Œuvre » pour tableaux et sculptures, « Perso » ailleurs, quelle que soit la couleur', async () => {
+  await test('matériel : étoile dans un cadre de sa couleur, sans le mot « Employé »', async () => {
     const out = await page.$$eval('#materiel .mention', (list) => list.map((m) => {
       const label = m.querySelector('.krr-employe');
-      return [m.innerText.trim(), getComputedStyle(label).backgroundColor, getComputedStyle(label).borderTopColor, getComputedStyle(m.querySelector('img')).display];
+      const css = getComputedStyle(label);
+      return [m.innerText.trim(), !!label.querySelector('.fa-star'), css.backgroundColor, css.borderTopColor, css.color, getComputedStyle(m.querySelector('img')).display];
     }));
-    assert.deepEqual(out, [
-      ['charge 1 Perso', 'rgba(0, 0, 0, 0)', 'rgb(242, 201, 76)', 'none'],
-      ['charge 1 Œuvre', 'rgba(0, 0, 0, 0)', 'rgb(229, 83, 75)', 'none'],
-      ['charge 1 Œuvre', 'rgba(0, 0, 0, 0)', 'rgb(242, 201, 76)', 'none'],
-      ['charge 1 Perso', 'rgba(0, 0, 0, 0)', 'rgb(229, 83, 75)', 'none'],
-    ]);
+    assert.deepEqual(out, ['rgb(242, 201, 76)', 'rgb(229, 83, 75)'].map((c) => ['charge 1', true, 'rgba(0, 0, 0, 0)', c, c, 'none']));
   });
 
   await test('une étoile hors des groupes reste telle quelle', async () => {

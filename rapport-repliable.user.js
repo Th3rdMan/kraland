@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.8.0
+// @version      1.8.1
 // @description  Nettoie le rapport privé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON) et, dans les groupes, remplace l'étoile des employés par une étiquette « Employé ». Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -400,6 +400,13 @@
   const skipped = new WeakMap();
   const classified = new WeakMap();
 
+  // Hors rapport, et avant lui : une erreur dans le rapport ne doit pas bloquer l'étiquette « Employé »
+  try {
+    startStars();
+  } catch (err) {
+    console.warn('Rapport épuré : étiquette « Employé » impossible', err);
+  }
+
   // Les filtres n'agissent que sur la page Rapport. Sur la page Combats,
   // l'onglet "Seulement moi" est là aussi, mais ce n'est qu'un lien vers le rapport.
   const tabList = findTabs();
@@ -429,19 +436,6 @@
   // En capture, pour que nos boutons ne déclenchent pas les actions de la ligne
   document.addEventListener('click', onClick, true);
 
-  // Hors rapport : étiquette « Employé » à la place de l'étoile, y compris quand les groupes se rechargent
-  scanStars(document);
-  new MutationObserver((mutations) => {
-    for (const mu of mutations) {
-      if (mu.type === 'attributes') {
-        // Étoile déjà remplacée dont l'image change : on suit, même si ce n'est plus une étoile
-        if (mu.target.classList.contains('krr-masque')) replaceStar(mu.target);
-        else scanStars(mu.target);
-      } else {
-        mu.addedNodes.forEach((n) => n.nodeType === 1 && scanStars(n));
-      }
-    }
-  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
 
   function scan() {
     for (const row of reportRows()) {
@@ -791,29 +785,60 @@
     return [...document.querySelectorAll('table.table-condensed')].flatMap((t) => [...t.rows]);
   }
 
+  // Étiquette « Employé » à la place de l'étoile, y compris quand les groupes se rechargent
+  function startStars() {
+    const style = document.createElement('style');
+    style.className = 'krr-style-employe';
+    style.textContent = `
+      .krr-masque { display: none !important; }
+      .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }
+      .krr-employe.krr-rouge { background-color: #e5534b; border-color: #e5534b; color: #fff; }
+      .krr-employe.krr-jaune { background-color: #f2c94c; border-color: #f2c94c; color: #272b30; }
+    `;
+    document.head.appendChild(style);
+    scanStars(document);
+    new MutationObserver((mutations) => {
+      for (const mu of mutations) {
+        if (mu.type === 'childList') {
+          mu.addedNodes.forEach((n) => n.nodeType === 1 && scanStars(n));
+        } else if (mu.target.classList.contains('krr-masque')) {
+          // Étoile déjà remplacée dont l'image change : on suit, même si ce n'est plus une étoile
+          replaceStar(mu.target);
+        } else if (mu.attributeName === 'src' || mu.target.classList.contains('ki-cg-card')) {
+          // Image posée ou carte nommée après coup
+          scanStars(mu.target);
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'class'] });
+  }
+
   function scanStars(root) {
     if (root.matches && root.matches(STARS)) replaceStar(root);
     if (root.querySelectorAll) root.querySelectorAll(STARS).forEach(replaceStar);
   }
 
   // L'étoile est masquée, pas supprimée ; l'étiquette prend sa place, à la taille du bouton PNJ.
+  // On ne touche aux classes que si elles changent : même sans changement, classList.add
+  // réécrit l'attribut, ce qui relancerait l'observateur sans fin.
   function replaceStar(img) {
     const m = img.src.match(STAR_RE);
     let label = img.nextElementSibling;
     if (!label || !label.classList.contains('krr-employe')) label = null;
     if (!m) {
-      img.classList.remove('krr-masque');
+      if (img.classList.contains('krr-masque')) img.classList.remove('krr-masque');
       if (label) label.remove();
       return;
     }
+    const color = STAR_COLORS[m[1]];
     if (!label) {
-      label = el('span', 'krr-employe btn btn-xs xmini');
+      label = el('span', 'krr-employe btn btn-xs xmini ' + color);
       label.textContent = 'Employé';
       img.after(label);
+    } else if (!label.classList.contains(color)) {
+      label.classList.remove('krr-jaune', 'krr-rouge');
+      label.classList.add(color);
     }
-    label.classList.remove('krr-jaune', 'krr-rouge');
-    label.classList.add(STAR_COLORS[m[1]]);
-    img.classList.add('krr-masque');
+    if (!img.classList.contains('krr-masque')) img.classList.add('krr-masque');
   }
 
   function isOwnUi(node) {
@@ -1640,11 +1665,6 @@
       td.krr-trajet::before { content: attr(data-krr-trajet); }
       tr[data-krr-trajet-masque] { display: none; }
       .krr-global { display: flex; flex-wrap: wrap; gap: .4em; margin: .4em 0; }
-      /* Étiquette « Employé » des groupes */
-      .krr-masque { display: none !important; }
-      .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }
-      .krr-employe.krr-rouge { background-color: #e5534b; border-color: #e5534b; color: #fff; }
-      .krr-employe.krr-jaune { background-color: #f2c94c; border-color: #f2c94c; color: #272b30; }
 
       /* Site sans Bootstrap */
       .krr-sans-theme .krr-btn, .krr-sans-theme .krr-all, .krr-sans-theme .krr-moves {

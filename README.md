@@ -1,14 +1,14 @@
 # 🧹 Kraland – Rapport épuré
 
-![Version](https://img.shields.io/badge/Version-1.7.20-blue)
+![Version](https://img.shields.io/badge/Version-1.8.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
 [![Author: Th3rD](https://img.shields.io/badge/github-Th3rdMan-181717?logo=github)](https://github.com/Th3rdMan)
 
-**Rapport épuré** est un userscript pour [Kraland Interactif](http://www.kraland.org) qui nettoie le rapport privé.
+**Rapport épuré** est un userscript pour [Kraland Interactif](http://www.kraland.org) qui nettoie le rapport privé, et retouche au passage un détail de l’interface.
 
-Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets et les longues listes de noms se déplient à la demande. Un onglet **Seulement moi** ne garde que ce qui concerne ton personnage, et tes changements de pièces peuvent être masqués. Rien n’est supprimé : tout se réaffiche d’un clic. Le rapport complet peut aussi être téléchargé en JSON.
+Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets et les longues listes de noms se déplient à la demande. Un onglet **Seulement moi** ne garde que ce qui concerne ton personnage, et tes changements de pièces peuvent être masqués. Rien n’est supprimé : tout se réaffiche d’un clic. Le rapport complet peut aussi être téléchargé en JSON. Dans les groupes, l’étoile des employés devient une étiquette **Employé**.
 
 ---
 
@@ -22,7 +22,7 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
   Dans l’action, une liste de spectateurs devient « applaudi (147 noms) ».
 
 - 🏷️ **Icône par type d’action**  
-  Une colonne discrète, entre la date et l’action, affiche une icône : bulle pour dire ou chuchoter, poignée de main, chopes qui trinquent pour une tournée, verre adapté à la boisson, caisse enregistreuse pour une vente, pioche pour une extraction de matières premières (pousse pour les récoltes de la ferme, bûche pour le bois, baril pour le pétrole, pièces si l’or est converti), patte pour l’élevage d’un animal, diable chargé d’un carton pour un don au stock d’un bâtiment, paquet cadeau pour un don ou le passage du Père Noël, train, bateau ou avion pour un voyage, valise pour un objet mis dans une valise ou retiré, sac à dos pour un sac, coffre-fort pour l’ouvrir, le fermer ou y ranger un objet, main tendue pour un objet montré, loupe sur un repère pour une localisation à l’auberge, fourche et torche pour la vindicte populaire, visage en colère quand une ambiance hostile règne dans une pièce, caillou lancé pour une lapidation, porte qui résonne quand on y frappe, professeur au tableau et toque pour produire ou suivre un stage, sonnette de service pour une chambre à l’auberge, puce pour un implant, lit pour dormir, œil barré pour se cacher ou semer une fausse piste, masque pour un vol ou un détournement d’argent, trophée pour un combat gagné, tarte lancée pour un entartage, palette pour une œuvre d’art (la créer, la regarder, entrer au musée), baguette pour un sort ou un pouvoir, boule de cristal pour un horoscope, organigramme pour une organisation (candidature, départ), journal pour un message en page d’accueil, ruban pour un deuil national, pierre tombale pour une cérémonie d’hommage au cimetière, livre ouvert pour une recherche dans les rayons d’une bibliothèque, mur de briques pour une construction, billet et pièce pour la loterie (achat du billet, gain), tournevis pour un objet installé ou retiré (Téléportation…), bouclier pour la police, face du dé lancé, objet avec lequel tu as joué (guitare, nounours, cartes… cheval à bascule pour les autres jouets), étoile pour un objet personnalisé, téléphone pour un appel, personne qui monte pour le recours à un employé, balance pour une plainte, mégaphone pour un discours, champignon atomique pour une explosion nucléaire, ADN pour la recherche, tambour pour l’entrain au travail, peau tendue pour dépecer, hache dans la souche pour arracher ou planter un arbre, et pour les postes officiels : carte d’identité (naturalisation, prime à l’immigration), balance (justice), billet (finances publiques), sac avec % (impôts et taxes), drapeau (diplomatie), avion de chasse (militaire), médaille (décorations, récompenses), bouclier (ordre public, duels ou chasse autorisés ou interdits), urne (élections), mégaphone (propagande), porte pour un changement de pièce, cadenas fermé ou ouvert quand tu verrouilles ou rouvres une pièce (bureau, commerce, chambre), panneau pour une ville ou une province… Dès qu’une action te fait rechercher par la police, c’est un gyrophare qui s’affiche, quelle que soit l’action. Survole l’icône pour voir son nom. Une action non reconnue n’a pas d’icône.  
+  Une colonne discrète, entre la date et l’action, affiche une icône : bulle pour dire ou chuchoter, poignée de main, chopes qui trinquent pour une tournée, verre adapté à la boisson, caisse enregistreuse pour une vente, pioche pour une extraction de matières premières (pousse pour les récoltes de la ferme, bûche pour le bois, baril pour le pétrole, pièces si l’or est converti), patte pour l’élevage d’un animal, diable chargé d’un carton pour un don au stock d’un bâtiment, paquet cadeau pour un don ou le passage du Père Noël, train, bateau ou avion pour un voyage, valise pour un objet mis dans une valise ou retiré, sac à dos pour un sac, coffre-fort pour l’ouvrir, le fermer ou y ranger un objet, main tendue pour un objet montré, loupe sur un repère pour une localisation à l’auberge, fourche et torche pour la vindicte populaire, visage en colère quand une ambiance hostile règne dans une pièce, caillou lancé pour une lapidation, porte qui résonne quand on y frappe, professeur au tableau et toque pour produire ou suivre un stage, sonnette de service pour une chambre à l’auberge, puce pour un implant, lit pour dormir, œil barré pour se cacher ou semer une fausse piste, masque pour un vol ou un détournement d’argent, trophée pour un combat gagné, tarte lancée pour un entartage, palette pour une œuvre d’art (la créer, la regarder, entrer au musée), baguette pour un sort ou un pouvoir, boule de cristal pour un horoscope, organigramme pour une organisation (candidature, départ), journal pour un message en page d’accueil, ruban pour un deuil national, pierre tombale pour une cérémonie d’hommage au cimetière, livre ouvert pour une recherche dans les rayons d’une bibliothèque, mur de briques pour une construction, billet et pièce pour la loterie (achat du billet, gain), tournevis pour un objet installé ou retiré (Téléportation…), bouclier pour la police, face du dé lancé, objet avec lequel tu as joué (guitare, nounours, cartes… cheval à bascule pour les autres jouets), étoile pour un objet personnalisé, téléphone pour un appel, personne qui monte pour le recours à un employé, balance pour une plainte, mégaphone pour un discours, champignon atomique pour une explosion nucléaire, ADN pour la recherche, tambour pour l’entrain au travail, peau tendue pour dépecer, hache dans la souche pour arracher ou planter un arbre, et pour les postes officiels : carte d’identité (naturalisation, prime à l’immigration), balance (justice), billet (finances publiques), sac avec % (impôts et taxes), drapeau (diplomatie), avion de chasse (militaire), médaille (décorations, récompenses), bouclier (ordre public, duels ou chasse autorisés ou interdits), urne (élections), mégaphone (propagande), porte pour un changement de pièce, cadenas fermé ou ouvert quand tu verrouilles ou rouvres une pièce (bureau, commerce, chambre), clé quand tu changes la serrure d’un bâtiment, panneau pour une ville ou une province… Dès qu’une action te fait rechercher par la police, c’est un gyrophare qui s’affiche, quelle que soit l’action. Survole l’icône pour voir son nom. Une action non reconnue n’a pas d’icône.  
   Les icônes viennent de Font Awesome, déjà chargé par le site. Quand il n’a pas la bonne, le script la dessine (révérence, grappe de la débauche, porte où l’on frappe, tarte lancée, fourche et torche de la vindicte) ou la reprend d’un jeu d’icônes libre (voir **Crédits des icônes** plus bas).
 
 - 👤 **Onglet Seulement moi**  
@@ -57,18 +57,21 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
 - 🔄 **Défilement infini**  
   Les entrées ajoutées en cours de route (par exemple par le script Eleven) sont traitées aussi, filtre compris.
 
+- 🏷️ **Étiquette « Employé »** (hors rapport)  
+  Dans les cartes des groupes, l’étoile jaune ou rouge des employés devient une étiquette **Employé** de la même couleur, à la taille du bouton **PNJ**. L’étoile est seulement masquée, et les groupes rechargés sans changer de page sont retouchés aussi.
+
 ---
 
 ## 🎯 Objectif
 
-Rapport épuré ne touche qu’à l’affichage du rapport. Il reste volontairement simple et passif :
+Rapport épuré ne touche qu’à l’affichage (le rapport, et l’étoile des employés dans les groupes). Il reste volontairement simple et passif :
 
 - pas de requête réseau, sauf quand tu demandes l’export : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
 - pas d’action en jeu ;
 - pas de texte supprimé : tout est replié ou masqué, rien n’est effacé ;
 - pas de données envoyées ailleurs : les réglages restent dans le `localStorage` du navigateur.
 
-Le script est actif sur tout `kraland.org`, mais ne modifie que les tableaux du rapport. Les filtres et les icônes n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré ; ailleurs, rien n’est masqué.
+Le script est actif sur tout `kraland.org`, mais ne modifie que les tableaux du rapport et les étoiles des cartes de groupe. Les filtres et les icônes n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré ; ailleurs, rien n’est masqué.
 
 ---
 
@@ -169,20 +172,9 @@ Une seule source suffit : c’est le même script, et l’extension le met ensui
 
 ---
 
-## ✨ Autre script du dépôt : Kraland – Retouches
-
-Un second script, indépendant du rapport, pour de petites retouches de l’interface :
-
-- 🏷️ **Étiquette « Employé »**  
-  Dans les cartes des groupes, l’étoile jaune ou rouge des employés devient une étiquette **Employé** de la même couleur, à la taille du bouton **PNJ**. L’étoile est seulement masquée, et les groupes rechargés sans changer de page sont retouchés aussi.
-
-Pour l’installer, ouvre le [script](https://raw.githubusercontent.com/Th3rdMan/kraland/main/retouches.user.js) : l’extension propose de l’installer et le met ensuite à jour toute seule. Il s’installe à côté de **Rapport épuré**, sans le remplacer.
-
----
-
 ## 🧪 Tests
 
-Les tests tournent sur des pages reconstituées (`test/fixture-rapport.html` pour le rapport, une page de groupes pour les retouches : structure relevée sur le site, noms et textes inventés) :
+Les tests tournent sur des pages reconstituées (`test/fixture-rapport.html` pour le rapport, une page de groupes pour l’étiquette « Employé » : structure relevée sur le site, noms et textes inventés) :
 
 ```bash
 npm install

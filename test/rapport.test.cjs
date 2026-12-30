@@ -717,6 +717,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
         + 'Hôtel « Le Lit Douillet » :', 'users'],
       ['Vous avez modifié les articles du bâtiment Bar « Le Tonneau ».', 'tags'],
       ['Une ambiance hostile règne dans la chambre du bâtiment Villa « Les Glycines ».', 'angry'],
+      ['Vous avez changé la serrure du bâtiment Bijouterie « Les Trois Perles ». Vous détenez désormais la seule clef du bâtiment.', 'key'],
       ['Vous avez modifié votre statut.', 'edit'],
       ['Vous n\'avez pas réussi à lancer le sort Hoquet contre Hector Lune. La bouletitude revient vers vous.', 'magic'],
       ['Une pluie de pierres s\'abat sur la ville.', 'house-damage'],

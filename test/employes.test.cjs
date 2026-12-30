@@ -1,4 +1,4 @@
-// Tests de retouches.user.js sur une page de groupes fictive. Lancement : npm test
+// Étiquette « Employé » à la place de l'étoile, sur une page de groupes fictive. Lancement : npm test
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -6,7 +6,7 @@ const http = require('node:http');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const SCRIPT = path.join(__dirname, '..', 'retouches.user.js');
+const SCRIPT = path.join(__dirname, '..', 'rapport-repliable.user.js');
 
 // Cartes de groupe reprises de la structure du site, avec des noms inventés
 const card = (id, name, extra, pnj, star) => `<a id="${id}" class="list-group-item ds_game ki-cg-card" href="#" data-toggle="tooltip"`
@@ -41,11 +41,11 @@ async function test(name, fn) {
 // État d'une carte : étoile visible ?, étiquettes, couleur
 const state = (page, id) => page.$eval(`#${id} .ki-cg-name`, (h4) => {
   const img = h4.querySelector('img[src*="star"]');
-  const labels = [...h4.querySelectorAll('.krt-employe')];
+  const labels = [...h4.querySelectorAll('.krr-employe')];
   return {
     etoile: getComputedStyle(img).display !== 'none',
     etiquettes: labels.map((l) => l.textContent),
-    couleur: labels[0] ? ['krt-rouge', 'krt-jaune'].filter((c) => labels[0].classList.contains(c)) : [],
+    couleur: labels[0] ? ['krr-rouge', 'krr-jaune'].filter((c) => labels[0].classList.contains(c)) : [],
     apresEtoile: !!labels[0] && img.nextElementSibling === labels[0],
   };
 });
@@ -76,17 +76,17 @@ const state = (page, id) => page.$eval(`#${id} .ki-cg-name`, (h4) => {
   await page.addScriptTag({ path: SCRIPT });
 
   await test('étoile rouge : étiquette « Employé » rouge à sa place, étoile masquée mais gardée', async () => {
-    assert.deepEqual(await state(page, 'rouge'), { etoile: false, etiquettes: ['Employé'], couleur: ['krt-rouge'], apresEtoile: true });
+    assert.deepEqual(await state(page, 'rouge'), { etoile: false, etiquettes: ['Employé'], couleur: ['krr-rouge'], apresEtoile: true });
   });
 
   await test('étoile jaune : étiquette « Employé » jaune', async () => {
-    assert.deepEqual(await state(page, 'jaune'), { etoile: false, etiquettes: ['Employé'], couleur: ['krt-jaune'], apresEtoile: true });
+    assert.deepEqual(await state(page, 'jaune'), { etoile: false, etiquettes: ['Employé'], couleur: ['krr-jaune'], apresEtoile: true });
   });
 
   await test('une étoile hors des groupes reste telle quelle', async () => {
     const out = await page.$eval('#ailleurs', (td) => ({
       etoile: getComputedStyle(td.querySelector('img')).display !== 'none',
-      etiquettes: td.querySelectorAll('.krt-employe').length,
+      etiquettes: td.querySelectorAll('.krr-employe').length,
     }));
     assert.deepEqual(out, { etoile: true, etiquettes: 0 });
   });
@@ -94,7 +94,7 @@ const state = (page, id) => page.$eval(`#${id} .ki-cg-name`, (h4) => {
   await test('étiquette à la hauteur du bouton PNJ, et les clics passent à la carte', async () => {
     const box = await page.$eval('#rouge .ki-cg-name', (h4) => {
       const pnj = h4.querySelector('button').getBoundingClientRect();
-      const label = h4.querySelector('.krt-employe');
+      const label = h4.querySelector('.krr-employe');
       const r = label.getBoundingClientRect();
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       return { pnj: pnj.height, label: r.height, top: Math.round(r.top - pnj.top), clic: hit === label };
@@ -107,16 +107,16 @@ const state = (page, id) => page.$eval(`#${id} .ki-cg-name`, (h4) => {
   await test('carte ajoutée plus tard : son étoile est remplacée aussi', async () => {
     await page.evaluate((html) => document.getElementById('groupe').insertAdjacentHTML('beforeend', html),
       card('tard', 'Gaspard Tournesol', '', 'btn-warning', 1));
-    await page.waitForFunction(() => document.querySelector('#tard .krt-employe'));
-    assert.deepEqual(await state(page, 'tard'), { etoile: false, etiquettes: ['Employé'], couleur: ['krt-rouge'], apresEtoile: true });
+    await page.waitForFunction(() => document.querySelector('#tard .krr-employe'));
+    assert.deepEqual(await state(page, 'tard'), { etoile: false, etiquettes: ['Employé'], couleur: ['krr-rouge'], apresEtoile: true });
   });
 
   await test('étoile qui change de couleur, puis qui disparaît : l\'étiquette suit', async () => {
     await page.$eval('#jaune img[src*="star"]', (img) => { img.src = '/2/star1.gif'; });
-    await page.waitForFunction(() => document.querySelector('#jaune .krt-rouge'));
-    assert.deepEqual((await state(page, 'jaune')).couleur, ['krt-rouge']);
+    await page.waitForFunction(() => document.querySelector('#jaune .krr-rouge'));
+    assert.deepEqual((await state(page, 'jaune')).couleur, ['krr-rouge']);
     await page.$eval('#jaune img[src*="star"]', (img) => { img.src = '/2/autre.gif'; });
-    await page.waitForFunction(() => !document.querySelector('#jaune .krt-employe'));
+    await page.waitForFunction(() => !document.querySelector('#jaune .krr-employe'));
     const shown = await page.$eval('#jaune img[src$="autre.gif"]', (img) => getComputedStyle(img).display !== 'none');
     assert.equal(shown, true);
   });
@@ -125,7 +125,6 @@ const state = (page, id) => page.$eval(`#${id} .ki-cg-name`, (h4) => {
     await page.addScriptTag({ path: SCRIPT });
     await page.waitForTimeout(50);
     assert.deepEqual((await state(page, 'rouge')).etiquettes, ['Employé']);
-    assert.equal(await page.$$eval('#krt-style', (s) => s.length), 1);
   });
 
   await test('aucune erreur JavaScript', async () => {

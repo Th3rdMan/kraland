@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.8.4
+// @version      1.9.0
 // @description  Nettoie le rapport privé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON) et, dans les groupes, remplace l'étoile des employés par une étiquette « Employé ». Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -19,35 +19,52 @@
 (function () {
   'use strict';
 
+  // Plan du fichier : réglages, état, démarrage, puis les fonctions par thème (repli, classement,
+  // mise en page, filtres, export, étiquette « Employé », outils), et enfin les données :
+  // règles des icônes, dessins SVG et styles. start() est appelé à la toute dernière ligne.
+
+  // ─── Réglages ──────────────────────────────────────────────────────────────────────────────────
+
   // Clés localStorage
   const STORE_KEY = 'krr-defauts';
   const ONLY_ME_KEY = 'krr-seulement-moi';
   const MOVES_KEY = 'krr-sans-deplacements';
-  // À changer si un champ de l'export change de nom ou de sens
+
+  // Ce qui se replie : icône (Font Awesome, chargé par le site), nom du bouton, et pluriel pour la barre du haut
+  const KINDS = {
+    text: { icon: 'comment-dots', name: 'Texte', plural: 'textes' },
+    details: { icon: 'list-ul', name: 'Détails', plural: 'détails' },
+  };
+
+  // Export. Le format est à changer si un champ change de nom ou de sens.
   const EXPORT_FORMAT = 'kraland-rapport/1';
-  // Adresse d'une page du rapport : /report/<personnage>[/<numéro>]
-  const PAGE_RE = /^(\/report\/[^/]*[^/\d][^/]*)(?:\/(\d+))?\/?$/;
   const PAGE_DELAY = 1000;
   const MAX_PAGES = 500;
-  // Icônes des boutons Texte et Détails (Font Awesome, chargé par le site)
-  const KIND_ICONS = { text: 'comment-dots', details: 'list-ul' };
+  // Adresse d'une page du rapport : /report/<personnage>[/<numéro>]
+  const PAGE_RE = /^(\/report\/[^/]*[^/\d][^/]*)(?:\/(\d+))?\/?$/;
+  // Balises qui commencent une nouvelle ligne dans le texte exporté
   const BLOCKS = new Set(['P', 'DIV', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'TABLE', 'TR']);
+
   // Étoiles des employés dans les groupes : star0.gif jaune, star1.gif rouge (les deux seules du serveur d'images)
   const STAR_RE = /\/2\/star([01])\.gif$/;
   // Cartes du site (a.ds_game) ou redessinées par un autre script (.ki-cg-card)
   const STARS = 'a.ds_game img[src*="star"], .ki-cg-card img[src*="star"]';
   const STAR_COLORS = { 0: 'krr-jaune', 1: 'krr-rouge' };
 
+  // ─── Lecture du rapport ────────────────────────────────────────────────────────────────────────
+
+  // Expression pour des mots entiers (\b ne gère pas les lettres accentuées en JS)
+  const word = (words) => new RegExp('(^|[^\\p{L}])(' + words + ')(?!\\p{L})', 'iu');
+
   // "X a dit : « ... »" : le texte commence au guillemet
   const QUOTE_RE = /:\s*«/;
   // Date du rapport, ex. "11/12 (11:13)". Format strict car le script tourne sur tout le site.
-  const DATE_RE = /^\d{1,2}\/\d{1,2}\s*\(\d{1,2}[:h]\d{2}\)/;
+  const DATE_RE = /^(\d{1,2})\/(\d{1,2})\s*\((\d{1,2})[:h](\d{2})\)/;
   // Liste entre parenthèses repliée à partir de 6 éléments (spectateurs d'un spectacle...)
   const LONG_LIST_MIN = 6;
   // Au-delà de 40 caractères c'est une phrase, pas un nom
   const LIST_ITEM_MAX = 40;
-  // vous / votre / vos en mot entier (\b ne gère pas les lettres accentuées en JS)
-  const SECOND_PERSON_RE = /(^|[^\p{L}])(vous|votre|vos)(?!\p{L})/iu;
+  const SECOND_PERSON_RE = word('vous|votre|vos');
   // "(dans la même pièce que vous)" dit juste qu'on était là
   const PRESENCE_RE = /\(\s*dans\s[^()]*\sque\s+vous\s*\)/giu;
   // Changements de pièces : "Vous êtes entré dans le bureau.", "Vous êtes allé à l'extérieur.",
@@ -56,390 +73,81 @@
   const MOVE_RE = /^(vous\s+êtes|[^,«»]+,\s+qui\s[^,]*\svotre\s+groupe,\s+est)\s+((entré|sorti)e?s?\s[^.!?]*|allée?s?\s+à\s+l['’]extérieur)[.!?]?$/iu;
   // Entrer dans un bâtiment, une ville ou une province, ou en sortir, ça se garde :
   // on veut savoir où on est
-  const PLACE_RE = /(^|[^\p{L}])(bâtiment|ville|province)(?!\p{L})/iu;
+  const PLACE_RE = word('bâtiment|ville|province');
   // Trajet : « sorti du bâtiment A » (plus bas, donc avant) puis « entré dans le bâtiment B »
   const TRIP_IN_RE = /^vous\s+êtes\s+entrée?s?\s+dans\s+le\s+bâtiment\s+(.+?)\.?$/iu;
   const TRIP_OUT_RE = /^vous\s+êtes\s+sortie?s?\s+du\s+bâtiment\s+(.+?)\.?$/iu;
   // « (et payé 0 Co d'impôts) », « (-100 Co d'impôts sur la vente) » : en retrait
   const TAX_RE = /\([^()]*imp[ôo]ts?[^()]*\)/u;
   const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
-  // Icône selon le type d'action : Font Awesome (déjà chargé par le site) ou SVG_ICONS plus bas.
-  // C'est le premier mot-clé trouvé dans l'action qui compte :
-  // "Vous avez dormi. ... vous percevez ces mots" -> dormir. À égalité, la première règle gagne.
-  const word = (words) => new RegExp('(^|[^\\p{L}])(' + words + ')(?!\\p{L})', 'iu');
-  // Le mot de la liste qui apparaît le premier dans le texte
-  const firstOf = (list, text) => {
-    let best = null;
-    for (const [icon, re] of list) {
-      const m = re.exec(text);
-      if (m && (!best || m.index < best.at)) best = { at: m.index, icon };
-    }
-    return best && best.icon;
-  };
-  const sentence = (text) => text.split(/[.!?]/)[0];
-  // Boisson : l'icône suit la boisson nommée après « bu », une bouteille pour les autres
-  const DRINKS = [
-    ['verre', word('jus\\s+de\\s+fruits?|liqueurs?\\s+de\\s+bananes?')],
-    ['mug-hot', word('cafés?')],
-    ['sachet-the', word('thés?')],
-    ['beer', word('bières?|pourprovilloises?')],
-    ['wine-glass-alt', word('vins?|pikrons?')],
-    ['tonneau', word('rhums?')],
-  ];
-  const drinkIcon = (text) => firstOf(DRINKS, sentence(text)) || 'bouteille';
-  // Voyage : selon le transport cité ; sans transport, ce n'est pas un voyage du jeu
-  const TRANSPORTS = [
-    ['train', word('trains?|gares?')],
-    ['ship', word('bateaux?|navires?|ports?')],
-    ['plane', word('avions?|aéroports?')],
-  ];
-  const travelIcon = (text) => firstOf(TRANSPORTS, sentence(text));
-  // Extraction : une pousse pour les récoltes de la ferme, une bûche pour le bois, un baril pour le pétrole, la pioche sinon
-  const RESOURCES = [
-    ['pousse', word('légumes?|fruits?|céréales?|fleurs?|plantes?')],
-    ['buche', word('bois')],
-    ['baril', word('pétroles?|barils?')],
-  ];
-  const extractIcon = (text) => firstOf(RESOURCES, sentence(text)) || 'pioche';
-  // Lancer de dé : la face du résultat, un dé vu de biais si on ne le trouve pas
-  const DICE_FACES = ['one', 'two', 'three', 'four', 'five', 'six'];
-  const diceIcon = (text) => {
-    const m = /résultat\s+est\s+(\d+)/iu.exec(text);
-    const n = m ? Number(m[1]) : 0;
-    return n >= 1 && n <= 6 ? 'dice-' + DICE_FACES[n - 1] : 'dice-d6';
-  };
-  // Jouer : l'icône suit l'objet (instrument, peluche, cartes…), un cheval à bascule pour les autres jouets
-  const TOYS = [
-    ['guitar', word('guitares?|ukulélés?|ukuleles?')],
-    ['tambour', word('tambours?')],
-    ['music', word('harmonicas?|ocarinas?')],
-    ['cartes', word('cartes?')],
-    ['nounours', word('peluches?|bouby')],
-    ['jambes', word('lexpagettes?')],
-    ['car-side', word('voitures?')],
-    ['horse', word('poneys?')],
-    ['canard', word('canards?')],
-    ['snowflake', word('boules?\\s+à\\s+neige')],
-    ['cube', word('cubes?')],
-    ['bille', word('billes?')],
-    ['bucher', word('bûchers?')],
-  ];
-  const playIcon = (text) => firstOf(TOYS, sentence(text)) || 'cheval-bascule';
-  // « Vous êtes à présent recherché(e) par la police… » passe avant tout le reste
-  const WANTED_RE = word('(êtes|est)\\s+(à\\s+présent|désormais|maintenant)\\s+recherchée?s?');
-  const WANTED_ICON = ['gyrophare', 'Recherché par la police'];
-  // Ligne « A → B » d'un bâtiment à l'autre : la route, comme un déplacement
-  const TRIP_ICON = ['route', 'Trajet'];
   // % de chance affiché par le site : rouge si l'action a raté, vert sinon
   // « 13/38% » dans l'infobulle : jet puis chance, réussi si le jet ne dépasse pas la chance
   const ROLL_RE = /^\s*(\d+)\s*\/\s*(\d+)\s*%/;
   // Sans jet lisible, on se fie à la formulation
   const FAIL_RE = word('n[\'’](avez|a)\\s+pas\\s+réussi|bafouill\\p{L}*|tentée?s?(?=\\s+d[\'’e])|échou\\p{L}*|ratée?s?'
     + '|personne\\s+ne\\s+semble\\s+avoir');
-  // [icône (ou fonction qui la choisit d'après la suite du texte), titre, mots-clés]
-  const ICON_RULES = [
-    // Chute d'enclume au Valégro : la règle part du début de la phrase, pour passer
-    // devant « blessé » (combat) quand les deux mots sont dans la même phrase.
-    ['weight-hanging', 'Chute d\'enclume', word('\\p{L}[^.!?]*?enclumes?')],
-    ['map-signs', 'Ville ou province', word('(êtes|est)\\s+(entré|sorti)e?s?\\s+(dans\\s+la|de\\s+la)\\s+(ville|province)')],
-    ['building', 'Bâtiment', word('(êtes|est)\\s+(entré|sorti)e?s?\\s+(dans\\s+le|du)\\s+bâtiment')],
-    ['door-open', 'Changement de pièce', word('(êtes|est)\\s+(entré|sorti|allé)e?s?')],
-    ['comment', 'Parole', word('dit|chuchoté|chuchote|chuchoter|parlé|murmuré|murmurer|répond|répondu|demandé|bavardé|parlementé')],
-    ['broadcast-tower', 'Rumeur', word('rumeurs?')],
-    ['hand-paper', 'Salut', word('salue|saluez|salué|saluée|saluer')],
-    ['reverence', 'Révérence', word('inclinée?s?|incliner|révérences?')],
-    ['handshake', 'Poignée de main', word('serré\\s+la\\s+main')],
-    ['levres', 'Bisou', word('bisous?')],
-    ['dice-d20', 'Action roleplay', word('roleplay')],
-    ['chopes', 'Tournée', word('payé\\s+(une|sa)\\s+tournée|tournée')],
-    ['raisin', 'Débauche', word('débauche')],
-    ['glass-cheers', 'Fête', word('fêtes?')],
-    // « Une ambiance hostile règne dans la chambre… » : statut de la pièce
-    ['angry', 'Ambiance hostile', word('ambiance\\s+hostile')],
-    ['utensils', 'Repas', word('mangé|repas|nourrissant')],
-    ['bed', 'Sommeil', word('dormi')],
-    ['theater-masks', 'Spectacle', word('spectacle|diverti|divertie')],
-    [playIcon, 'Jeu', word('jouée?s?(?=\\s+avec\\s)')],
-    ['search', 'Fouille', word('fouillé')],
-    // « fureté à travers les rayons couverts de livres » : recherche en bibliothèque
-    ['book-open', 'Recherche dans les rayons', word('furetée?s?|fureter')],
-    ['eye', 'Espionnage', word('épié|épier|espionné|espionnée|espionner|surveillé|surveillée|surveiller')],
-    ['eye-slash', 'Se cacher', word('caché|cachée|cachés|cacher|cachette')],
-    // Fausse piste semée à l'auberge : brouiller la prochaine localisation, c'est encore se cacher
-    ['eye-slash', 'Fausse piste', word('semée?s?(?=\\s+(une|des|de)\\s+fausses?\\s+pistes?)|fausses?\\s+pistes?')],
-    ['mask', 'Vol', word('volé|volée|volés|voler|dérobé|dérobée')],
-    // « Vous avez détourné de l'argent de votre budget » : les règles en font un vol
-    ['mask', 'Détournement', word('(détournée?s?|détourner)(?=\\s+(\\d+|de\\s+l[\'’]argent|des\\s+fonds))|détournements?\\s+de\\s+fonds')],
-    ['trophy', 'Combat gagné', word('gagné\\s+le\\s+combat')],
-    // Frapper à la porte d'un bâtiment n'est pas un coup de poing
-    ['porte-coups', 'Frapper à la porte', word('frapp\\p{L}*(?=\\s+à\\s+la\\s+porte(?!\\p{L}))')],
-    ['fist-raised', 'Combat', word('attaqué|attaque|frappé|blessé|tué|combat|bagarre')],
-    ['skull', 'Assassinat', word('assassiné|assassinée|assassiner|assassinat')],
-    ['link', 'Capture', word('ligoté|ligotée|capturé|capturée')],
-    ['unlink', 'Se délier', word('déliée?s?|délier')],
-    ['running', 'Fuite', word('fui|fuir|enfui|enfuie')],
-    ['medkit', 'Soins', word('soigné|soignée|soigner|soins|diagnostiqu\\p{L}*')],
-    // Seulement « rendu à la police » : « Vous vous êtes rendu à… » peut vouloir dire y aller
-    ['menottes', 'Reddition', word('rendue?s?\\s+(à\\s+la\\s+police|à\\s+la\\s+milice|aux\\s+(policiers|miliciens))')],
-    ['peau', 'Dépeçage', word('dépecée?s?|dépecer|dépeçages?')],
-    // Ordre « Arracher Arbre/Fleurs/Route », et planter un arbre
-    ['souche-hache', 'Arracher ou planter', word('(arrach\\p{L}*|plant\\p{L}*)(?=\\s+(une?|des|la|le|les|\\d+)\\s+(arbres?|fleurs?|routes?)(?!\\p{L}))')],
-    ['user-shield', 'Police', word('police|policiers?|policières?|milice|miliciens?|prison|emprisonnée?s?')],
-    // Ordre Localisation à l'auberge : « Un ivrogne vous répond « … » », ou personne ne sait rien
-    ['search-location', 'Localisation', word('(un|une)(?=(\\s+\\p{L}+){1,3}\\s+vous\\s+répond[\\s.:]*$)'
-      + '|personne(?=\\s+ne\\s+semble\\s+avoir\\s+des\\s+renseignements)')],
-    ['hand-holding', 'Objet montré', word('montrée?s?|montrer')],
-    // Ordre Lapider : passe avant la vindicte quand la phrase parle des deux
-    ['caillou', 'Lapidation', word('désignée?s?(?=\\s[^.!?]*lapid)|lapid\\p{L}*'
-      + '|lancée?s?(?=\\s+(un|une|des|\\d+)\\s+(cailloux?|pierres?)(?!\\p{L}))')],
-    // Ordre Vindicte : « désigné … à la vindicte populaire »
-    ['vindicte', 'Vindicte populaire', word('désignée?s?(?=\\s[^.!?]*vindicte)|vindicte')],
-    // Pouvoir utilisé (Téléportation...) : même baguette que les sorts
-    // « a dressé votre horoscope », « a tenté de dresser votre horoscope, mais sans succès »
-    ['boule-cristal', 'Horoscope', word('horoscopes?')],
-    ['magic', 'Pouvoir', word('utilisée?s?(?=\\s+(le|un|son|votre)\\s+pouvoir)|téléport\\p{L}*')],
-    ['magic', 'Sort', word('(le|un|du|des|ce|ces|votre|vos|son|ses)\\s+sorts?|sortilèges?|ensorcelée?s?|envoûtée?s?')],
-    ['praying-hands', 'Prière', word('prié|prier|prière|prêché')],
-    ['heart', 'Séduction', word('séduit|séduite|séduire|charmé|charmée|charmer')],
-    // Réussi ou non : « entarté », « entarter », « entartage »
-    ['tarte', 'Tarte', word('entart\\p{L}*|tartes?')],
-    // Don au stock d'un bâtiment : « donné 10 Briques (… impôts sur le don) »
-    ['dolly', 'Don au stock', word('donnée?s?(?=\\s[^()]*\\([^)]*impôts?\\s+sur\\s+le\\s+don)')],
-    ['gift', 'Don', word('donné\\s+\\d+')],
-    // « Le Père Noël est passé ! Vous découvrez un paquet cadeau… »
-    ['gift', 'Cadeau', word('paquets?\\s+cadeaux?|père\\s+noël')],
-    ['upload', 'Ramassage', word('ramassé|ramasser')],
-    ['download', 'Dépôt', word('déposé|déposer')],
-    // « pêché 2 Poissons », « réussi à pêcher 4 Poissons », « partie de pêche »
-    ['fish', 'Pêche', word('pêchée?s?|pêcher|pêche')],
-    ['crosshairs', 'Chasse', word('chassé|chasse')],
-    ['compass', 'Exploration', word('exploré|explorer|exploration')],
-    ['route', 'Déplacement', word('déplacé|déplacée|déplacés')],
-    // « entraîné en Baratin », mais pas « entraîné dans la débauche »
-    ['dumbbell', 'Entraînement', word('entraînement|entraînée?s?\\s+en|vous\\s+entraîner')],
-    ['sign-out-alt', 'Démission', word('démissionné|démissionnée|démission')],
-    // Renvoyer un employé, ou relâcher un animal du groupe (« relâché 1 … qui est désormais sauvage »)
-    ['user-minus', 'Renvoi', word('renvoyé|renvoyée|relâchée?s?(?=\\s+\\d+\\s)')],
-    // Potion bue : avant la boisson et l'achat, qui partent du même verbe (un achat de potion garde le panier)
-    ['fiole', 'Potion', word('(bue?s?|boire|consommée?s?|avalée?s?)\\s[^.!?]*?(potions?|élixirs?|philtres?)')],
-    [drinkIcon, 'Boisson', word('bue?s?|boire')],
-    // Prérogatives des postes officiels. Seule la naturalisation a été vue dans un rapport :
-    // pour les autres, on ne retient que des mots propres à l'ordre (pas « prime », « verser » ou « prélever »).
-    // Placées avant l'achat, l'argent et la modification : « modifié le taux d'imposition »,
-    // « versé une subvention » ou « payé une amende » ont leur propre icône.
-    ['id-card', 'Citoyenneté', word('naturalis\\p{L}*|(acceptée?s?|refusée?s?)(?=\\s[^.!?]*\\sau\\s+sein\\s+d)')],
-    // « appliquer une prime de 0 Co à l'immigration » : même carte que la citoyenneté
-    ['id-card', 'Immigration', word('immigrations?')],
-    ['balance-scale', 'Justice', word('payée?s?(?=\\s[^.!?]*\\samendes?(?!\\p{L}))|amendes?|condamnée?s?|condamner|condamnations?'
-      + '|portée?s?(?=\\s+plaintes?(?!\\p{L}))|plaintes?'
-      + '|torturée?s?|torturer|tortures?|innocentée?s?|innocenter|tribunal|tribunaux|peines?\\s+politiques?|remises?\\s+de\\s+peine')],
-    ['sac-pourcent', 'Impôts et taxes', word('modifiée?s?(?=\\s[^.!?]*\\s(taux|taxes?|impôts?|imposition)(?!\\p{L}))'
-      + '|taxes?|impôts?|imposition|fiscale?s?|fiscaux')],
-    ['money-bill-wave', 'Finances publiques', word('(modifiée?s?|versée?s?)(?=\\s[^.!?]*\\s(budgets?|subventions?)(?!\\p{L}))'
-      + '|subventions?|subventionnée?s?|subventionner|budgets?|redistributions?|dévaluations?|dévaluée?s?')],
-    ['flag', 'Diplomatie', word('versée?s?(?=\\s[^.!?]*\\stributs?(?!\\p{L}))|tributs?|ambassadeurs?|ambassadrices?|ambassades?|trêves?'
-      + '|sanctions\\s+économiques|accords?\\s+diplomatiques?|(proposée?|déclarée?)\\s+la\\s+(guerre|paix)')],
-    ['fighter-jet', 'Militaire', word('missiles?|commandos?|arme\\s+absolue|(défilés?|opérations?|instructions?)\\s+militaires?|bombardée?s?|bombardements?')],
-    ['medal', 'Décoration', word('médailles?|croix\\s+de\\s+guerre|décorée?s?|décorations?|récompenses?\\s+provinciales?|accordée?s?\\s+(la|une)\\s+récompenses?')],
-    // Ministère de l'Intérieur, dont « autorisé les duels » (aussi la chasse et nourrir les monstres)
-    ['shield-alt', 'Ordre public', word('couvre-feux?|perquisitions?|perquisitionnée?s?|perquisitionner|contraventions?|prohibition'
-      + '|brisée?\\s+la\\s+grève|rétabli\\s+l[\'’]ordre'
-      + '|(autorisée?s?|interdite?s?)(?=\\s[^.!?:]*?(duels?|chasse|nourrir)(?!\\p{L}))')],
-    ['vote-yea', 'Élections', word('élections?|électorale?s?|scrutins?|sécessions?|successeurs?')],
-    ['bullhorn', 'Propagande', word('propagande|émissions?\\s+de\\s+propagande')],
-    ['newspaper', 'Page d\'accueil', word('pages?\\s+d[\'’]accueil')],
-    // « décrété ce jour deuil national »
-    ['ribbon', 'Deuil national', word('deuils?')],
-    // « organisé au cimetière une cérémonie d'hommage à … »
-    ['pierre-tombale', 'Hommage', word('hommages?|cimetières?')],
-    // Implant posé à l'hôpital (« consommé 1 Implant - Baratin »), avant l'achat qui part du même verbe.
-    ['puce', 'Implant', word('(consommée?s?|achetée?s?)(?=\\s+(une?|\\d+)\\s+implants?(?!\\p{L}))|greff\\p{L}*')],
-    // Billet acheté (« acheté 1 Voyage en Train… ») : l'icône du transport, avant l'achat
-    [travelIcon, 'Voyage', word('(achetée?s?|consommée?s?)(?=\\s+(une?|\\d+)\\s+voyages?(?!\\p{L}))')],
-    // Billet de musée : on vient voir les œuvres, avant l'achat qui part du même verbe
-    ['palette', 'Musée', word('consommée?s?(?=\\s+(une?|\\d+)\\s+billets?\\s+de\\s+musées?(?!\\p{L}))')],
-    // Stage d'université : produit par celui qui enseigne, consommé par celui qui apprend.
-    // Avant la production et l'achat, qui partent des mêmes verbes.
-    ['chalkboard-teacher', 'Stage produit', word('produite?s?(?=\\s+(une?|\\d+)\\s+stages?(?!\\p{L}))')],
-    ['graduation-cap', 'Stage suivi', word('consommée?s?(?=\\s+(une?|\\d+)\\s+stages?(?!\\p{L}))')],
-    // Nuit à l'auberge : « Vous avez consommé 1 Chambre au prix de… », avant l'achat qui part du même verbe
-    ['concierge-bell', 'Chambre', word('(consommée?s?|louée?s?)(?=\\s+(une|\\d+)\\s+chambres?(?!\\p{L}))')],
-    // Billet de loterie acheté, avant l'achat qui part du même verbe ; le gain plus bas
-    ['loterie', 'Loterie', word('(achetée?s?|consommée?s?)(?=\\s+(une?|\\d+)\\s+(billets?|tickets?)\\s+de\\s+loteries?(?!\\p{L}))')],
-    ['shopping-basket', 'Achat', word('acheté|consommé')],
-    ['loterie', 'Loterie', word('loteries?')],
-    // Pas « vente » : les achats finissent par « impôts sur la vente »
-    ['cash-register', 'Vente', word('(re)?vendue?s?')],
-    // « extrait 2 Ors » : pioche ; « extrait 2 Ors que vous avez converti en 160 Co » : pièces
-    [extractIcon, 'Extraction', word('extraite?s?(?=\\s+\\d+)(?![^.!?]*convertie?s?(?!\\p{L}))')],
-    // « élevé 1 Mouton (et payé 5 Co d'impôts) » : la patte, pas les pièces du « payé »
-    ['paw', 'Élevage', word('élevée?s?(?=\\s+\\d+\\s)')],
-    ['coins', 'Conversion', word('convertie?s?(?=\\s([^.!?]*\\s)?en\\s+\\d)')],
-    ['coins', 'Argent', word('versé|payé')],
-    ['user-plus', 'Engagement', word('engagé')],
-    // « Vous avez recouru à Femme de chambre » : les employés PNJ, et les services d'un Artiste
-    ['personne-monte', 'Recours à un employé', word('recourue?s?(?=\\s+(à|aux)\\s)')],
-    ['hammer', 'Fabrication', word('fabriqué')],
-    ['palette', 'Œuvre', word('œuvre|oeuvre')],
-    // « Vous avez regardé le Tableau « … ». Cela vous remonte le moral. »
-    // ou « … Cela ne vous procure aucune joie supplémentaire. »
-    ['palette', 'Œuvre regardée', word('regardée?s?(?=\\s[^.!?]*[.!?]\\s*cela\\s+(ne\\s+)?vous\\s+(remonte|procure))')],
-    ['tools', 'Réparation', word('réparer|réparé')],
-    ['tags', 'Articles du bâtiment', word('modifié\\s+les\\s+articles|articles?')],
-    ['edit', 'Modification', word('modifié|modifiée|modifiés|modifier')],
-    ['vote-yea', 'Vote', word('voté')],
-    ['users', 'Adhésion populaire', word('adhésion\\s+populaire')],
-    // « a accepté votre candidature d'adhésion à l'organisation … », refus ou départ compris
-    ['sitemap', 'Organisation', word('candidatures?\\s+d[\'’]adhésion|organisations?')],
-    ['crown', 'Allégeance', word('allégeance')],
-    ['id-badge', 'Nomination', word('nommer|nommée?')],
-    ['champignon-atomique', 'Explosion nucléaire', word('explosions?\\s+nucléaires?|irradiée?s?|des\\s+radiations')],
-    ['house-damage', 'Catastrophe naturelle', word('tremblement\\s+de\\s+terre|secousses?\\s+sismiques?|séismes?|cyclone|déluge|pluie\\s+de\\s+pierres')],
-    ['appel-recu', 'Appel reçu', word('vous\\s+a\\s+téléphoné')],
-    ['appel-passe', 'Appel passé', word('téléphon\\p{L}*')],
-    ['star', 'Personnalisation', word('personnalisée?s?|personnaliser')],
-    ['etoile-barree', 'Dépersonnalisation', word('dépersonnalisée?s?|dépersonnaliser')],
-    [diceIcon, 'Lancer de dé', word('lancée?s?\\s+(un|une|des|deux|trois|\\d+)\\s+dés?')],
-    // Pièce verrouillée ou ouverte : « fermé le bureau », « ouvert la chambre »…
-    ['lock', 'Pièce fermée', word('fermé(?=\\s+(la\\s+(pièce|chambre)|le\\s+(bureau|commerce))(?!\\p{L}))')],
-    ['lock-open', 'Pièce ouverte', word('ouvert(?=\\s+(la\\s+(pièce|chambre)|le\\s+(bureau|commerce))(?!\\p{L}))')],
-    // « changé la serrure du bâtiment … Vous détenez désormais la seule clef »
-    ['key', 'Serrure changée', word('serrures?')],
-    ['box-open', 'Ouverture d\'un colis', word('ouvert(?=\\s+(\\d+|une?)\\s)')],
-    ['door-closed', 'Barricade', word('barricadée?s?|barricader')],
-    // Coffre-fort : l'ouvrir, le fermer, y mettre ou en retirer un objet
-    ['coffre-fort', 'Coffre-fort', word('(ouverte?s?|fermée?s?|mise?s?|retirée?s?|forcée?s?)(?=\\s[^.!?]*coffres?-forts?(?!\\p{L}))'
-      + '|coffres?-forts?')],
-    // Objet mis ou retiré : valise pour la valise, sac à dos pour le reste
-    ['suitcase', 'Valise', word('(mise?s?|retirée?s?)(?=\\s[^.!?]*\\s(dans|de)\\s+((votre|vos|son|sa|ses|un|une|le|la)\\s+)?'
-      + 'valises?(?!\\p{L}))')],
-    ['sac-a-dos', 'Sac', word('(mise?s?|retirée?s?)(?=\\s[^.!?]*\\s(dans|de)\\s+((votre|vos|son|sa|ses|un|une|le|la)\\s+)?'
-      + '(sacs?|colis|sacoches?|besaces?|malles?|caisses?)(?!\\p{L}))')],
-    ['epee', 'Arme', word('(sortie?|rangée?)(?=\\s[^.!?]*(fourreau|gaine))|dégainée?s?|rengainée?s?')],
-    ['screwdriver', 'Installation', word('installée?s?(?=\\s+(\\d+|une?|des)\\s)')],
-    // « retiré 1 Grille. » : on démonte ce qui était installé. Pas « retiré 200 Co de la Banque »
-    // ni « retiré 1 Livre de votre Sac » : rien après l'objet.
-    ['screwdriver', 'Retrait', word('retirée?s?(?=\\s+(\\d+|une?)\\s)(?![^.!?]*(\\s(de|du|des)\\s|\\sd[\'’]))')],
-    ['cogs', 'Production', word('produite?s?(?=\\s+(\\d+|une?|des)\\s)')],
-    // Chantier : « construit 5 Briques sans réclamer de salaire », employés compris
-    ['mur-briques', 'Construction', word('construite?s?(?=\\s+\\d+\\s)')],
-    // « donné de l'entrain au travail dans le bâtiment… », réussi ou non
-    ['tambour', 'Entrain au travail', word('(donnée?s?|donner)(?=\\s+de\\s+l[\'’]entrain)|entrain')],
-    // Ordre Recherche, réussi (« fait progresser la science de… ») ou non (« tenté d'aider la recherche »)
-    ['dna', 'Recherche', word('(tentée?s?\\s+d[\'’])?aider\\s+la\\s+recherche|(fait\\s+)?progresser\\s+la\\s+science')],
-    [travelIcon, 'Voyage', word('voyagée?s?|voyager')],
-    ['campground', 'Tente', word('dressée?\\s+(votre|sa|une|la|leur)\\s+tente')],
-    // Au passé pour soi, au présent pour les membres : « Hector Lune quitte le groupe de… (sur votre ordre) »
-    ['user-friends', 'Groupe', word('(rejoint|rejoignez|rejoignent|quitte|quittez|quittent|quitté|exclue?s?)\\s+(le|un|votre|son|leur|du)\\s+groupe')],
-    ['bullhorn', 'Déclaration', word('déclarations?')],
-    // Discours de soutien ou de critique, réussi ou « bafouillé »
-    ['bullhorn', 'Discours', word('discours')],
-    ['bague', 'Mariage', word('mariée?s?|marier|mariage|épousée?s?|épouser|divorcée?s?|divorcer|divorce')],
-    ['recycle', 'Recyclage', word('recyclée?s?|recycler|recyclage')],
-    ['drumstick-bite', 'Nourriture aux monstres', word('jetée?s?(?=\\s[^.!?]*aux?\\s+monstres?)')],
-  ];
-  // Icônes absentes de Font Awesome 5.6.3, la version du site : SVG en ligne, à la couleur du texte.
-  // [viewBox, tracé, largeur et hauteur en em]. La révérence et la grappe sont dessinées pour ce script,
-  // les autres viennent de jeux d'icônes libres (licence en fin de ligne, détail dans le README).
-  // MASQUE est remplacé par un identifiant propre à chaque icône.
-  const SVG_ICONS = {
-    'levres': ['0 0 128 128', '<path d="M112.3 6.13C105.57 7.79 98.47 8 93.12 7.83c-16.89-.54-32.6-4.41-44.71 5.25c-9.53 7.61-6.72 22.35-9.54 25.17l-.03.03l-.03.03c-2.81 2.81-17.56 0-25.17 9.54C3.99 59.96 8.87 74.28 8.2 90.27c-.22 5.35-.66 14.47-2.32 21.19c-.99 4.01 1.54 7.06 5.15 5.07c12.98-7.16 21-22.75 27.04-36.6c2.29-5.24 5.9-5.75 10.76-7.93c5.2-2.34 9.35-3.72 14.65-9.02l.03-.03l.03-.03c5.3-5.3 6.69-9.45 9.02-14.65c2.18-4.86 2.69-8.47 7.93-10.76c13.85-6.04 29.44-14.06 36.6-27.04c2-3.61-.79-5.33-4.79-4.34m6.44 15.79c-.41-2.44-3.33-2.99-5.14-1.18c-8.71 8.69-16.34 17.24-21.87 28.77c-4.48 9.34-6.53 17.44-13.81 25.08c-8.6 9.03-20.57 14.29-29.95 18.69c-13.03 6.1-20.53 13.6-28.61 21.83c-1.89 1.92-1.15 4.99 1.47 5.18c6.37.45 16.52 1.13 28.27 1.72c18.28.92 36.49-2.1 53.12-17.66c17.37-16.25 17.37-32.69 18.01-50.44c.43-11.75-.53-26.23-1.49-31.99"/>', 0.9, 0.9], // Noto Emoji, Apache 2.0
-    'reverence': ['18 12 88 88', '<g fill="none" stroke-linecap="round" stroke-linejoin="round"><mask id="MASQUE" maskUnits="userSpaceOnUse"><rect x="0" y="0" width="120" height="120" fill="#fff"/><path d="M56.5 39L45 64" stroke="#000" stroke-width="22"/></mask><path d="M38 92L31 56Q27 35 47 29L63 24" stroke="currentColor" stroke-width="18" mask="url(#MASQUE)"/><path d="M61 29L48 57" stroke="currentColor" stroke-width="12"/><circle cx="84" cy="33" r="13" fill="currentColor"/></g>'], // dessin original
-    'chopes': ['-565 -62 1129 582', '<g><g transform="translate(-98.4 0) scale(-1 1) rotate(-18 0 480)"><path d="M368 96h-48V56c0-13.255-10.745-24-24-24H24C10.745 32 0 42.745 0 56v400c0 13.255 10.745 24 24 24h272c13.255 0 24-10.745 24-24v-42.11l80.606-35.977C429.396 365.063 448 336.388 448 304.86V176c0-44.112-35.888-80-80-80zm16 208.86a16.018 16.018 0 0 1-9.479 14.611L320 343.805V160h48c8.822 0 16 7.178 16 16v128.86zM208 384c-8.836 0-16-7.164-16-16V144c0-8.836 7.164-16 16-16s16 7.164 16 16v224c0 8.836-7.164 16-16 16zm-96 0c-8.836 0-16-7.164-16-16V144c0-8.836 7.164-16 16-16s16 7.164 16 16v224c0 8.836-7.164 16-16 16z"/></g><g transform="translate(98.4 0) rotate(-18 0 480)"><path d="M368 96h-48V56c0-13.255-10.745-24-24-24H24C10.745 32 0 42.745 0 56v400c0 13.255 10.745 24 24 24h272c13.255 0 24-10.745 24-24v-42.11l80.606-35.977C429.396 365.063 448 336.388 448 304.86V176c0-44.112-35.888-80-80-80zm16 208.86a16.018 16.018 0 0 1-9.479 14.611L320 343.805V160h48c8.822 0 16 7.178 16 16v128.86zM208 384c-8.836 0-16-7.164-16-16V144c0-8.836 7.164-16 16-16s16 7.164 16 16v224c0 8.836-7.164 16-16 16zm-96 0c-8.836 0-16-7.164-16-16V144c0-8.836 7.164-16 16-16s16 7.164 16 16v224c0 8.836-7.164 16-16 16z"/></g></g>', 1.94], // chope Font Awesome, CC BY 4.0
-    'raisin': ['18 6 64 76', '<g fill="currentColor"><circle cx="32" cy="38" r="8.6"/><circle cx="50" cy="38" r="8.6"/><circle cx="68" cy="38" r="8.6"/><circle cx="41" cy="54" r="8.6"/><circle cx="59" cy="54" r="8.6"/><circle cx="50" cy="70" r="8.6"/><path d="M50 29V14" stroke="currentColor" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M52 20C58 10 70 9 76 13C72 22 61 25 52 20Z"/></g>', 0.84], // dessin original
-    'verre': ['0 0 24 24', '<path d="M18.32 8H5.67l-.44-4h13.54M3 2l2 18.23c.13 1 .97 1.77 2 1.77h10c1 0 1.87-.77 2-1.77L21 2z"/>'], // Material Design Icons, Apache 2.0
-    'sachet-the': ['0 0 256 256', '<path d="M112 136V72h19.47a16.09 16.09 0 0 1 13.72 7.77L165.72 114a16.06 16.06 0 0 1 2.28 8.24V216a16 16 0 0 1-16 16H56a16 16 0 0 1-16-16v-93.78a16.06 16.06 0 0 1 2.28-8.22l20.53-34.23A16.09 16.09 0 0 1 76.53 72H96v64a8 8 0 0 0 16 0m112 24a16 16 0 0 1-16-16V64a56 56 0 0 0-112 0v8h16v-8a40 40 0 0 1 80 0v80a32 32 0 0 0 32 32a8 8 0 0 0 0-16"/>'], // Phosphor, MIT
-    'tonneau': ['0 0 512 512', '<path d="M256 41c-43.696 0-83.28 3.58-111.37 9.197c-14.047 2.81-25.26 6.196-32.21 9.483c-3.476 1.643-5.842 3.293-6.88 4.306l-.013.014l.014.014c1.038 1.013 3.404 2.663 6.88 4.306c6.95 3.287 18.163 6.674 32.21 9.483C172.72 83.42 212.303 87 256 87s83.28-3.58 111.37-9.197c14.047-2.81 25.26-6.196 32.21-9.483c3.476-1.643 5.842-3.293 6.88-4.306l.013-.014l-.014-.014c-1.038-1.013-3.404-2.663-6.88-4.306c-6.95-3.287-18.163-6.674-32.21-9.483C339.28 44.58 299.697 41 256 41m-80 15a32 8 0 0 1 32 8a32 8 0 0 1-32 8a32 8 0 0 1-32-8a32 8 0 0 1 32-8m-75.168 26.594a1746 1746 0 0 0-12.05 55.28a672 672 0 0 0 50.327 10.995c2.988-17.203 6.707-34.438 11.27-51.708c-3.186-.547-6.3-1.113-9.282-1.71c-14.91-2.98-27.13-6.49-36.37-10.86a65 65 0 0 1-3.896-1.998zm310.336 0a66 66 0 0 1-3.895 1.998c-9.24 4.37-21.462 7.88-36.37 10.86c-2.93.587-5.99 1.142-9.116 1.68c5.27 16.954 9.544 34.033 12.953 51.22a668 668 0 0 0 48.424-10.754a1746 1746 0 0 0-11.996-55.004m-67.4 17.238c-23.065 2.982-49.9 4.803-78.768 5.117v54.198a660 660 0 0 0 91.975-7.773c-3.45-17.334-7.805-34.523-13.207-51.543zm-175.475.008c-4.647 17.345-8.416 34.67-11.426 51.98A660.5 660.5 0 0 0 247 159.174V104.95c-28.842-.314-55.656-2.133-78.707-5.11m-84.38 55.277l-5.518 30.088c128.542 30.936 239.89 29.948 353.384.137l-4.98-30.172c-110.776 28.798-228.035 29.785-342.886-.053m350.634 48.176a730 730 0 0 1-50.83 11.312c3.656 47.603 1.776 95.87-3.55 144.49c18.6-3.803 36.796-8.527 54.468-14.17C439.592 314.762 439 291.606 439 256c0-14.915-1.77-33.334-4.453-52.707m-357.13.256C74.758 222.827 73 241.15 73 256c0 23.794 4.678 57.228 10.424 89.404a636 636 0 0 0 50.27 12.418c-4.532-47.516-6.03-95.247-2.577-143.222c-17.624-3.063-35.507-6.74-53.7-11.05zm71.546 13.944c-3.336 47.978-1.63 95.883 3.164 143.813a642 642 0 0 0 94.873 9.33V225.94c-31.995-.576-64.57-3.38-98.037-8.446zm216.902.19A677 677 0 0 1 265 226.023V370.8c32.816-.174 65.224-2.93 96.64-8.25c5.61-49.032 7.722-97.417 4.225-144.866zM86.66 364.93l8.29 31.9c104.15 32.39 225.75 32.428 326.077.733l8.272-32.264c-106.024 31.367-228.01 31.34-342.64-.37zm11.236 51.666c3.816 16.945 6.585 28.183 6.704 28.662c.792 2.185 4.694 6.427 12.96 10.37c7.587 3.616 18.215 6.947 30.77 9.704a1880 1880 0 0 1-6.016-37.74a547 547 0 0 1-44.418-10.996m318.366 1.31c-14.934 4.36-30.254 8.052-45.852 11.086a1771 1771 0 0 1-6.43 36.272c12.422-2.745 22.935-6.05 30.46-9.637c8.376-3.994 12.302-8.315 13.02-10.473a1428 1428 0 0 0 8.802-27.248m-255.217 13.18a1936 1936 0 0 0 6.144 37.74c23.637 3.684 51.525 5.748 79.81 6.11V439.24c-28.815-.644-57.66-3.36-85.955-8.154zm190.55 1.223c-28.306 4.484-57.373 6.847-86.595 7.07v35.556c28.358-.363 56.317-2.437 79.994-6.14a1820 1820 0 0 0 6.602-36.487z"/>'], // game-icons.net, Delapouite, CC BY 3.0
-    'bouteille': ['0 0 512 512', '<path d="M133.99 28v23.512h52.02V28zm0 41.51v90.705c-26.01 17.34-43.347 39.014-43.347 56.353v260.735S90.64 494 107.98 494h103.967c17.411 0 17.41-17.34 17.41-17.34V216.568c0-17.34-17.338-39.014-43.347-56.353V69.51zM107 252h106v162H107zm194.514 3l-2.051 6.154c-8.474 25.423-12.793 58.44-6.233 86.87c3.28 14.215 9.429 27.45 19.846 37.273c8.61 8.118 20.105 13.533 33.924 15.172v74.64C327.601 479.296 302 494 302 494h108s-25.601-14.705-45-18.89v-74.641c13.82-1.639 25.314-7.054 33.924-15.172c10.417-9.822 16.565-23.058 19.846-37.274c6.56-28.43 2.241-61.446-6.233-86.869l-2.05-6.154H301.513zM125 270v126h70V270zm189.703 3h82.594c2.639 9.261 4.629 19.565 5.68 30h-93.954c1.051-10.435 3.041-20.739 5.68-30m-6.486 48h95.566c-.116 8.04-.907 15.846-2.553 22.977c-2.72 11.784-7.571 21.548-14.654 28.226C379.494 378.881 370.126 383 356 383c-14.125 0-23.494-4.12-30.576-10.797s-11.935-16.442-14.654-28.226c-1.646-7.131-2.437-14.938-2.553-22.977"/>'], // game-icons.net, Delapouite, CC BY 3.0
-    'fiole': ['0 0 24 24', '<path d="M15 2a1 1 0 0 1 0 2v5.674l.062.03a7 7 0 0 1 3.85 5.174l.037.262a7 7 0 0 1-3.078 6.693a1 1 0 0 1-.553.167H8.683a1 1 0 0 1-.552-.166A7 7 0 0 1 8.938 9.7L9 9.672V4a1 1 0 1 1 0-2zm-2 2h-2v6.34a1 1 0 0 1-.551.894l-.116.049A5 5 0 0 0 7.413 14h9.172a5 5 0 0 0-2.918-2.715a1 1 0 0 1-.667-.943z"/>'], // Tabler Icons, MIT
-    'appel-passe': ['0 0 24 24', '<path d="M4 3a1 1 0 0 0-1 1a17 17 0 0 0 17 17a1 1 0 0 0 1-1v-3.5a1 1 0 0 0-1-1c-1.25 0-2.45-.2-3.57-.57a1.02 1.02 0 0 0-1.02.24l-2.2 2.2a15.05 15.05 0 0 1-6.59-6.59l2.2-2.21a.96.96 0 0 0 .25-1A11.4 11.4 0 0 1 8.5 4a1 1 0 0 0-1-1zm11 0v1.5h3.5L13 10l1 1l5.5-5.5V9H21V3z"/>'], // Material Design Icons, Apache 2.0
-    'appel-recu': ['0 0 24 24', '<path d="M4 3a1 1 0 0 0-1 1a17 17 0 0 0 17 17a1 1 0 0 0 1-1v-3.5a1 1 0 0 0-1-1c-1.25 0-2.45-.2-3.57-.57a1.02 1.02 0 0 0-1.02.24l-2.2 2.2a15.05 15.05 0 0 1-6.59-6.59l2.2-2.21a.96.96 0 0 0 .25-1A11.4 11.4 0 0 1 8.5 4a1 1 0 0 0-1-1zm15 8V9.5h-3.5L21 4l-1-1l-5.5 5.5V5H13v6z"/>'], // Material Design Icons, Apache 2.0
-    'etoile-barree': ['0 0 24 24', '<path d="m20.8 22.7l-2.9-2.9l.3 1.2l-6.2-3.7L5.8 21l1.6-7L2 9.2l4.9-.4L1.1 3l1.3-1.3l19.7 19.7zM22 9.2l-7.2-.6L12 2l-2 4.8l6.9 6.9z"/>'], // Material Design Icons, Apache 2.0
-    // Fourche et torche levées, dessinées pour le script
-    // Rocher de game-icons.net (Lorc, CC BY 3.0), lancé : traits de vitesse ajoutés
-    'caillou': ['0 0 512 512', '<g transform="translate(122.88 56.32) scale(.78)"><path d="M228.813 23L68.75 72.28L39.5 182.095l47.53-21.22l10.44-4.655l2.5 11.155l8.75 39.125l6.405 28.53l-21.75-19.53l-15.72-14.125l-28.218 32.344l140.657 136l9.656-40.69l7.53-31.874l10.407 31.063l54.72 163.592l159.936-26.31l45.75-202.938l-84.563-148.718L228.814 23zm-57.688 49.875l-27.813 39.906l-3.25 73.44l-27.187-88.94l58.25-24.405zm17.844 93.406l113.124 155.25L407 355.407l-107.375-.844l-110.656-128v-60.28zM79.312 330.25l140.125 153.125l-5.563-65.875z"/></g><rect x="0" y="184" width="140" height="40" rx="20"/><rect x="24" y="260" width="112" height="40" rx="20"/><rect x="48" y="336" width="84" height="40" rx="20"/>'],
-    'vindicte': ['0 0 256 256', '<g transform="translate(108 240) rotate(-24) scale(0.68) translate(-128 -250)"><path d="M58 110V34l14-26l14 26v76z"/><path d="M114 110V26l14-26l14 26v84z"/><path d="M170 110V34l14-26l14 26v76z"/><path d="M58 100h140v22a20 20 0 0 1-20 20H78a20 20 0 0 1-20-20z"/><rect x="114" y="136" width="28" height="120" rx="14"/></g><g transform="translate(148 240) rotate(24) scale(0.68) translate(-128 -250)"><path d="M128 0c34 34 56 58 56 86a56 56 0 0 1-112 0c0-22 12-40 26-54c2 20 12 30 22 30c-8-22 0-44 8-62z"/><rect x="82" y="146" width="92" height="30" rx="10"/><path d="M104 176h48l-12 80h-24z"/></g>'],
-    'coffre-fort': ['0 0 24 24', '<path d="M4 4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2v1h2v-1h11v1h2v-1a2 2 0 0 0 2-2v-1h1v-2h-1V9h1V7h-1V6a2 2 0 0 0-2-2zm0 2h15v11H4zm9.5 1.5a4 4 0 0 0-4 4a4 4 0 0 0 4 4a4 4 0 0 0 4-4a4 4 0 0 0-4-4M5 9v5h2V9zm8.5.5a2 2 0 0 1 2 2a2 2 0 0 1-2 2a2 2 0 0 1-2-2a2 2 0 0 1 2-2"/>'], // Material Design Icons, Apache 2.0
-    'sac-a-dos': ['0 0 24 24', '<path d="M16 5V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v1a4 4 0 0 0-4 4v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9a4 4 0 0 0-4-4m-6-1h4v1h-4zm2 5l2 2l-2 2l-2-2zm6 7H9v2H8v-2H6v-1h12z"/>'], // Material Design Icons, Apache 2.0
-    'menottes': ['0 0 24 24', '<path d="M20.24 6.76c-1.84-1.85-4.59-2.23-6.82-1.17l-.96-.96a.996.996 0 0 0-1.41 0l-.08.09C10.83 3.75 10 3 9 3c-1.1 0-2 .9-2 2c0 .09 0 .18.03.26C6.42 5.61 6 6.25 6 7c0 .46.16.87.42 1.21A.97.97 0 0 0 6 9v1.35c-2.33.82-4 3.04-4 5.65c0 3.31 2.69 6 6 6s6-2.69 6-6a5.99 5.99 0 0 0-4-5.65V9a.97.97 0 0 0-.42-.79c.26-.34.42-.75.42-1.21c0-.09 0-.18-.03-.26c.18-.1.33-.24.46-.36C11.36 6.88 12 7.86 12 9v.08c.13.07.25.17.38.25c.19-.42.45-.83.79-1.16a4.01 4.01 0 0 1 5.66 0a4.01 4.01 0 0 1 0 5.66c-.8.8-1.83 1.17-2.9 1.17c.07.32.07.66.07 1s-.03.67-.07 1c1.57 0 3.12-.57 4.31-1.76a5.98 5.98 0 0 0 0-8.48M9 4c.55 0 1 .45 1 1c0 .33-.17.61-.42.79C9.22 5.31 8.65 5 8 5c0-.55.45-1 1-1M7.42 6.21c.36.48.93.79 1.58.79c0 .55-.45 1-1 1s-1-.45-1-1c0-.33.17-.61.42-.79M12 16c0 2.21-1.79 4-4 4s-4-1.79-4-4s1.79-4 4-4s4 1.79 4 4"/>'], // Material Design Icons, Apache 2.0
-    'bague': ['0 0 24 24', '<path d="M12 10L8 4.4L9.6 2h4.8L16 4.4zm3.5-3.2l-1.2 1.7c2.2.9 3.7 3 3.7 5.5a6 6 0 0 1-6 6a6 6 0 0 1-6-6c0-2.5 1.5-4.6 3.7-5.5L8.5 6.8C5.8 8.1 4 10.8 4 14a8 8 0 0 0 8 8a8 8 0 0 0 8-8c0-3.2-1.8-5.9-4.5-7.2"/>'], // Material Design Icons, Apache 2.0
-    'epee': ['0 0 256 256', '<path d="M216 32h-64a8 8 0 0 0-6.34 3.12l-64 83.21l-9.66-9.64a16 16 0 0 0-22.64 0l-8.69 8.7a16 16 0 0 0 0 22.63l22 22l-32 32a16 16 0 0 0 0 22.63l8.69 8.68a16 16 0 0 0 22.62 0l32-32l22 22a16 16 0 0 0 22.64 0l8.69-8.7a16 16 0 0 0 0-22.63l-9.64-9.64l83.21-64A8 8 0 0 0 224 104V40a8 8 0 0 0-8-8m-8 68.06l-81.74 62.88L115.32 152l50.34-50.34a8 8 0 0 0-11.32-11.31L104 140.68l-10.93-10.94L155.94 48H208Z"/>'], // Phosphor, MIT
-    'tambour': ['0 0 512 512', '<path d="M476.865 25.514L282.941 145.422l19.32 9.215L486.333 40.822l-9.467-15.308zM73.6 65.508l-7.748 16.246l286.595 136.709l1.389 2.715c3.244 6.346 9.677 12.524 17.723 16.373l.003.002l.004.002c8.566 4.084 17.188 5.364 23.63 4.373c6.443-.992 10.352-3.63 12.523-8.18s1.665-8.39-1.725-13.603s-10.122-10.882-18.935-15.086c-8.063-3.843-16.927-4.961-23.91-3.487l-2.983.63zm121.097 97.65c-40.936 2.913-77.435 8.644-106.084 16.283c-21.165 5.644-38.06 12.392-48.953 19.26S25 211.723 25 216s3.767 10.43 14.66 17.299s27.788 13.616 48.953 19.26C130.943 263.847 190.374 271 256 271c49.18 0 94.88-4.017 132.512-10.781c-8.123-.325-16.546-2.53-24.703-6.422l-.002-.002l-.004-.002c-10.2-4.878-18.614-12.38-24.135-21.484l-72.705-34.68l-36.498 22.566c-4.5 9.65-12.051 18.021-21.662 23.977l-.002.002l-.004.002c-10.715 6.625-22.297 10.072-33.281 9.588c-10.985-.484-21.794-5.485-27.856-15.29c-6.062-9.803-5.366-21.696-.515-31.294c4.85-9.598 13.3-17.76 23.785-24.243l.002-.001h.002c9.63-5.951 20.504-8.973 31.16-8.688l6.904-4.27l-14.3-6.82zm127.432.36l-.545.336l41.3 19.7c10.563-1.44 21.702.385 31.92 5.257h.005c11.125 5.306 20.412 12.504 26.275 21.52c5.863 9.014 7.844 20.763 2.88 31.167c-3.08 6.457-8.178 11.27-14.2 14.395c4.699-1.07 9.273-2.174 13.623-3.334c21.165-5.644 38.06-12.392 48.953-19.26S487 220.277 487 216s-3.767-10.43-14.66-17.299s-27.788-13.616-48.953-19.26c-27.516-7.337-62.286-12.91-101.258-15.923m-93.81 15.677l-21.499 13.293l-3.033-.3c-7.102-.708-15.793 1.364-23.39 6.058l-.002.002c-8.305 5.135-14.382 11.502-17.186 17.05c-2.804 5.55-2.89 9.422-.238 13.71c2.651 4.288 6.822 6.486 13.336 6.773c6.513.287 14.949-1.923 23.023-6.916c7.58-4.699 13.305-11.538 15.842-18.199l1.086-2.85l31.383-19.404zM39.642 253.912l26.941 44.9l33.31-24.982a409 409 0 0 1-15.92-3.879c-17.352-4.627-32.253-9.928-44.331-16.039m432.714 0c-12.078 6.11-26.98 11.412-44.332 16.04c-6.926 1.846-14.283 3.565-21.949 5.175l38.926 24.377zM487 264.492l-17.576 29.293a91 91 0 0 0 2.209-.97c5.948-2.72 10.255-5.583 12.627-7.944S487 281.188 487 280zm-462 .002V280c0 1.188.369 2.51 2.74 4.871s6.679 5.224 12.627 7.943q1.07.49 2.207.971zm98.639 14.027l-36.737 27.553c1.874.36 3.74.72 5.674 1.065c21.728 3.862 47.224 6.792 74.612 8.775l-36.143-36.143a574 574 0 0 1-7.406-1.25m233.996 4.538c-23.345 2.877-48.603 4.787-75.155 5.552l37.08 27.809zm27.261.045l-37.195 32.59c26.286-1.979 50.764-4.83 71.723-8.555c1.011-.18 1.972-.373 2.967-.557zm-224.369.697l32.317 32.316l36.676-27.506c-24.226-.698-47.389-2.342-68.993-4.81M256 291.25l-36.322 27.242c12.024.332 24.171.508 36.322.508c12.15 0 24.298-.176 36.322-.508zM25 305.121V440c0 5.5 4.3 11.699 16.09 18.436c3.953 2.259 8.63 4.452 13.91 6.554V317.13c-8.28-2.377-15.693-5.007-22.117-7.943c-2.813-1.287-5.44-2.63-7.883-4.065zm462 0c-2.443 1.435-5.07 2.778-7.883 4.065c-6.424 2.936-13.838 5.566-22.117 7.943V464.99c5.28-2.103 9.957-4.295 13.91-6.554C482.7 451.699 487 445.5 487 440zM73 321.63v149.488c6.196 1.816 12.868 3.523 19.953 5.098c25.716 5.714 56.789 9.79 90.047 12.2V334.978c-34.264-1.945-66.46-5.297-93.576-10.118A430 430 0 0 1 73 321.63m366 0a430 430 0 0 1-16.424 3.232c-27.115 4.82-59.312 8.173-93.576 10.118v153.435c33.258-2.409 64.331-6.485 90.047-12.2c7.085-1.574 13.757-3.281 19.953-5.097zm-238 14.24v153.684a1039 1039 0 0 0 55 1.445c18.483 0 36.972-.485 55-1.445V335.87c-18.053.752-36.52 1.129-55 1.129s-36.947-.377-55-1.129"/>'], // game-icons.net, Delapouite, CC BY 3.0
-    'cartes': ['0 0 24 24', '<path d="M14.7 2.2h1.5c1.1 0 2 .9 2 2v6.4zm5.4 1.6l1.3.6c1 .4 1.5 1.6 1.1 2.6l-2.4 5.9zM18 15.5l-5-12c-.3-.8-1-1.2-1.8-1.2c-.3 0-.5.1-.8.2L3 5.5C2 5.9 1.5 7 2 8l5 12c.3.8 1 1.2 1.8 1.2c.3 0 .5 0 .8-.2l7.4-3c.8-.3 1.2-1 1.2-1.8c-.1-.2-.1-.5-.2-.7m-6.6-.5l-3.2-2.4l.4-4l3.2 2.4z"/>'], // Material Design Icons, Apache 2.0
-    'nounours': ['0 0 24 24', '<path d="M15.75 19.13c-.83 0-1.5-.84-1.5-1.88c0-1.03.67-1.87 1.5-1.87s1.5.84 1.5 1.87c0 1.04-.67 1.88-1.5 1.88M12 11.25c-1.24 0-2.25-.84-2.25-1.87c0-1.04 1.01-1.88 2.25-1.88s2.25.84 2.25 1.88c0 1.03-1.01 1.87-2.25 1.87m-3.75 7.88c-.83 0-1.5-.84-1.5-1.88c0-1.03.67-1.87 1.5-1.87s1.5.84 1.5 1.87c0 1.04-.67 1.88-1.5 1.88M12 8.25c.41 0 .75.34.75.75s-.34.75-.75.75s-.75-.34-.75-.75s.34-.75.75-.75M18.75 12c-.32 0-.63.07-.91.2c-.48-.61-1.13-1.13-1.91-1.53c.57-.8.91-1.77.91-2.82v-.06c1.09-.23 1.91-1.2 1.91-2.37c0-1.33-1.09-2.42-2.42-2.42c-.69 0-1.33.29-1.75.75a4.81 4.81 0 0 0-5.16 0C9 3.29 8.36 3 7.67 3C6.34 3 5.25 4.09 5.25 5.42c0 1.16.82 2.13 1.9 2.37v.06c0 1.05.35 2.03.91 2.82c-.77.4-1.42.92-1.9 1.53A2.24 2.24 0 0 0 3 14.25c0 1.25 1 2.25 2.25 2.25h.06c-.04.24-.06.5-.06.75c0 2.07 1.34 3.75 3 3.75c1.01 0 1.9-.63 2.45-1.59c.42.06.85.09 1.3.09s.88-.03 1.3-.09c.55.96 1.44 1.59 2.45 1.59c1.66 0 3-1.68 3-3.75c0-.25-.02-.51-.06-.75h.06c1.25 0 2.25-1 2.25-2.25S20 12 18.75 12"/>'], // Material Design Icons, Apache 2.0
-    'canard': ['0 0 512 512', '<path d="M322.8 50.96c-28.1.66-52.4 13.13-65.8 38.48c-13.4 25.36-16.1 64.96 3.6 120.46v.2c3.2 9.4 2.4 19.2-2.6 26.4c-5 7.3-12.9 11.6-21.9 14.5c-18 5.8-42.3 6.4-69.3 4.5c-48.7-3.5-105.4-15.7-142.38-27.9c-2.34 56.3 13.28 113.7 45.28 157.2c34.2 46.5 86.2 77.5 156 76.2c45.3-.8 98.8-7.4 140.2-25.5c41.4-18 70-45.8 71.3-92.4v-.1c.6-19.8-18.4-47.1-36.3-74.7c-8.9-13.8-17.3-27.8-21.9-42.4c-4.6-14.5-5-30.3 3.2-44.5l.2-.3l.2-.3c22.2-32.6 18.7-64.5 3.9-89.24c-14.7-24.79-41.5-41.12-63.7-40.6m30.5 42.05a18 18 0 0 1 18 17.99a18 18 0 0 1-18 18a18 18 0 0 1-18-18a18 18 0 0 1 18-17.99M416 130.2c.4 14.3-2.4 29.3-9.2 44.2c19.5-1.2 38.8-3.4 53.6-8.4c9.6-3.1 17.1-7.4 21.8-12.3c2.7-2.9 4.5-6 5.6-9.7c-24.7.3-51-6.3-71.8-13.8m-72.6 142.5c6.5 13.6 6.1 28.2.7 40.9s-15.3 23.8-27.7 33.9c-24.7 20-59.6 35.5-93.6 44.8s-66.4 12.8-88.7 4.8c-11.2-4-20.6-12.6-22.2-24.5c-1.6-12 3.6-24.8 14.4-39.8l14.6 10.6c-9.4 13-11.8 22.2-11.2 26.8c.7 4.7 3.1 7.3 10.4 10c14.7 5.2 45.9 3.5 78-5.3c32-8.7 65.3-23.8 87-41.4c10.8-8.8 18.7-18.2 22.4-27c3.8-8.8 4.1-16.8-.3-26z"/>'], // game-icons.net, Delapouite, CC BY 3.0
-    'bille': ['0 0 512 512', '<path d="M256 23C127.4 23 23 127.4 23 256s104.4 233 233 233s233-104.4 233-233S384.6 23 256 23m0 18c118.8 0 215 96.2 215 215s-96.2 215-215 215S41 374.8 41 256S137.2 41 256 41m-26.2 30.98c-31.1 8.77-64.1 25.12-91 48.92c7.6 4.3 15.1 9.1 22.4 14.4c25.1-23.5 57.6-42.36 98.3-51.26c-11.1-6.71-22-10.88-29.7-12.06m49.3 26.85c-44.2 6.27-78.1 24.37-103.7 47.87c10.3 9.1 19.8 19.4 28.1 30.8c21.2-18 52.5-31.9 99-39.5c-3.1-15.4-12.3-28.7-23.4-39.17M125.3 134.1c-20.8 22.4-36.08 50.3-41.05 83.4c2.11 12.3 5.86 22.7 10.71 31.6c6.74-26.9 19.74-57.2 40.54-85c4-5.4 8.3-10.6 12.9-15.7c-7.5-5.5-15.3-10.2-23.1-14.3m37.3 25.5c-4.6 4.9-8.8 10-12.7 15.3c-23.1 30.9-35.9 65.9-40.6 93.5c14.7 14.7 33 22 48.5 24.8c2.5-37.7 8.2-74.2 32.8-102.9c-8.1-11.4-17.6-21.7-28-30.7M444 273.5c-32.6 72.6-111.1 153.4-219 156c8.1 9.1 49.8 18.1 76.5 9c93.4-31.8 129.1-119.3 142.5-165"/>'], // game-icons.net, Delapouite, CC BY 3.0
-    'bucher': ['0 0 512 512', '<path d="M261.3 21.48c56.2 83.72-25.1 188.32-77.4 87.12c31.6 169-76.1 221.8-87.39 114.5c-83.28 74.3-69.9 178.9-5.38 233.8L203.8 246.7c.6-7.2 1.4-14.3 2.1-21.5l16.3 4.5l52.1-6.7l1.1 15.2l19.2.8s21.3 28.7 21.6 28.9l100.9 174.2c62.6-56 89.7-158-6.2-203.9c45.3 70.7-9.4 106.6-64.6 32.1c-44.7-84.4 89.6-116.4-85-248.82M136.6 50.4c-74.59 37.81-17.1 70.7-16.4 108.1c51.2-45.6-4.3-62.68 16.4-108.1m299 54.4s-30.3 32.3-21.2 46.9c12.9 20.7 21.9 30.8 4.2 59.9c44-24.6 39-45.1 25.1-63.3c-6.2-8.1-12.1-21.5-8.1-43.5M257.7 243.2l-17.6 2.3L258 490l18.4.5zm-36.1 8.2L96.42 485.1l21.68 3.7l107.2-198l-2.8-39.2zm55.2 4.9l.9 12.4l118.7 213.5l16.8-11.1l-124.3-214.3zm-49 67.7l-16.1 29.7l-12.4 131.7l22.8 2.1l7.1-143.3zm55 12.1l4.1 54l21.9 99.9l21.2-2.7l-4.4-18.1zm29 30.9l37.8 117.7l20.8-4.6l-7-20.2zm-122 27.1l-20.9 38.6l-17.8 48.8l22.6 3.4l11.8-44.6z"/>'], // game-icons.net, Delapouite, CC BY 3.0
-    'jambes': ['0 0 512 512', '<path d="M329.4 16.38c20.7 13.71 33.6 29.78 39.1 48.03c7.7 25.32.6 52.79-15.1 80.89c-2.2 3.9-4.3 7.7-6.3 11.5c21.2 42.5 38.6 84.8 44.4 128.3c4.9 17.3-25.6 32.3-23.8 44.5c2.4 12.6 9.3 17.2 18.6 22.6c11.4 6.2 23.2 13.3 26.8 25c5.8 21 13.4 31.6 19.7 37s11.4 6.3 15.3 6.8c10.8 1.2 22.5-1.2 28.9-4.7c4.2-2.3 6-5.2 4.4-7.9c-19.6-36.2-53.5-73.4-54-114.3c.6-60.2-22.8-129.8-13.7-196.25c4-29.33 3.5-44.93-1.2-52.6c-16.8-27.67-54.3-27.75-83.1-28.87M30.05 18.72C76.23 100.3 192 102.1 276.4 99.03L265 114.1c-25.3 33.5-29.9 62.3-29.7 92.5c.3 30.3 6.3 61.8 1.7 97.4c-2.2 17.3-14.5 28.6-24.2 37.5c-4.9 5.7-15.9 11.5-16.1 19.7c-.1 16.2 2.7 24.5 6.2 32.3c3.5 7.7 8.5 15.6 10.1 27.8c2 14.9 1.8 26.8 3.2 35.9c1.3 9 3.5 15.1 10.7 22.2c11.4 9 25.5 10.9 34.8 8.8c4.5-1.1 10.7-3.9 9-7.4c-26.9-55.9-11.5-108.3-2.5-161.5c9.7-58.5 31.8-115.3 69.4-182.8c14.4-25.8 19.4-48.02 13.7-66.89c-5.6-18.56-22-35.81-55.1-50.89z"/>'], // game-icons.net, Delapouite, CC BY 3.0
-    'cheval-bascule': ['0 0 24 24', '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3.5 17.5q8.5 7 17 0"/><path d="M19 18.5L17 10l1-2l2 1l1.5-1.5L19 3c-5.052.218-5.99 3.133-7 6H6a3 3 0 0 0-3 3m2 6.5L7 9"/><path d="m8 20l2-5h4l2 5"/></g>'], // Tabler Icons, MIT
-    'sac-pourcent': ['0 0 24 24', '<path d="M8 7L6 2l4 2l2-2l2 2l4-2l-2 5zm8 15H8c-6 0-5-4-5-4s1-7 5-9h8c4 2 5 9 5 9s1 4-5 4m-8.5-9.5A1.5 1.5 0 0 0 9 14a1.5 1.5 0 0 0 1.5-1.5A1.5 1.5 0 0 0 9 11a1.5 1.5 0 0 0-1.5 1.5m9 6A1.5 1.5 0 0 0 15 17a1.5 1.5 0 0 0-1.5 1.5A1.5 1.5 0 0 0 15 20a1.5 1.5 0 0 0 1.5-1.5m0-6.15L15.15 11L7.5 18.65L8.87 20z"/>'], // Material Design Icons, Apache 2.0
-    'personne-monte': ['0 0 24 24', '<path d="M17 17v4h2v-4h2l-3-3l-3 3zM11 4C8.8 4 7 5.8 7 8s1.8 4 4 4s4-1.8 4-4s-1.8-4-4-4m0 10c-4.4 0-8 1.8-8 4v2h9.5c-.3-.8-.5-1.6-.5-2.5c0-1.2.3-2.3.9-3.4c-.6 0-1.2-.1-1.9-.1"/>'], // Material Design Icons, Apache 2.0
-    'puce': ['0 0 24 24', '<path d="M6 4h12v1h3v2h-3v2h3v2h-3v2h3v2h-3v2h3v2h-3v1H6v-1H3v-2h3v-2H3v-2h3v-2H3V9h3V7H3V5h3zm5 11v3h1v-3zm2 0v3h1v-3zm2 0v3h1v-3z"/>'], // Material Design Icons, Apache 2.0
-    'champignon-atomique': ['0 0 512 512', '<path d="M279.775 17.137c-18.823-.262-38.412 6.822-51.54 20.02l-5.858 5.89l-6.535-5.127c-35.796-28.083-78.147-22.538-98.727 10.39l-3.465 5.547l-6.398-1.357c-27.027-5.737-53.6 4.882-69.373 23.047c-15.776 18.165-21.16 42.634-5.937 68.43l3.68 6.234l-5.12 5.122c-7.12 7.122-9.71 16.235-8.956 26.824c.753 10.59 5.242 22.277 12.04 31.98c6.8 9.705 15.853 17.3 24.67 20.634c8.82 3.333 16.93 3.112 25.68-2.877l6.626-4.538l5.48 5.868c18.752 20.07 63.427 19.456 81.504-9.315l4.967-7.906l7.91 4.96c9.652 6.05 21.095 6.628 32.078 3.243c10.983-3.384 21.017-10.924 26.445-19.56l8.34-13.272l7.707 13.648c5.984 10.6 21.754 20.7 39.238 24.517c17.485 3.818 35.716 1.47 46.955-7.793l7.116-5.863l5.96 7.036c13.405 15.834 34.384 19.713 51.292 15.234c8.453-2.24 15.61-6.562 20.1-11.894s6.64-11.394 5.548-19.36l-1.412-10.292l10.386-.317c14.28-.435 23.67-5.757 30.195-13.635c6.527-7.877 9.99-18.775 9.966-30.103c-.05-22.658-12.994-45.11-39.104-48.66l-9.843-1.34l1.936-9.743c1.49-7.49-1.057-16.514-7.54-25.764c-6.485-9.25-16.708-18.272-28.37-24.904c-11.662-6.634-24.726-10.866-36.596-11.388s-22.266 2.385-30.62 9.863l-7.743 6.934l-6.072-8.437c-10.336-14.36-27.786-21.715-46.61-21.976m-23.13 207.613c-7.79 7.932-17.737 13.957-28.64 17.316c-12.57 3.874-26.675 4.027-39.61-1.3c-13.607 16.66-33.646 25.044-53.58 25.658a31 31 0 0 0 3.65 7.885c4.48 6.947 11.786 12.436 20.377 14.188s18.766.2 30.504-8.578l9.133-6.828l4.9 10.295c1.805 3.793 10.955 9.652 22.417 10.94c11.462 1.286 23.836-1.518 30.982-8.206l7.2-6.737l6.34 7.55c7.687 9.153 18.164 11.31 28.223 9.768c10.06-1.54 18.25-8.15 19.394-10.936l4.225-10.297l9.41 5.943c9.343 5.9 17.365 6.48 24.47 4.494c7.103-1.987 13.382-6.983 17.39-13.273c3.672-5.763 5.297-12.387 4.51-18.327c-7.83-2.86-15.302-7.21-21.903-13.22c-16.45 9.763-37.038 10.807-55.794 6.712c-16.836-3.676-32.71-11.465-43.6-23.045zm5.767 80.373c-7.74 4.837-16.592 7.306-25.443 8.002v41.938c-39.484 1.013-74.942 4.618-102.22 10.093c-16.214 3.255-29.515 7.07-39.53 11.844c-5.01 2.387-9.234 4.994-12.69 8.406c-3.454 3.412-6.343 8.197-6.343 13.75s2.866 10.328 6.313 13.75s7.682 6.03 12.688 8.438c10.01 4.818 23.314 8.72 39.53 12.03c20.218 4.13 44.93 7.244 72.438 9c-15.85 21.005-36.292 38.707-56.937 50.438H364.5c-20.393-12.03-39.75-29.664-54.72-50.312c28.51-1.726 54.114-4.872 74.94-9.125c16.215-3.312 29.52-7.213 39.53-12.03c5.006-2.41 9.24-5.016 12.688-8.44c3.446-3.42 6.28-8.196 6.28-13.75c0-5.55-2.857-10.337-6.312-13.75c-3.455-3.41-7.68-6.018-12.687-8.405c-10.017-4.773-23.32-8.59-39.533-11.844c-27.645-5.55-63.688-9.17-103.812-10.125v-40.776c-6.473-1.61-12.817-4.55-18.463-9.13zm19.12 68.596c38.834.986 73.608 4.558 99.468 9.75c15.31 3.072 27.538 6.774 35.156 10.405c3.81 1.815 6.438 3.64 7.625 4.813c.298.293.28.317.408.468c-.13.156-.123.188-.438.5c-1.196 1.187-3.814 3.04-7.625 4.875c-7.622 3.67-19.85 7.406-35.156 10.533c-22.08 4.51-50.67 7.833-82.72 9.343c-8.816-16.007-14.824-33.213-16.72-50.687zm-45.157.06c-1.88 17.484-8.158 34.644-17.28 50.533c-31.217-1.555-59.056-4.838-80.657-9.25c-15.308-3.127-27.534-6.863-35.157-10.532c-3.81-1.833-6.428-3.686-7.624-4.874c-.32-.318-.31-.344-.437-.5c.126-.15.134-.17.436-.47c1.188-1.17 3.785-2.996 7.594-4.81c7.62-3.632 19.846-7.334 35.156-10.407c25.525-5.125 59.738-8.648 97.97-9.69z"/>'], // game-icons.net, Lorc, CC BY 3.0
-    'porte-coups': ['0 0 24 24', '<path fill-rule="evenodd" d="M5 3h8a2 2 0 0 1 2 2v16H3V5a2 2 0 0 1 2-2zm5 8v2h2v-2z"/><path d="M18 9.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M20.6 7.4a6.6 6.6 0 0 1 0 9.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>'], // dessin original
-    'peau': ['0 0 512 512', '<path d="M76.28 21.688c-26.378 9.306-43.39 25.92-51.374 49.53c33.78 22.83 81.775 69.988 100.875 114.813c7.62 17.88 13.92 38.086 17.97 59.126c5.308-2.97 33.706 40.776 25.5 33.156c-1.905-1.766-22.602-12.653-22.125-5.53c1.39 20.77 2.154 36.28-1.22 56.28c-8.794 52.14-56.968 122.188-56.968 122.188c22.368 21.103 35.882 27.827 74.876 35.78l77-100.405c28.983 22.87 5.424 64 28.218 62.47c21.462-1.442 2.15-41.235 18.44-61.845c16.95 22.598 36.356 41.26 55.717 57.125c2.09 2.124 1.477-61.477 5.75-47.594c4.162 13.52 13.724 52.06 18.47 65.25c12.987 13.292 22.495 24.418 38.437 27.595c36.918 7.356 33.552-2.188 69.28-22.094c0 0-62.02-74.034-76.468-118.874c-14.824-46.01-21.362-98.512-7.5-144.812c15.787-52.74 97.78-133.094 97.78-133.094c-4.763-5.607-8.447-9.992-11.686-13.688c-3.5-3.993-35.27 15.448-38.594 12.438c-3.296-2.988 21.852-28.457 17.094-31.75c-5.434-3.76-12.353-8.134-21.97-14.063c-32.09 39.05-59.294 63.115-112.624 96.376c-4.038-23.52-1.745-37.2-19.344-53.938c-17.6-16.74-55.628-29.337-89.187-.594c-14.822 12.696-11.758 33.168-19.47 51.532c-24.79-42.81-90.31-87.444-116.874-95.374zM273.157 141.03c3.632 9.382 1.912 19.278-1.5 28.626s-8.772 18.586-14.625 27.375c-3.624 5.446-7.432 10.64-11.155 15.595c10.79-3.762 22.226-7.236 33.5-2.594l10.688 4.407l-6.875 9.282c-3.87 5.213-7.125 9.803-9.97 14c3.6-1.794 7.416-3.395 11.532-4.564c3.455-.98 9.48 1.043 11.625 4s2.316 5.218 2.53 7.28c.432 4.128.016 8.136-.53 12.69c-1.093 9.104-3.05 19.868-3.5 26.062l-17.97-1.313c.597-8.223 2.62-18.754 3.595-26.875c.026-.218.007-.254.03-.47c-8.836 4.995-18.517 12.7-30.56 17.75L224.437 283l14.343-23.688c5.164-8.52 10.192-17.848 19.22-31.218c-3.025.674-6.163 1.506-9.344 2.625c-5.286 1.858-10.545 4.006-15.094 5.843s-7.876 3.33-11.78 4.156l-21.032 4.468l11.594-18.125c5.86-9.155 18.906-23.762 29.72-40c5.405-8.12 10.077-16.445 12.686-23.594s2.883-12.69 1.625-15.94l16.78-6.5z"/>'], // game-icons.net, Delapouite, CC BY 3.0
-    'souche-hache': ['0 0 512 512', '<path d="M18.53 19.688V61.03c72.043 13.54 136.044 34.786 205.126 63.907v.032c12.827 4.56 21.984 12.106 26.844 21.186c4.94 9.23 5.268 19.71 1.75 28.563c-6.227 15.67-24.807 25.573-45.78 20.374c-10.345 19.927-23.93 39.623-42.407 58.937a299 299 0 0 0 34.187 18.532H307.5c20.216-54.396 32.977-109.693 38.344-160.937c-104.518-15.22-203.62-46.673-297.813-91.938h-29.5zm317.095 229a714 714 0 0 1-8.22 24.093h28.94v18.69h-161.69v-.22h-.593l-1.843-.844c-16.61-7.513-32.607-16.53-48.126-27.062l-3.156-2.125c-10.943 4.44-19.705 9.41-25.563 14.342c-7.023 5.915-9.563 11.066-9.563 15.594c0 4.53 2.54 9.71 9.563 15.625c7.023 5.916 18.168 11.9 32.313 16.94c28.29 10.075 68.477 16.56 112.906 16.56c44.428 0 84.648-6.485 112.937-16.56c14.146-5.04 25.29-11.024 32.314-16.94c7.023-5.913 9.562-11.095 9.562-15.624c0-4.527-2.54-9.68-9.562-15.594c-7.024-5.914-18.168-11.9-32.313-16.937c-10.984-3.913-23.774-7.277-37.905-9.938zm-234.03 70.843c-5.044 82.403-40.128 102.984-71.44 125.095c20.57 4.536 43.68 8.43 66.94 7.563c25.204-9.846 51.443-36.288 70.405-57.47c-8.154 19.774-19.6 39.024-34.563 58.376L106.97 492.53c44.538-7.387 86.41-17.235 129.25-46.374c-7.942-20.833-13.978-41.123-18.22-61.187c16.816 26.81 35.478 52.765 57.125 76.655c.03.033.064.06.094.094l31.967 30.655c25.176-31.428 43.748-65.536 58.563-99.875c-.153 15.875-1.45 32.3-5 49.594c43.973 9.924 87.933 3.585 131.906 2.53c-44.83-18.237-70.754-54.62-75.344-123.093c-9.53 7.867-22.24 14.347-37.5 19.783c-31.12 11.084-72.99 17.656-119.218 17.656c-46.227 0-88.068-6.573-119.188-17.658c-15.56-5.542-28.473-12.174-38.062-20.25c-.6-.504-1.175-1.01-1.75-1.53z"/>'], // game-icons.net, Lorc, CC BY 3.0
-    'pousse': ['0 0 24 24', '<path d="M6 3a7 7 0 0 1 6.95 6.155A6.97 6.97 0 0 1 18 7h3a1 1 0 0 1 1 1v1a7 7 0 0 1-7 7h-2v4a1 1 0 0 1-2 0v-7H9a7 7 0 0 1-7-7V4a1 1 0 0 1 1-1z"/>'], // Tabler Icons, MIT
-    'buche': ['0 0 256 256', '<path d="M212 136a12 12 0 1 1-12-12a12 12 0 0 1 12 12m36 0c0 40.37-21.08 72-48 72H56c-26.92 0-48-31.63-48-72s21.08-72 48-72h36.69l37.65-37.66A8 8 0 0 1 136 24h32a8 8 0 0 1 0 16h-28.69l-24 24H200c26.92 0 48 31.63 48 72m-144-8a8 8 0 0 0 0-16H33.26a8 8 0 1 0 0 16Zm50.91 32a8 8 0 0 0-8-8H80a8 8 0 0 0 0 16h66.91a8 8 0 0 0 8-8M232 136c0-30.36-14.65-56-32-56s-32 25.64-32 56s14.65 56 32 56s32-25.64 32-56"/>'], // Phosphor, MIT
-    'baril': ['0 0 512 512', '<path d="M411 68.31v.7c0 25.9-53.6 46.99-155 46.99c-106.5 0-155-21.09-155-46.99v-1.2c0-15 16.7-26.9 49.7-35.3c28.2-7.2 65.6-11.1 105.3-11.1c39.6 0 77 3.9 105.3 11.1c33 8.4 49.7 20.3 49.7 35.3zm-177-.5c0-4.2-13.2-7.5-29.4-7.5c-16.3 0-29.5 3.3-29.5 7.5c0 4.1 13.2 7.5 29.5 7.5c16.2 0 29.4-3.4 29.4-7.5m167.6 97.89v-60.2c-8.7 6.6-21.9 12.2-39.6 16.7c-28.5 7.3-66.1 11.2-106 11.2s-77.5-4-106-11.2c-17.7-4.5-30.9-10-39.6-16.7v60.2c-6.3 5.3-9.4 11.2-9.4 17.7v1.1c0 25.9 48.5 46.9 155 46.9c101.4 0 155-21 155-46.9v-1.1c0-6.5-3.1-12.4-9.4-17.7m0 128.9v-73.5c-8.7 6.6-21.9 12.2-39.6 16.7c-28.5 7.2-66.1 11.2-106 11.2s-77.5-4-106-11.2c-17.7-4.5-30.9-10.1-39.6-16.7v73.5c-6.3 5.3-9.4 11.2-9.4 17.7v.9c0 25.9 48.5 46.9 155 46.9c101.4 0 155-21 155-46.9v-.9c0-6.6-3.1-12.5-9.4-17.7m8.9 145.4c-1.1-4.9-4-9.4-8.9-13.5V350c-8.7 6.6-21.9 12.2-39.6 16.7c-28.5 7.2-66.1 11.2-106 11.2s-77.5-4-106-11.2c-17.7-4.5-30.9-10.1-39.6-16.7v76.5c-4.9 4.1-7.8 8.6-8.9 13.5c-.3 1.2-.5 2.5-.5 3.7v.5c0 5.7 2.3 10.9 7 15.6c17 18 64.8 30.8 148 30.8c60.2 0 103.6-7.4 128.9-18.9c17.3-7.5 26.1-16.6 26.1-27.5v-.5c0-1.2-.2-2.5-.5-3.7"/>'], // game-icons.net, Skoll, CC BY 3.0
-    'boule-cristal': ['0 0 24 24', '<path d="m9.38 8.38l2.12.96l2.12-.96l-.96 2.12l.96 2.12l-2.12-.96l-2.12.96l.96-2.12zM16.5 2.5l1.09 2.91L20.5 6.5l-2.91 1.09l-1.09 2.91l-1.09-2.91L12.5 6.5l2.91-1.09zM6 19h1v-1a1 1 0 0 1 1-1h.26a7.47 7.47 0 0 1-3.76-6.5A7.5 7.5 0 0 1 12 3c1.05 0 2.05.22 2.96.61l-.37.98l-1.42.53Q12.6 5 12 5a5.5 5.5 0 0 0-5.5 5.5A5.5 5.5 0 0 0 12 16c2.91 0 5.3-2.27 5.5-5.13l.91-2.46l.71-.27c.25.74.38 1.54.38 2.36c0 2.78-1.5 5.2-3.76 6.5H16a1 1 0 0 1 1 1v1h1a2 2 0 0 1 2 2v1H4v-1a2 2 0 0 1 2-2"/>'], // Material Design Icons, Apache 2.0
-    'mur-briques': ['0 0 512 512', '<path d="m494 18.02l-101 .103V119h101zm-119 .12l-238 .247V119h238zm-256 .266L18 18.51V119h101zM18 137v110h229V137zm247 0v110h229V137zM18 265v110h101V265zm119 0v110h238V265zm256 0v110h101V265zM18 393v100.98l229-.236V393zm247 0v100.727l229-.237V393z"/>'], // game-icons.net, Delapouite, CC BY 3.0
-    // Billet de Font Awesome (CC BY 4.0) et une pièce : un jeu d'argent
-    'loterie': ['0 0 512 512', '<mask id="MASQUE" maskUnits="userSpaceOnUse"><rect width="512" height="512" fill="#fff"/><circle cx="392" cy="392" r="142" fill="#000"/></mask><path mask="url(#MASQUE)" transform="translate(0 40) scale(.74)" d="M128 160h320v192H128V160zm400 96c0 26.51 21.49 48 48 48v96c0 26.51-21.49 48-48 48H48c-26.51 0-48-21.49-48-48v-96c26.51 0 48-21.49 48-48s-21.49-48-48-48v-96c0-26.51 21.49-48 48-48h480c26.51 0 48 21.49 48 48v96c-26.51 0-48 21.49-48 48zm-48-104c0-13.255-10.745-24-24-24H120c-13.255 0-24 10.745-24 24v208c0 13.255 10.745 24 24 24h336c13.255 0 24-10.745 24-24V152z"/><path fill-rule="evenodd" d="M284 392a108 108 0 1 0 216 0a108 108 0 1 0 -216 0zM308 392a84 84 0 1 0 168 0a84 84 0 1 0 -168 0zM328 392a64 64 0 1 0 128 0a64 64 0 1 0 -128 0z"/>'],
-    'pierre-tombale': ['0 0 512 512', '<path d="M256 46c-81.822 0-150 63.366-150 150v150c0 6.668-.757 23.558 0 30h300c.757-6.442 0-23.332 0-30V196c0-86.634-68.178-150-150-150M16 406v60h480v-60z"/>'], // game-icons.net, Lorc, CC BY 3.0
-    'pioche': ['0 0 24 24', '<path d="M14.79 10.62L3.5 21.9l-1.4-1.4L13.38 9.21zm4.48-2.89l.59-.59l-.79-.79l.64-.64l-1.42-1.42l-.64.64l-.79-.79l-.59.59c-1.74-1.42-3.7-2.56-5.8-3.36l-.83 1.79c1.75.92 3.36 2.03 4.86 3.34L14 7l3 3l.5-.5c1.31 1.5 2.42 3.11 3.34 4.86l1.79-.83c-.8-2.1-1.94-4.06-3.36-5.8"/>'], // Material Design Icons, Apache 2.0
-    'gyrophare': ['0 0 256 256', '<path d="M120 16V8a8 8 0 0 1 16 0v8a8 8 0 0 1-16 0m80 32a8 8 0 0 0 5.66-2.34l8-8a8 8 0 0 0-11.32-11.32l-8 8A8 8 0 0 0 200 48M50.34 45.66a8 8 0 0 0 11.32-11.32l-8-8a8 8 0 0 0-11.32 11.32ZM232 176v24a16 16 0 0 1-16 16H40a16 16 0 0 1-16-16v-24a16 16 0 0 1 16-16v-32a88 88 0 0 1 88.67-88c48.15.36 87.33 40.29 87.33 89v31a16 16 0 0 1 16 16m-97.32-88.11C153.67 91.08 168 108.32 168 128a8 8 0 0 0 16 0c0-27.4-20.07-51.43-46.68-55.89a8 8 0 1 0-2.64 15.78M216 200v-24H40v24z"/>'], // Phosphor, MIT
-    'tarte': ['0 0 24 24', '<g transform="translate(15.4 12) rotate(78) scale(1.02) translate(-12 -13.1)"><path d="M2.5 14.6h19l-2.1 5.1a1.3 1.3 0 0 1-1.2.8H5.8a1.3 1.3 0 0 1-1.2-.8z"/><circle cx="7" cy="11.3" r="3"/><circle cx="12" cy="9.7" r="4"/><circle cx="17" cy="11.3" r="3"/><rect x="4" y="11" width="16" height="2.7" rx="1"/></g><path d="M1 7.4h3.8M.7 12h3.2M1 16.6h3.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'], // dessin original
-  };
   // Bilan chiffré : [PM] -10, [Co] 342 - 13 = 329...
   const STAT_RE = /\[[^\]]+\]/g;
   // Balises supprimables si elles se retrouvent vides après découpage.
   // Seulement sans classe : un <i class="fa ..."> vide est une icône.
   const WRAPPERS = new Set(['B', 'STRONG', 'I', 'EM', 'SPAN', 'FONT', 'U', 'SMALL', 'P', 'DIV']);
 
-  let uid = 0;
+  // ─── État ──────────────────────────────────────────────────────────────────────────────────────
+
+  // Onglets Rapport / Combats de la page, ou null
+  let tabList = null;
+  // Les mêmes, seulement sur la page Rapport : c'est la seule où les filtres et les icônes agissent.
+  // Sur la page Combats, « Seulement moi » n'est qu'un lien vers le rapport.
+  let tabs = null;
+  let myName = null;
+  let myNameRe = null;
+  let onlyMe = false;
+  let hideMoves = false;
+  // Ce qui est déplié d'office : { text, details }
   const defaults = loadDefaults();
-  // Ligne -> longueur de son texte au dernier passage, pour ne la revoir que si elle change
+  // Ligne -> son texte au dernier passage, pour ne la revoir que si elle change
   const skipped = new WeakMap();
   const classified = new WeakMap();
+  let uid = 0;
 
-  // Hors rapport, et avant lui : une erreur dans le rapport ne doit pas bloquer l'étiquette « Employé »
-  try {
-    startStars();
-  } catch (err) {
-    console.warn('Rapport épuré : étiquette « Employé » impossible', err);
+  // ─── Démarrage et suivi ────────────────────────────────────────────────────────────────────────
+
+  // Démarre le script. Appelé tout en bas du fichier, une fois les tables d'icônes définies.
+  function start() {
+    // Hors rapport, et avant lui : une erreur dans le rapport ne doit pas bloquer l'étiquette « Employé »
+    attempt(startStars);
+
+    tabList = findTabs();
+    tabs = tabList && tabList.onReport ? tabList : null;
+    myName = characterName();
+    myNameRe = myName ? nameRegExp(myName) : null;
+    onlyMe = !!tabs && loadFlag(ONLY_ME_KEY);
+    hideMoves = !!tabs && loadFlag(MOVES_KEY);
+
+    addStyle(REPORT_CSS);
+    if (!siteStylesButtons()) document.documentElement.classList.add('krr-sans-theme');
+    attempt(addOnlyMeTab);
+    attempt(scan);
+    attempt(applyFilters);
+    watchReport();
+    // En capture, pour que nos boutons ne déclenchent pas les actions de la ligne
+    document.addEventListener('click', onClick, true);
   }
 
-  // Les filtres n'agissent que sur la page Rapport. Sur la page Combats,
-  // l'onglet "Seulement moi" est là aussi, mais ce n'est qu'un lien vers le rapport.
-  const tabList = findTabs();
-  const tabs = tabList && tabList.onReport ? tabList : null;
-  const myName = characterName(tabList);
-  const myNameRe = myName
-    ? new RegExp('(^|[^\\p{L}])' + escapeRegExp(myName).replace(/ /g, '\\s+') + '(?!\\p{L})', 'iu')
-    : null;
-  let onlyMe = tabs ? loadFlag(ONLY_ME_KEY) : false;
-  let hideMoves = tabs ? loadFlag(MOVES_KEY) : false;
-
-  injectStyle();
-  // Chaque étape est protégée : une erreur ne doit pas empêcher les boutons déjà posés de répondre
-  attempt(addOnlyMeTab);
-  attempt(scan);
-  attempt(applyFilters);
   // Le rapport peut changer après coup (défilement infini, scripts du site)
-  let pending = false;
-  new MutationObserver((mutations) => {
-    if (mutations.every((m) => isOwnUi(m.target))) return;
-    // Filtre actif : on classe tout de suite, sinon les lignes masquées clignotent
-    if (onlyMe || hideMoves) { scan(); return; }
-    if (pending) return;
-    pending = true;
-    setTimeout(() => { pending = false; scan(); }, 50);
-  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  function watchReport() {
+    let pending = false;
+    new MutationObserver((mutations) => {
+      if (mutations.every((m) => isOwnUi(m.target))) return;
+      // Filtre actif : on classe tout de suite, sinon les lignes masquées clignotent
+      if (onlyMe || hideMoves) { scan(); return; }
+      if (pending) return;
+      pending = true;
+      setTimeout(() => { pending = false; scan(); }, 50);
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
 
-  // En capture, pour que nos boutons ne déclenchent pas les actions de la ligne
-  document.addEventListener('click', onClick, true);
-
+  // Une étape qui échoue ne doit bloquer ni les suivantes, ni les boutons déjà posés
   function attempt(fn) {
     try {
       fn();
@@ -449,25 +157,71 @@
   }
 
   function scan() {
-    for (const row of reportRows()) {
+    for (const row of tableRows(document)) {
       attempt(() => foldRow(row));
       if (tabs) attempt(() => classify(row));
     }
-    if (tabs) { attempt(padTables); attempt(layout); }
+    if (tabs) {
+      attempt(padTables);
+      attempt(layout);
+    }
     attempt(addGlobalBar);
     attempt(labelMoves);
     attempt(updateNotice);
   }
 
+  function isOwnUi(node) {
+    const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+    return !!(element && element.closest('.krr-bar, .krr-global, .krr-moi-tab, .krr-vide, .krr-icone, .krr-pct, .krr-jour'));
+  }
+
+  // ─── Lignes du rapport ─────────────────────────────────────────────────────────────────────────
+
+  // Lignes des tableaux du rapport, dans la page ou dans une page lue pour l'export
+  function tableRows(doc) {
+    return [...doc.querySelectorAll('table.table-condensed')].flatMap((t) => [...t.rows]);
+  }
+
+  // Tableaux qui contiennent au moins une ligne du rapport
+  function reportTables() {
+    return new Set([...document.querySelectorAll('tr[data-krr-moi]')].map((r) => r.closest('table')));
+  }
+
+  function isEventRow(row) {
+    // Une table dans une cellule fait partie du contenu, pas du rapport
+    if (row.closest('table').parentElement?.closest('td, th')) return false;
+    if (row.cells.length < 2) return false;
+    const first = row.cells[0].textContent.trim();
+    return first.length < 40 && DATE_RE.test(first);
+  }
+
+  function lastCell(row) {
+    return row.cells[row.cells.length - 1];
+  }
+
+  // Date d'une ligne : { key: « 14/12 », when: Date }. Le rapport ne donne pas l'année :
+  // une date plus tard qu'après-demain est de l'an dernier.
+  function dateOf(row) {
+    const m = DATE_RE.exec(row.cells[0].textContent.trim());
+    if (!m) return null;
+    const [, day, month, hours, minutes] = m;
+    const inYear = (year) => new Date(year, month - 1, day, hours, minutes);
+    const now = new Date();
+    const limit = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 3);
+    let when = inYear(now.getFullYear());
+    if (when >= limit) when = inYear(now.getFullYear() - 1);
+    return { key: day.padStart(2, '0') + '/' + month.padStart(2, '0'), when };
+  }
+
+  // ─── Repli : Texte et Détails ──────────────────────────────────────────────────────────────────
+
   function foldRow(row) {
-    if (row.dataset.krr === '1') return;
-    const size = row.textContent.length;
-    if (skipped.get(row) === size) return;
+    if (row.dataset.krr === '1' || skipped.get(row) === row.textContent) return;
     if (isEventRow(row) && enhanceSafely(lastCell(row))) {
       row.dataset.krr = '1';
       skipped.delete(row);
     } else {
-      skipped.set(row, size);
+      skipped.set(row, row.textContent);
     }
   }
 
@@ -483,408 +237,6 @@
     }
   }
 
-  function addGlobalBar() {
-    // Sur le rapport, la barre sert aussi s'il n'y a rien à replier (que des changements de pièces)
-    const anchor = document.querySelector('tr[data-krr="1"]') || (tabs && document.querySelector('tr[data-krr-moi]'));
-    if (anchor) ensureGlobalBar(anchor.closest('table'));
-  }
-
-  function classify(row) {
-    const size = row.textContent.length;
-    if (classified.get(row) === size) return;
-    classified.set(row, size);
-    if (row.dataset.krr === '1' || isEventRow(row)) {
-      const cell = row.cells[row.cells.length - 1];
-      row.dataset.krrMoi = concernsMe(cell);
-      // Une ligne repliée a du texte ou des détails : ce n'est pas qu'un changement de pièce
-      row.toggleAttribute('data-krr-deplacement',
-        row.dataset.krr !== '1' && isMove(cell.textContent.replace(/\s+/g, ' ').trim()));
-      setIcon(row, cell);
-      movePercent(row);
-      splitDate(row.cells[0]);
-      muteTaxes(cell);
-      markOutcome(row, cell);
-    } else {
-      delete row.dataset.krrMoi;
-      row.removeAttribute('data-krr-deplacement');
-    }
-  }
-
-  // Colonne d'icônes entre la date et l'action
-  function setIcon(row, cell) {
-    const target = iconCell(row);
-    const found = actionIcon(cell);
-    const key = found ? found[0] : '';
-    if (target.dataset.krrIcone === key) return;
-    target.dataset.krrIcone = key;
-    target.textContent = '';
-    target.title = found ? found[1] : '';
-    if (found) {
-      const icon = SVG_ICONS[found[0]] ? svgIcon(found[0]) : el('i', 'fa fa-' + found[0]);
-      icon.setAttribute('aria-hidden', 'true');
-      target.appendChild(icon);
-    }
-  }
-
-  function svgIcon(name) {
-    const [box, body, width = 1, height = 1] = SVG_ICONS[name];
-    const template = document.createElement('template');
-    template.innerHTML = '<svg class="krr-svg" viewBox="' + box + '" fill="currentColor" style="width:' + width
-      + 'em;height:' + height + 'em">' + body.replace(/MASQUE/g, 'krr-masque-' + (++uid)) + '</svg>';
-    return template.content.firstChild;
-  }
-
-  function iconCell(row) {
-    let cell = row.querySelector(':scope > .krr-icone');
-    if (!cell) {
-      cell = document.createElement(row.cells[0].tagName === 'TH' ? 'th' : 'td');
-      cell.className = 'krr-icone';
-      row.cells[0].after(cell);
-    }
-    return cell;
-  }
-
-  // Le % de chance du site passe dans sa propre colonne, entre l'heure et l'icône : tous alignés
-  function percentCell(row) {
-    let cell = row.querySelector(':scope > .krr-pct');
-    if (!cell) {
-      cell = document.createElement(row.cells[0].tagName === 'TH' ? 'th' : 'td');
-      cell.className = 'krr-pct';
-      row.cells[0].after(cell);
-    }
-    return cell;
-  }
-
-  function movePercent(row) {
-    const cell = percentCell(row);
-    const pct = row.cells[0].querySelector('.fa-percentage');
-    if (pct) cell.appendChild(pct.parentElement !== row.cells[0] ? pct.parentElement : pct);
-  }
-
-  // Les autres lignes du tableau (en-tête...) reçoivent une case vide pour garder les colonnes alignées
-  function padTables() {
-    const tables = new Set([...document.querySelectorAll('tr[data-krr-moi]')].map((r) => r.closest('table')));
-    for (const table of tables) {
-      for (const row of table.rows) {
-        if (row.dataset.krrCase || row.querySelector(':scope > .krr-icone')) continue;
-        if (row.cells.length >= 2) { iconCell(row); percentCell(row); }
-        else if (row.cells.length === 1) row.cells[0].colSpan += 2;
-        row.dataset.krrCase = '1';
-      }
-    }
-  }
-
-  // Texte de l'action seule : sans les boutons, les panneaux repliés ni les répliques « ... »
-  function actionIcon(cell) {
-    if (cell.classList.contains('krr-trajet')) return TRIP_ICON;
-    const text = actionText(cell);
-    // Quelle que soit l'action, si elle vous fait rechercher, c'est la police qui compte
-    if (WANTED_RE.test(text)) return WANTED_ICON;
-    let best = null;
-    for (const [icon, title, re] of ICON_RULES) {
-      const m = re.exec(text);
-      if (!m) continue;
-      const at = m.index + m[1].length;
-      if (!best || at < best.at) best = { at, icon, title };
-    }
-    if (!best) return null;
-    const icon = typeof best.icon === 'function' ? best.icon(text.slice(best.at)) : best.icon;
-    return icon ? [icon, best.title] : null;
-  }
-
-  function actionText(cell) {
-    const clone = cell.cloneNode(true);
-    clone.querySelectorAll('.krr-bar, .krr-panel').forEach((n) => n.remove());
-    return withoutQuotes(clone.textContent).replace(/\s+/g, ' ').trim();
-  }
-
-  // « 14/12 (22:13) » : seule l'heure reste affichée, le jour passe en en-tête.
-  // Le texte complet reste dans la cellule (masqué) : c'est lui qui fait reconnaître la ligne.
-  function splitDate(cell) {
-    if (cell.querySelector('.krr-heure')) return;
-    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!node.data.trim()) continue;
-      const m = node.data.match(/^(\s*\d{1,2}\/\d{1,2}\s*\()(\d{1,2}[:h]\d{2})(\))/);
-      if (!m) return;
-      const part = (className, text) => {
-        const span = el('span', className);
-        span.textContent = text;
-        return span;
-      };
-      node.before(part('krr-jour-cache', m[1]), part('krr-heure', m[2]), part('krr-jour-cache', m[3]));
-      cell.classList.add('krr-date');
-      node.data = node.data.slice(m[0].length);
-      if (!node.data) node.remove();
-      return;
-    }
-  }
-
-  function muteTaxes(cell) {
-    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-    const nodes = [];
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!isInside(node.parentElement, '.krr-fisc, .krr-bar, .krr-panel, blockquote', cell)) nodes.push(node);
-    }
-    for (let node of nodes) {
-      let m;
-      while ((m = TAX_RE.exec(node.data))) {
-        const tax = node.splitText(m.index);
-        node = tax.splitText(m[0].length);
-        const span = el('span', 'krr-fisc');
-        tax.replaceWith(span);
-        span.appendChild(tax);
-      }
-    }
-  }
-
-  function markOutcome(row, cell) {
-    const box = row.querySelector(':scope > .krr-pct');
-    const pct = box && box.querySelector('.fa-percentage');
-    if (!pct) return;
-    const target = pct.parentElement !== box ? pct.parentElement : pct;
-    const holder = pct.closest('[title], [data-original-title]');
-    const roll = rollSucceeded(holder && box.contains(holder) ? holder : null);
-    const failed = roll === null ? FAIL_RE.test(actionText(cell)) : !roll;
-    target.classList.toggle('krr-echec', failed);
-    target.classList.toggle('krr-reussite', !failed);
-  }
-
-  // Bootstrap déplace le title dans data-original-title une fois l'infobulle prête
-  function rollSucceeded(holder) {
-    if (!holder) return null;
-    const m = ROLL_RE.exec(holder.getAttribute('title') || holder.getAttribute('data-original-title') || '');
-    return m ? Number(m[1]) <= Number(m[2]) : null;
-  }
-
-  // Jour en en-tête, trajets fusionnés, heures répétées en retrait.
-  // Nos ajouts relancent l'observateur : on ne touche au DOM que si quelque chose change.
-  function layout() {
-    const tables = new Set([...document.querySelectorAll('tr[data-krr-moi]')].map((r) => r.closest('table')));
-    for (const table of tables) {
-      const rows = [...table.rows].filter((r) => r.hasAttribute('data-krr-moi'));
-      mergeTrips(rows);
-      dayHeaders(table, rows);
-      dayBackground(table);
-      const th = table.rows[0] && table.rows[0].cells[0];
-      if (th && th.tagName === 'TH') {
-        th.classList.add('krr-col-heure');
-        if (th.textContent.trim() === 'Date') th.textContent = 'Heure';
-      }
-    }
-    refreshDays();
-  }
-
-  // Bande du jour : un gris posé sur le fond de la page, opaque pour rester collée en haut sans laisser voir dessous
-  function dayBackground(table) {
-    if (table.style.getPropertyValue('--krr-jour-fond')) return;
-    const mix = (c) => Math.round(c * 0.78 + 127 * 0.22);
-    const [r, g, b] = pageBackground(table).map(mix);
-    table.style.setProperty('--krr-jour-fond', 'rgb(' + r + ', ' + g + ', ' + b + ')');
-    // Sous une barre de navigation fixe, s'il y en a une
-    const nav = document.querySelector('.navbar-fixed-top');
-    table.style.setProperty('--krr-jour-haut', (nav ? nav.offsetHeight : 0) + 'px');
-  }
-
-  function pageBackground(node) {
-    for (let e = node; e && e.nodeType === Node.ELEMENT_NODE; e = e.parentElement) {
-      const c = (getComputedStyle(e).backgroundColor.match(/[\d.]+/g) || []).map(Number);
-      if (c.length === 3 || (c.length === 4 && c[3] > 0)) return c.slice(0, 3);
-    }
-    return [255, 255, 255];
-  }
-
-  function dateOf(row) {
-    const m = row.cells[0].textContent.match(/(\d{1,2})\/(\d{1,2})\s*\((\d{1,2})[:h](\d{2})\)/);
-    if (!m) return null;
-    return { day: +m[1], month: +m[2], key: m[1].padStart(2, '0') + '/' + m[2].padStart(2, '0'), minutes: +m[3] * 60 + +m[4] };
-  }
-
-  // Le rapport ne donne pas l'année : une date plus tard qu'après-demain est de l'an dernier
-  function dayOf(date) {
-    const now = new Date();
-    const limit = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
-    const when = new Date(now.getFullYear(), date.month - 1, date.day);
-    return when > limit ? new Date(now.getFullYear() - 1, date.month - 1, date.day) : when;
-  }
-
-  function dayLabel(date) {
-    return DAYS[dayOf(date).getDay()] + ' ' + date.key;
-  }
-
-  // « sorti du bâtiment A » puis « entré dans le bâtiment B » à la même minute (ou presque) :
-  // une seule ligne « A → B ». La sortie est masquée, le texte d'origine reste au survol.
-  function mergeTrips(rows) {
-    const plain = (row) => row.dataset.krr === '1' ? '' : lastCell(row).textContent.replace(/\s+/g, ' ').trim();
-    const pairs = new Map();
-    for (let i = 0; i + 1 < rows.length; i++) {
-      const to = plain(rows[i]).match(TRIP_IN_RE);
-      const from = to && plain(rows[i + 1]).match(TRIP_OUT_RE);
-      const a = from && dateOf(rows[i]);
-      const d = a && dateOf(rows[i + 1]);
-      if (!d || a.key !== d.key || Math.abs(a.minutes - d.minutes) > 1) continue;
-      pairs.set(rows[i], { departure: rows[i + 1], label: from[1] + ' → ' + to[1] });
-      i++;
-    }
-    const departures = new Set([...pairs.values()].map((p) => p.departure));
-    for (const row of rows) {
-      const cell = lastCell(row);
-      const pair = pairs.get(row);
-      if (row.hasAttribute('data-krr-trajet-masque') && !departures.has(row)) row.removeAttribute('data-krr-trajet-masque');
-      if (!pair) {
-        if (cell.classList.contains('krr-trajet')) {
-          const original = cell.querySelector(':scope > .krr-trajet-texte');
-          if (original) original.replaceWith(...original.childNodes);
-          cell.classList.remove('krr-trajet');
-          delete cell.dataset.krrTrajet;
-          cell.removeAttribute('title');
-          setIcon(row, cell);
-        }
-        continue;
-      }
-      if (!cell.querySelector(':scope > .krr-trajet-texte')) {
-        const original = el('span', 'krr-trajet-texte');
-        original.append(...cell.childNodes);
-        cell.appendChild(original);
-      }
-      cell.classList.add('krr-trajet');
-      setIcon(row, cell);
-      if (cell.dataset.krrTrajet !== pair.label) cell.dataset.krrTrajet = pair.label;
-      cell.title = plain(pair.departure) + '\n' + plain(row);
-      if (!pair.departure.hasAttribute('data-krr-trajet-masque')) pair.departure.setAttribute('data-krr-trajet-masque', '');
-    }
-  }
-
-  function dayHeaders(table, rows) {
-    const wanted = new Set();
-    let previous = null;
-    for (const row of rows) {
-      const date = dateOf(row);
-      if (!date) continue;
-      if (!previous || date.key !== previous.key) {
-        let header = row.previousElementSibling;
-        if (!header || !header.classList.contains('krr-jour') || header.dataset.krrJour !== date.key) {
-          header = el('tr', 'krr-jour');
-          header.dataset.krrJour = date.key;
-          header.dataset.krrCase = '1';
-          const td = document.createElement('td');
-          td.textContent = dayLabel(date);
-          header.appendChild(td);
-          row.before(header);
-        }
-        if (header.cells[0].colSpan !== row.cells.length) header.cells[0].colSpan = row.cells.length;
-        wanted.add(header);
-      }
-      previous = date;
-    }
-    table.querySelectorAll('tr.krr-jour').forEach((header) => { if (!wanted.has(header)) header.remove(); });
-  }
-
-  // Selon les filtres : en-tête masqué si toute sa journée l'est, heure en retrait si elle répète la précédente
-  function refreshDays() {
-    for (const header of document.querySelectorAll('tr.krr-jour')) {
-      let any = false;
-      let previous = null;
-      for (let row = header.nextElementSibling; row && !row.classList.contains('krr-jour'); row = row.nextElementSibling) {
-        if (!row.hasAttribute('data-krr-moi') || !isShown(row)) continue;
-        any = true;
-        const time = row.cells[0].querySelector('.krr-heure');
-        if (time) time.classList.toggle('krr-meme', previous === time.textContent);
-        previous = time ? time.textContent : null;
-      }
-      header.hidden = !any;
-    }
-  }
-
-  function isShown(row) {
-    return !row.hasAttribute('data-krr-trajet-masque')
-      && !(hideMoves && row.hasAttribute('data-krr-deplacement'))
-      && !(onlyMe && row.dataset.krrMoi === '0');
-  }
-
-  function lastCell(row) {
-    return row.cells[row.cells.length - 1];
-  }
-
-  function isMove(text) {
-    return MOVE_RE.test(text) && !PLACE_RE.test(text);
-  }
-
-  function reportRows() {
-    return [...document.querySelectorAll('table.table-condensed')].flatMap((t) => [...t.rows]);
-  }
-
-  // Étiquette « Employé » à la place de l'étoile, y compris quand les groupes se rechargent
-  function startStars() {
-    const style = document.createElement('style');
-    style.className = 'krr-style-employe';
-    style.textContent = `
-      .krr-masque { display: none !important; }
-      .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }
-      /* !important : au survol, le site passe tout le texte de la carte en blanc */
-      .krr-employe.krr-rouge { background-color: #e5534b !important; border-color: #e5534b !important; color: #fff !important; }
-      .krr-employe.krr-jaune { background-color: #f2c94c !important; border-color: #f2c94c !important; color: #272b30 !important; }
-    `;
-    document.head.appendChild(style);
-    scanStars(document);
-    new MutationObserver((mutations) => {
-      for (const mu of mutations) {
-        if (mu.type === 'childList') {
-          mu.addedNodes.forEach((n) => n.nodeType === 1 && scanStars(n));
-        } else if (mu.target.classList.contains('krr-masque')) {
-          // Étoile déjà remplacée dont l'image change : on suit, même si ce n'est plus une étoile
-          replaceStar(mu.target);
-        } else if (mu.attributeName === 'src' || mu.target.matches('a.ds_game, .ki-cg-card')) {
-          // Image posée ou carte nommée après coup
-          scanStars(mu.target);
-        }
-      }
-    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'class'] });
-  }
-
-  function scanStars(root) {
-    if (root.matches && root.matches(STARS)) replaceStar(root);
-    if (root.querySelectorAll) root.querySelectorAll(STARS).forEach(replaceStar);
-  }
-
-  // L'étoile est masquée, pas supprimée ; l'étiquette prend sa place, à la taille du bouton PNJ.
-  // On ne touche aux classes que si elles changent : même sans changement, classList.add
-  // réécrit l'attribut, ce qui relancerait l'observateur sans fin.
-  function replaceStar(img) {
-    const m = img.src.match(STAR_RE);
-    let label = img.nextElementSibling;
-    if (!label || !label.classList.contains('krr-employe')) label = null;
-    if (!m) {
-      if (img.classList.contains('krr-masque')) img.classList.remove('krr-masque');
-      if (label) label.remove();
-      return;
-    }
-    const color = STAR_COLORS[m[1]];
-    if (!label) {
-      label = el('span', 'krr-employe btn btn-xs xmini ' + color);
-      label.textContent = 'Employé';
-      img.after(label);
-    } else if (!label.classList.contains(color)) {
-      label.classList.remove('krr-jaune', 'krr-rouge');
-      label.classList.add(color);
-    }
-    if (!img.classList.contains('krr-masque')) img.classList.add('krr-masque');
-  }
-
-  function isOwnUi(node) {
-    const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
-    return !!(element && element.closest('.krr-bar, .krr-global, .krr-moi-tab, .krr-vide, .krr-icone, .krr-pct, .krr-jour'));
-  }
-
-  function isEventRow(row) {
-    const table = row.closest('table');
-    // Une table dans une cellule fait partie du contenu, pas du rapport
-    if (table.parentElement && table.parentElement.closest('td, th')) return false;
-    if (row.cells.length < 2) return false;
-    const first = row.cells[0].textContent.trim();
-    return first.length > 0 && first.length < 40 && DATE_RE.test(first);
-  }
-
   // Découpe une entrée : l'action reste visible, le reste passe sous Texte / Détails.
   // Renvoie false s'il n'y a rien à replier.
   function enhance(cell) {
@@ -895,52 +247,53 @@
     // À sortir avant de chercher le texte, sinon un simple [PM] -10 devient un "texte"
     const stats = statBlocks(cell);
     const statCount = stats.reduce((n, s) => n + Math.max(1, (s.textContent.match(STAT_RE) || []).length), 0);
-    stats.forEach((s) => s.remove());
+    stats.forEach((s) => { s.remove(); trimEdge(s, 'start'); });
 
-    const textFragment = extractText(cell);
+    const text = extractText(cell);
     // Seulement dans l'action : une liste dans le texte est déjà repliée avec lui
-    const nameLists = extractLongLists(cell);
-    if (!lists.length && !textFragment && !nameLists.length && !stats.length) return false;
+    const names = extractLongLists(cell);
+    const nameCount = names.reduce((n, l) => n + l.count, 0);
+
+    const details = [...names.map((l) => l.block), ...lists, ...stats];
+    if (!text && !details.length) return false;
 
     trimEdge(cell, 'end');
-    const id = ++uid;
     const bar = el('span', 'krr-bar');
-    const panels = [];
-
-    if (textFragment) {
-      const panel = el('div', 'krr-panel krr-text');
-      panel.id = 'krr-text-' + id;
-      panel.appendChild(textFragment);
-      bar.appendChild(toggleButton('text', panel.id, 'Texte'));
-      panels.push(panel);
-    }
-    if (lists.length || nameLists.length || stats.length) {
-      const panel = el('div', 'krr-panel krr-details');
-      panel.id = 'krr-details-' + id;
-      for (const { fragment } of nameLists) {
-        const block = el('div', 'krr-liste');
-        block.appendChild(fragment);
-        trimEdge(block, 'start');
-        trimEdge(block, 'end');
-        panel.appendChild(block);
-      }
-      lists.forEach((l) => panel.appendChild(l));
-      stats.forEach((s) => {
-        trimEdge(s, 'start');
-        panel.appendChild(s);
-      });
-      const count = effectCount + statCount + nameLists.reduce((n, l) => n + l.count, 0);
-      bar.appendChild(toggleButton('details', panel.id, 'Détails (' + count + ')', count));
-      panels.push(panel);
-    }
-
     placeBar(cell, bar);
-    panels.forEach((p) => cell.appendChild(p));
-    for (const kind of ['text', 'details']) {
-      const btn = bar.querySelector('[data-krr-kind="' + kind + '"]');
-      if (btn) setOpen(btn, defaults[kind]);
-    }
+    if (text) addPanel(cell, bar, 'text', [text]);
+    if (details.length) addPanel(cell, bar, 'details', details, effectCount + statCount + nameCount);
     return true;
+  }
+
+  // Un bouton dans la barre et le panneau qu'il ouvre, à la fin de la cellule
+  function addPanel(cell, bar, kind, nodes, count) {
+    const panel = el('div', 'krr-panel krr-' + kind);
+    panel.id = 'krr-' + kind + '-' + (++uid);
+    panel.append(...nodes);
+    cell.appendChild(panel);
+
+    const { icon, name } = KINDS[kind];
+    const label = count ? name + ' (' + count + ')' : name;
+    // Icône seule (et le nombre) : le nom est au survol et pour les lecteurs d'écran
+    const btn = button('krr-btn', 'btn-xs');
+    btn.dataset.krrKind = kind;
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('aria-controls', panel.id);
+    btn.append(faIcon(icon));
+    if (count) btn.append(' ' + count);
+    bar.appendChild(btn);
+    setOpen(btn, panel, defaults[kind]);
+  }
+
+  function setOpen(btn, panel, open) {
+    btn.setAttribute('aria-expanded', String(open));
+    btn.classList.toggle('active', open);
+    panel.classList.toggle('krr-open', open);
+  }
+
+  function panelOf(btn) {
+    return document.getElementById(btn.getAttribute('aria-controls'));
   }
 
   // Listes à puces des effets, hors citations
@@ -1038,19 +391,20 @@
         if (isNameList(items)) groups.push({ start, end: i, count: items.length });
       }
     }
-    const lists = [];
-    for (const g of groups.reverse()) {
-      const start = pointAt(g.start);
-      const end = pointAt(g.end);
-      if (!start || !end) continue;
-      const range = rangeBetween(start.node, start.offset + 1, end.node, end.offset);
-      const fragment = range.extractContents();
+    // De la dernière à la première, pour que les positions restent justes
+    return groups.reverse().map(({ start, end, count }) => {
+      const from = pointAt(start);
+      const to = pointAt(end);
+      const range = rangeBetween(from.node, from.offset + 1, to.node, to.offset);
+      const block = el('div', 'krr-liste');
+      block.appendChild(range.extractContents());
+      trimEdge(block, 'start');
+      trimEdge(block, 'end');
       const summary = el('span', 'krr-compte');
-      summary.textContent = g.count + ' noms';
+      summary.textContent = count + ' noms';
       range.insertNode(summary);
-      lists.unshift({ fragment, count: g.count });
-    }
-    return lists;
+      return { block, count };
+    }).reverse();
   }
 
   function splitTopLevel(inner) {
@@ -1073,25 +427,6 @@
     return items.length >= LONG_LIST_MIN && items.every((item) => item.trim().length <= LIST_ITEM_MAX);
   }
 
-  // Texte de la cellule (hors citations) et moyen de retrouver le nœud à une position donnée
-  function textIndex(root) {
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-      acceptNode: (n) => (isInside(n.parentElement, 'blockquote, script, style', root)
-        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
-    });
-    const nodes = [];
-    let text = '';
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      nodes.push({ node: n, start: text.length });
-      text += n.data;
-    }
-    const pointAt = (idx) => {
-      const hit = nodes.find((n) => idx >= n.start && idx < n.start + n.node.data.length);
-      return hit ? { node: hit.node, offset: idx - hit.start } : null;
-    };
-    return { text, pointAt };
-  }
-
   // Boutons juste après le dernier mot, mais pas au milieu d'un lien
   function placeBar(cell, bar) {
     const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
@@ -1105,402 +440,141 @@
     (outer('a') || outer('.krr-compte') || last).after(bar);
   }
 
-  // Enlève espaces, <br> et balises vides au début ou à la fin
-  function trimEdge(root, side) {
-    const start = side === 'start';
-    let node = start ? root.firstChild : root.lastChild;
-    while (node) {
-      const next = start ? node.nextSibling : node.previousSibling;
-      if (node.nodeType === Node.TEXT_NODE) {
-        if (node.data.trim()) {
-          node.data = start ? node.data.replace(/^\s+/, '') : node.data.replace(/\s+$/, '');
-          return;
-        }
-        node.remove();
-      } else if (node.nodeName === 'BR') {
-        node.remove();
-      } else if (node.nodeType === Node.ELEMENT_NODE && WRAPPERS.has(node.nodeName) && !node.className) {
-        trimEdge(node, side);
-        if (node.firstChild) return;
-        node.remove();
-      } else if (node.nodeType === Node.COMMENT_NODE) {
-        node.remove();
-      } else {
-        return;
-      }
-      node = next;
+  // ─── Classement : icône, jet, « me concerne » ──────────────────────────────────────────────────
+
+  function classify(row) {
+    if (classified.get(row) === row.textContent) return;
+    classified.set(row, row.textContent);
+    if (row.dataset.krr === '1' || isEventRow(row)) {
+      const cell = lastCell(row);
+      row.dataset.krrMoi = concernsMe(cell);
+      // Une ligne repliée a du texte ou des détails : ce n'est pas qu'un changement de pièce
+      row.toggleAttribute('data-krr-deplacement', row.dataset.krr !== '1' && isMove(squish(cell.textContent)));
+      setIcon(row, cell);
+      movePercent(row);
+      splitDate(row.cells[0]);
+      muteTaxes(cell);
+      markOutcome(row, cell);
+    } else {
+      delete row.dataset.krrMoi;
+      row.removeAttribute('data-krr-deplacement');
     }
   }
 
-  // Icône seule (et le nombre pour Détails) : le nom est au survol et pour les lecteurs d'écran
-  function toggleButton(kind, panelId, label, count) {
-    const btn = el('button', 'krr-btn btn btn-default btn-xs');
-    btn.type = 'button';
-    btn.dataset.krrKind = kind;
-    btn.title = label;
-    btn.setAttribute('aria-label', label);
-    btn.append(faIcon(KIND_ICONS[kind]));
-    if (count) btn.append(' ' + count);
-    btn.setAttribute('aria-controls', panelId);
-    return btn;
+  function isMove(text) {
+    return MOVE_RE.test(text) && !PLACE_RE.test(text);
   }
 
-  function setOpen(btn, open) {
-    btn.setAttribute('aria-expanded', String(open));
-    btn.classList.toggle('active', open);
-    const panel = document.getElementById(btn.getAttribute('aria-controls'));
-    if (panel) panel.classList.toggle('krr-open', open);
+  // Colonne d'icônes entre la date et l'action
+  function setIcon(row, cell) {
+    const target = columnCell(row, 'krr-icone');
+    const [key, title] = actionIcon(cell) || ['', ''];
+    if (target.dataset.krrIcone === key) return;
+    target.dataset.krrIcone = key;
+    target.title = title;
+    target.replaceChildren();
+    if (key) target.append(SVG_ICONS[key] ? svgIcon(key) : faIcon(key));
   }
 
-  function onClick(e) {
-    if (!e.target.closest) return;
-    const mine = e.target.closest('.krr-moi-tab a');
-    // Page Combats : les deux onglets mènent au rapport, on retient juste la vue choisie
-    if (tabList && !tabs && (mine || tabList.rapport.contains(e.target))) {
-      saveFlag(ONLY_ME_KEY, !!mine);
-      return;
+  function svgIcon(name) {
+    const [box, body, width = 1, height = 1] = SVG_ICONS[name];
+    const template = document.createElement('template');
+    template.innerHTML = '<svg class="krr-svg" viewBox="' + box + '" fill="currentColor" aria-hidden="true" style="width:' + width
+      + 'em;height:' + height + 'em">' + body.replace(/MASQUE/g, 'krr-masque-' + (++uid)) + '</svg>';
+    return template.content.firstChild;
+  }
+
+  // [icône, nom] de l'action, ou null
+  function actionIcon(cell) {
+    if (cell.classList.contains('krr-trajet')) return TRIP_ICON;
+    const text = actionText(cell);
+    // Quelle que soit l'action, si elle vous fait rechercher, c'est la police qui compte
+    if (WANTED_RE.test(text)) return WANTED_ICON;
+    let best = null;
+    for (const { icon, title, re } of ICON_RULES) {
+      const hit = findKeyword(re, text);
+      if (!hit) continue;
+      if (!best || hit.inName < best.inName || (hit.inName === best.inName && hit.at < best.at)) best = { ...hit, icon, title };
     }
-    // Filtre actif : cliquer sur Rapport réaffiche tout, sans recharger
-    const backToReport = onlyMe && tabs && tabs.rapport.contains(e.target);
-    if (mine || backToReport) {
-      e.preventDefault();
-      e.stopPropagation();
-      setOnlyMe(!!mine && !onlyMe);
-      return;
+    if (!best) return null;
+    const icon = typeof best.icon === 'function' ? best.icon(text.slice(best.at)) : best.icon;
+    return icon ? [icon, best.title] : null;
+  }
+
+  // Premier mot-clé du texte. Avec une majuscule en pleine phrase, c'est sans doute un nom
+  // (« Hector Police vous a salué ») : il ne compte que s'il n'y a rien d'autre.
+  function findKeyword(re, text) {
+    let first = null;
+    for (const m of text.matchAll(re)) {
+      const at = m.index + m[1].length;
+      const inName = /\p{Lu}/u.test(text[at]) && !/(^|[.!?:]\s*)$/.test(text.slice(0, at));
+      if (!inName) return { at, inName };
+      first = first || { at, inName };
     }
-    const exp = e.target.closest('.krr-export');
-    if (exp) {
-      e.preventDefault();
-      e.stopPropagation();
-      exportReport(exp);
-      return;
-    }
-    if (e.target.closest('.krr-moves')) {
-      e.preventDefault();
-      e.stopPropagation();
-      hideMoves = !hideMoves;
-      saveFlag(MOVES_KEY, hideMoves);
-      applyFilters();
-      return;
-    }
-    const btn = e.target.closest('.krr-btn, .krr-all');
-    if (!btn) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (btn.classList.contains('krr-btn')) {
-      setOpen(btn, btn.getAttribute('aria-expanded') !== 'true');
-      return;
-    }
-    const kind = btn.dataset.krrKind;
-    defaults[kind] = !defaults[kind];
-    saveDefault(kind, defaults[kind]);
-    document.querySelectorAll('.krr-btn[data-krr-kind="' + kind + '"]').forEach((b) => setOpen(b, defaults[kind]));
-    labelGlobal(btn);
+    return first;
   }
 
-  // Barre "Déplier tous..." au-dessus du rapport. Le choix est mémorisé.
-  function ensureGlobalBar(table) {
-    if (document.querySelector('.krr-global')) return;
-    const bar = el('div', 'krr-global');
-    for (const [kind, noun] of [['text', 'textes'], ['details', 'détails']]) {
-      const btn = el('button', 'krr-all btn btn-default btn-sm');
-      btn.type = 'button';
-      btn.dataset.krrKind = kind;
-      btn.dataset.krrNoun = noun;
-      labelGlobal(btn);
-      bar.appendChild(btn);
-    }
-    if (tabs) {
-      const btn = el('button', 'krr-moves btn btn-default btn-sm');
-      btn.type = 'button';
-      bar.appendChild(btn);
-      const exp = el('button', 'krr-export btn btn-default btn-sm');
-      exp.type = 'button';
-      exportIdle(exp);
-      bar.appendChild(exp);
-    }
-    table.before(bar);
-    labelMoves();
+  // Texte de l'action seule : sans les boutons, les panneaux repliés ni les répliques « ... »
+  function actionText(cell) {
+    return squish(withoutQuotes(actionOnly(cell).textContent));
   }
 
-  function labelGlobal(btn) {
-    const open = defaults[btn.dataset.krrKind];
-    btn.replaceChildren(faIcon(KIND_ICONS[btn.dataset.krrKind]), (open ? 'Replier les ' : 'Déplier les ') + btn.dataset.krrNoun);
-    btn.setAttribute('aria-pressed', String(open));
-    btn.classList.toggle('active', open);
+  // Copie de la cellule sans nos boutons ni nos panneaux
+  function actionOnly(cell) {
+    const clone = cell.cloneNode(true);
+    clone.querySelectorAll('.krr-bar, .krr-panel').forEach((n) => n.remove());
+    return clone;
   }
 
-  function labelMoves() {
-    const btn = document.querySelector('.krr-moves');
-    if (!btn) return;
-    const count = document.querySelectorAll('tr[data-krr-deplacement]').length;
-    btn.textContent = (hideMoves ? 'Afficher' : 'Masquer') + ' les changements de pièces (' + count + ')';
-    btn.title = '« Vous êtes entré dans le bureau », « Vous êtes allé à l\'extérieur »…, les vôtres et ceux du chef de groupe. '
-      + 'Les entrées et sorties de bâtiment, de ville et de province restent affichées.';
-    btn.setAttribute('aria-pressed', String(hideMoves));
-    btn.classList.toggle('active', hideMoves);
+  // Le % à côté de l'heure : l'icône, ou la balise qui la contient et porte l'infobulle
+  function percentOf(row) {
+    const icon = row.querySelector(':scope > :not(:last-child) .fa-percentage');
+    if (!icon) return null;
+    return icon.parentElement.parentElement === row ? icon : icon.parentElement;
   }
 
-  // Export JSON de tout le rapport, lignes masquées comprises. La page affichée est lue
-  // sur place ; les autres sont chargées une à une, avec une pause entre deux.
-  // Fin : page vide, introuvable, ou identique à la précédente (le site renvoie la dernière).
-  // Tout autre arrêt (réseau, session expirée…) garde les pages déjà lues, et le bouton dit « Incomplet ».
-  async function exportReport(btn) {
-    if (btn.disabled) return;
-    btn.disabled = true;
-    try {
-      const paging = reportPaging();
-      // Copie dans un document sans fenêtre : les images des lignes n'y sont pas chargées
-      const inert = document.implementation.createHTMLDocument('');
-      const entries = [];
-      // Ce que chaque page a donné, et pourquoi l'export s'est arrêté : de quoi comprendre un fichier incomplet
-      const pages = [];
-      let previous = null;
-      let requests = 0;
-      // Pourquoi il manque des pages, ou null si l'export est allé jusqu'au bout
-      let missing = null;
-      for (let n = 1; n <= (paging ? MAX_PAGES : 1); n++) {
-        let page;
-        let info;
-        let problem = null;
-        if (!paging || n === paging.current) {
-          page = reportRows().filter(isEventRow).map((row) => entryOf(inert.importNode(row, true)));
-          info = { page: n, adresse: location.pathname, lignes: page.length };
-        } else {
-          exportShow(btn, 'spinner fa-spin', n + (n <= paging.last ? '/' + paging.last : ''));
-          if (requests++) await new Promise((r) => setTimeout(r, PAGE_DELAY));
-          try {
-            const got = await pageEntries(paging.url(n));
-            page = got.entries;
-            problem = got.problem;
-            info = { page: n, adresse: got.path, statut: got.status, lignes: page.length, ...got.empty };
-          } catch (err) {
-            page = [];
-            problem = err.message;
-            info = { page: n, adresse: paging.url(n), lignes: 0 };
-          }
-        }
-        pages.push(info);
-        const signature = JSON.stringify(page);
-        if (problem || !page.length || signature === previous) {
-          info.fin = problem || (page.length ? 'identique à la précédente' : 'aucune ligne');
-          // Une page manquante avant la page affichée, ou avant la dernière page connue, n'est pas la fin.
-          // La dernière connue ne compte pas : le lien « suivant » peut mener juste après la fin.
-          const expected = paging && (n < paging.current || (!page.length && n < paging.last));
-          if (problem || expected) missing = 'page ' + n + ' : ' + info.fin;
-          break;
-        }
-        previous = signature;
-        entries.push(...page);
-        if (paging && n === MAX_PAGES) missing = 'arrêt après ' + MAX_PAGES + ' pages';
-      }
-      if (missing && !entries.length) throw new Error(missing);
-      const now = new Date();
-      const data = { format: EXPORT_FORMAT, exporte: isoLocal(now, true), personnage: myName, complet: !missing, pages, entrees: entries };
-      download(JSON.stringify(data, null, 2), 'rapport-kraland-' + isoLocal(now, false) + '.json');
-      if (missing) exportIncomplete(btn, missing);
-      else exportIdle(btn);
-    } catch (err) {
-      console.warn('Rapport épuré : export impossible', err);
-      exportShow(btn, 'exclamation-triangle', 'Échec');
-      btn.title = 'Export impossible : ' + err.message;
-      setTimeout(() => exportIdle(btn), 4000);
-    } finally {
-      btn.disabled = false;
-    }
+  // Le % de chance du site passe dans sa propre colonne, entre l'heure et l'icône : tous alignés
+  function movePercent(row) {
+    const cell = columnCell(row, 'krr-pct');
+    const percent = percentOf(row);
+    if (percent && percent.parentElement !== cell) cell.appendChild(percent);
   }
 
-  // Bouton d'export : une icône seule, pour que la barre tienne sur une ligne
-  function exportIdle(btn) {
-    exportShow(btn, 'file-download', '');
-    btn.title = 'Exporter tout le rapport en JSON (toutes les pages, filtres ignorés)';
-    btn.setAttribute('aria-label', 'Exporter le rapport en JSON');
-  }
-
-  // Reste affiché jusqu'au prochain export : le fichier, lui, a l'air normal
-  function exportIncomplete(btn, why) {
-    exportShow(btn, 'exclamation-triangle', 'Incomplet');
-    btn.title = 'Export incomplet (' + why + '). Le fichier contient les pages lues avant. Cliquer pour recommencer.';
-    btn.setAttribute('aria-label', btn.title);
-  }
-
-  function exportShow(btn, icon, text) {
-    btn.replaceChildren(faIcon(icon), text ? ' ' + text : '');
-  }
-
-  // Pages du rapport : /report (ou /report/<personnage>) puis /report/<personnage>/2, /3…
-  // Le personnage vient de l'adresse, des liens de pagination, ou du menu des personnages.
-  function reportPaging() {
-    const here = location.pathname.match(PAGE_RE);
-    const links = [...document.querySelectorAll('a[href]')].map((a) => a.pathname.match(PAGE_RE)).filter((m) => m && m[2]);
-    // Parmi les liens numérotés, la pagination est celle qui revient le plus souvent
-    const counts = new Map();
-    links.forEach((m) => counts.set(m[1], (counts.get(m[1]) || 0) + 1));
-    const frequent = [...counts].sort((a, b) => b[1] - a[1])[0];
-    let base = (here && here[1]) || (frequent && frequent[0]);
-    if (!base) {
-      const select = document.querySelector('select[name="top"]');
-      if (select && /\D/.test(select.value)) base = '/report/' + select.value;
-    }
-    if (!base) return null;
-    const current = here && here[2] ? +here[2] : 1;
-    // Adresse d'une page : celle du lien de pagination s'il y en a un, sinon base pour la 1, base/n ensuite.
-    // Jamais /report seul : ce serait le personnage par défaut, pas forcément celui qu'on lit.
-    // Le nombre de pages ne sert qu'à la progression : la fin reste la page vide.
-    const byNumber = new Map(links.filter((m) => m[1] === base).map((m) => [+m[2], m[0]]));
-    const url = (n) => byNumber.get(n) || (n === 1 ? base : base + '/' + n);
-    return { base, current, url, last: byNumber.size ? Math.max(current, ...byNumber.keys()) : 0 };
-  }
-
-  // Adresse finale (après une éventuelle redirection), statut et lignes d'une page
-  async function pageEntries(url) {
-    const res = await fetch(url, { credentials: 'same-origin' });
-    const path = new URL(res.url || url, location.href).pathname;
-    if (res.status === 404) return { path, status: 404, entries: [], problem: null };
-    if (!res.ok) throw new Error('HTTP ' + res.status + ' sur ' + path);
-    const html = new TextDecoder(document.characterSet).decode(await res.arrayBuffer());
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    const tables = [...doc.querySelectorAll('table.table-condensed')];
-    const rows = tables.flatMap((t) => [...t.rows]);
-    // Les lignes restent dans le document lu, qui ne charge pas d'images
-    const entries = rows.filter(isEventRow).map((row) => entryOf(row));
-    // Page sans ligne : de quoi savoir si le tableau manque (page de connexion, rapport chargé à part…)
-    const empty = entries.length ? null : { titre: doc.title.trim(), tableaux: tables.length, rangees: rows.length };
-    let problem = null;
-    if (!tables.length && !findTabs(doc)) problem = 'ce n\'est pas une page du rapport (session expirée ?)';
-    const expected = selectedCharacter(document);
-    const got = selectedCharacter(doc);
-    if (expected && got && expected !== got) problem = 'rapport d\'un autre personnage';
-    return { path, status: res.status, entries, empty, problem };
-  }
-
-  // Personnage choisi par le site dans le menu, même si on en a sélectionné un autre depuis
-  function selectedCharacter(doc) {
-    const option = doc.querySelector('select[name="top"] option[selected]');
-    return option ? option.value : null;
-  }
-
-  // Copie d'une ligne : même découpage action / Texte / Détails qu'à l'affichage
-  function entryOf(row) {
-    const cell = lastCell(row);
-    const date = dateOf(row);
-    // Un trajet fusionné redevient sa ligne d'origine
-    cell.classList.remove('krr-trajet');
-    if (row.dataset.krr !== '1') enhanceSafely(cell);
-    const found = actionIcon(cell);
-    const moi = concernsMe(cell) !== '0';
-    const roll = rollOf(row, cell);
-    const action = cell.cloneNode(true);
-    action.querySelectorAll('.krr-bar, .krr-panel').forEach((n) => n.remove());
-    const text = cell.querySelector(':scope > .krr-text');
-    const details = cell.querySelector(':scope > .krr-details');
-    // Les listes de noms reprennent leur place dans l'action, à la place de « (10 noms) »
-    const names = details ? [...details.querySelectorAll(':scope > .krr-liste')] : [];
-    action.querySelectorAll('.krr-compte').forEach((count, i) => {
-      if (names[i]) count.replaceWith(...names[i].childNodes);
-    });
-    names.forEach((n) => n.remove());
-    return {
-      date: date && isoDate(date),
-      type: found ? found[1] : null,
-      action: plainText(action).replace(/\s+/g, ' '),
-      texte: (text && plainText(text)) || null,
-      details: details ? detailLines(details) : [],
-      jet: roll,
-      moi,
-    };
-  }
-
+  // Jet de dé : { tirage, chance, reussi }, ou null si l'action n'a pas de %
   function rollOf(row, cell) {
-    const pct = row.querySelector('.fa-percentage');
-    if (!pct) return null;
-    const holder = pct.closest('[title], [data-original-title]');
-    const m = holder && row.contains(holder)
-      && ROLL_RE.exec(holder.getAttribute('title') || holder.getAttribute('data-original-title') || '');
+    const percent = percentOf(row);
+    if (!percent) return null;
+    const holder = [percent, ...percent.querySelectorAll('*')].find((n) => n.matches('[title], [data-original-title]'));
+    // Bootstrap déplace le title dans data-original-title une fois l'infobulle prête
+    const m = holder && ROLL_RE.exec(holder.getAttribute('title') || holder.getAttribute('data-original-title') || '');
     if (m) return { tirage: +m[1], chance: +m[2], reussi: +m[1] <= +m[2] };
     return { tirage: null, chance: null, reussi: !FAIL_RE.test(actionText(cell)) };
   }
 
-  // Une ligne par effet, par bloc de statistiques ou par liste de noms
-  function detailLines(panel) {
-    return [...panel.children]
-      .flatMap((n) => (n.matches('ul, ol') ? [...n.children].filter((li) => li.tagName === 'LI') : [n]))
-      .map((n) => plainText(n).replace(/\s+/g, ' '))
-      .filter(Boolean);
+  function markOutcome(row, cell) {
+    const roll = rollOf(row, cell);
+    if (!roll) return;
+    const percent = percentOf(row);
+    percent.classList.toggle('krr-echec', !roll.reussi);
+    percent.classList.toggle('krr-reussite', roll.reussi);
   }
 
-  // Texte avec ses retours à la ligne (innerText ne marche pas hors de la page)
-  function plainText(node) {
-    let out = '';
-    const walk = (n) => {
-      if (n.nodeType === Node.TEXT_NODE) { out += n.data; return; }
-      if (n.nodeType !== Node.ELEMENT_NODE) return;
-      if (n.tagName === 'BR') { out += '\n'; return; }
-      if (n.tagName === 'IMG') { out += n.alt || ''; return; }
-      const block = BLOCKS.has(n.tagName);
-      if (block) out += '\n';
-      n.childNodes.forEach(walk);
-      if (block) out += '\n';
-    };
-    walk(node);
-    return out.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
-  }
-
-  function isoDate(date) {
-    const day = dayOf(date);
-    const pad = (n) => String(n).padStart(2, '0');
-    return day.getFullYear() + '-' + pad(date.month) + '-' + pad(date.day)
-      + 'T' + pad(Math.floor(date.minutes / 60)) + ':' + pad(date.minutes % 60);
-  }
-
-  function isoLocal(d, withTime) {
-    const pad = (n) => String(n).padStart(2, '0');
-    const day = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-    return withTime ? day + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) : day;
-  }
-
-  function download(text, name) {
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = name;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
-  // Onglets Rapport / Combats. onReport : Rapport est l'onglet actif.
-  // La page Combats a les mêmes onglets, avec Combats actif.
-  function findTabs(root = document) {
-    for (const list of root.querySelectorAll('ul.nav-tabs')) {
-      const tab = (label) => [...list.children].find((li) => li.textContent.replace(/\s+/g, ' ').trim() === label);
-      const isActive = (li) => !!li && (li.classList.contains('active') || !!li.querySelector('a.active'));
-      const rapport = tab('Rapport');
-      if (!rapport) continue;
-      const link = rapport.querySelector('a');
-      const activeLi = rapport.classList.contains('active');
-      const activeLink = !!(link && link.classList.contains('active'));
-      if (activeLi || activeLink) return { list, rapport, activeLi, activeLink, onReport: true };
-      if (link && link.href && isActive(tab('Combats'))) return { list, rapport, activeLi, activeLink, onReport: false };
+  function muteTaxes(cell) {
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!isInside(node.parentElement, '.krr-fisc, .krr-bar, .krr-panel, blockquote', cell)) nodes.push(node);
     }
-    return null;
-  }
-
-  // Nom du personnage : option choisie dans <select name="top">.
-  // À défaut, le dernier menu avant les onglets.
-  function characterName(tabsFound) {
-    let select = document.querySelector('select[name="top"]');
-    if (!select) {
-      let selects = [...document.querySelectorAll('select')];
-      if (tabsFound) {
-        selects = selects.filter((s) => s.compareDocumentPosition(tabsFound.list) & Node.DOCUMENT_POSITION_FOLLOWING);
+    for (let node of nodes) {
+      let m;
+      while ((m = TAX_RE.exec(node.data))) {
+        const tax = node.splitText(m.index);
+        node = tax.splitText(m[0].length);
+        const span = el('span', 'krr-fisc');
+        tax.replaceWith(span);
+        span.appendChild(tax);
       }
-      select = tabsFound ? selects[selects.length - 1] : selects[0];
     }
-    const option = select && select.selectedOptions[0];
-    const name = option ? option.textContent.replace(/\s+/g, ' ').trim() : '';
-    return name.length >= 2 ? name : null;
   }
 
   // '1'     : l'entrée me concerne
@@ -1538,10 +612,223 @@
     return text.replace(/«[\s\S]*$/, ' ');
   }
 
-  function onlyMeTitle() {
-    return myName
-      ? 'Évènements écrits à la 2ᵉ personne ou citant ' + myName
-      : 'Évènements écrits à la 2ᵉ personne (nom du personnage introuvable)';
+  // ─── Mise en page : colonnes, jours, trajets ───────────────────────────────────────────────────
+
+  // Cellule ajoutée par le script, juste après la date
+  function columnCell(row, className) {
+    let cell = row.querySelector(':scope > .' + className);
+    if (!cell) {
+      cell = document.createElement(row.cells[0].tagName);
+      cell.className = className;
+      row.cells[0].after(cell);
+    }
+    return cell;
+  }
+
+  // Les autres lignes du tableau (en-tête...) reçoivent une case vide pour garder les colonnes alignées
+  function padTables() {
+    for (const table of reportTables()) {
+      for (const row of table.rows) {
+        if (row.dataset.krrCase || row.querySelector(':scope > .krr-icone')) continue;
+        if (row.cells.length >= 2) {
+          columnCell(row, 'krr-icone');
+          columnCell(row, 'krr-pct');
+        } else if (row.cells.length === 1) {
+          row.cells[0].colSpan += 2;
+        }
+        row.dataset.krrCase = '1';
+      }
+    }
+  }
+
+  // « 14/12 (22:13) » : seule l'heure reste affichée, le jour passe en en-tête.
+  // Le texte complet reste dans la cellule (masqué) : c'est lui qui fait reconnaître la ligne.
+  function splitDate(cell) {
+    if (cell.querySelector('.krr-heure')) return;
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.data.trim()) continue;
+      const m = node.data.match(/^(\s*\d{1,2}\/\d{1,2}\s*\()(\d{1,2}[:h]\d{2})(\))/);
+      if (!m) return;
+      const part = (className, text) => {
+        const span = el('span', className);
+        span.textContent = text;
+        return span;
+      };
+      node.before(part('krr-jour-cache', m[1]), part('krr-heure', m[2]), part('krr-jour-cache', m[3]));
+      cell.classList.add('krr-date');
+      node.data = node.data.slice(m[0].length);
+      if (!node.data) node.remove();
+      return;
+    }
+  }
+
+  // Jour en en-tête, trajets fusionnés, heures répétées en retrait.
+  // Nos ajouts relancent l'observateur : on ne touche au DOM que si quelque chose change.
+  function layout() {
+    for (const table of reportTables()) {
+      const rows = [...table.rows].filter((r) => r.hasAttribute('data-krr-moi'));
+      mergeTrips(rows);
+      dayHeaders(table, rows);
+      dayBackground(table);
+      const th = table.rows[0].cells[0];
+      if (th && th.tagName === 'TH') {
+        th.classList.add('krr-col-heure');
+        if (th.textContent.trim() === 'Date') th.textContent = 'Heure';
+      }
+    }
+    refreshDays();
+  }
+
+  // « sorti du bâtiment A » puis « entré dans le bâtiment B » à la même minute (ou presque) :
+  // une seule ligne « A → B ». La sortie est masquée, le texte d'origine reste au survol.
+  function mergeTrips(rows) {
+    const pairs = findTrips(rows);
+    const departures = new Set([...pairs.values()].map((p) => p.departure));
+    for (const row of rows) {
+      if (row.hasAttribute('data-krr-trajet-masque') !== departures.has(row)) row.toggleAttribute('data-krr-trajet-masque');
+      if (pairs.has(row)) showTrip(row, pairs.get(row));
+      else if (lastCell(row).classList.contains('krr-trajet')) undoTrip(row);
+    }
+  }
+
+  // Ligne d'arrivée -> sa ligne de départ, juste en dessous, et le texte « A → B »
+  function findTrips(rows) {
+    const pairs = new Map();
+    for (let i = 0; i + 1 < rows.length; i++) {
+      const [arrival, departure] = [rows[i], rows[i + 1]];
+      const to = TRIP_IN_RE.exec(plainAction(arrival));
+      const from = to && TRIP_OUT_RE.exec(plainAction(departure));
+      if (!from || Math.abs(dateOf(arrival).when - dateOf(departure).when) > 60000) continue;
+      pairs.set(arrival, { departure, label: from[1] + ' → ' + to[1] });
+      i++;
+    }
+    return pairs;
+  }
+
+  // Texte d'une ligne sans rien de replié
+  function plainAction(row) {
+    return row.dataset.krr === '1' ? '' : squish(lastCell(row).textContent);
+  }
+
+  function showTrip(row, { departure, label }) {
+    const cell = lastCell(row);
+    if (!cell.querySelector(':scope > .krr-trajet-texte')) {
+      const original = el('span', 'krr-trajet-texte');
+      original.append(...cell.childNodes);
+      cell.appendChild(original);
+    }
+    cell.classList.add('krr-trajet');
+    cell.dataset.krrTrajet = label;
+    cell.title = plainAction(departure) + '\n' + plainAction(row);
+    setIcon(row, cell);
+  }
+
+  function undoTrip(row) {
+    const cell = lastCell(row);
+    const original = cell.querySelector(':scope > .krr-trajet-texte');
+    if (original) original.replaceWith(...original.childNodes);
+    cell.classList.remove('krr-trajet');
+    delete cell.dataset.krrTrajet;
+    cell.removeAttribute('title');
+    setIcon(row, cell);
+  }
+
+  // Une ligne d'en-tête avant la première entrée de chaque jour
+  function dayHeaders(table, rows) {
+    const wanted = new Set();
+    let previous = null;
+    for (const row of rows) {
+      const { key, when } = dateOf(row);
+      if (key === previous) continue;
+      previous = key;
+      let header = row.previousElementSibling;
+      if (!header || header.dataset.krrJour !== key) {
+        header = el('tr', 'krr-jour');
+        header.dataset.krrJour = key;
+        header.dataset.krrCase = '1';
+        header.insertCell().textContent = DAYS[when.getDay()] + ' ' + key;
+        row.before(header);
+      }
+      if (header.cells[0].colSpan !== row.cells.length) header.cells[0].colSpan = row.cells.length;
+      wanted.add(header);
+    }
+    table.querySelectorAll('tr.krr-jour').forEach((header) => { if (!wanted.has(header)) header.remove(); });
+  }
+
+  // Bande du jour : un gris posé sur le fond de la page, opaque pour rester collée en haut sans laisser voir dessous
+  function dayBackground(table) {
+    if (table.style.getPropertyValue('--krr-jour-fond')) return;
+    const mix = (c) => Math.round(c * 0.78 + 127 * 0.22);
+    const [r, g, b] = pageBackground(table).map(mix);
+    table.style.setProperty('--krr-jour-fond', 'rgb(' + r + ', ' + g + ', ' + b + ')');
+    // Sous une barre de navigation fixe, s'il y en a une
+    const nav = document.querySelector('.navbar-fixed-top');
+    table.style.setProperty('--krr-jour-haut', (nav ? nav.offsetHeight : 0) + 'px');
+  }
+
+  function pageBackground(node) {
+    for (let e = node; e && e.nodeType === Node.ELEMENT_NODE; e = e.parentElement) {
+      const c = (getComputedStyle(e).backgroundColor.match(/[\d.]+/g) || []).map(Number);
+      if (c.length === 3 || (c.length === 4 && c[3] > 0)) return c.slice(0, 3);
+    }
+    return [255, 255, 255];
+  }
+
+  // Selon les filtres : en-tête masqué si toute sa journée l'est, heure en retrait si elle répète la précédente
+  function refreshDays() {
+    for (const header of document.querySelectorAll('tr.krr-jour')) {
+      let any = false;
+      let previous = null;
+      for (let row = header.nextElementSibling; row && !row.classList.contains('krr-jour'); row = row.nextElementSibling) {
+        if (!row.hasAttribute('data-krr-moi') || !isShown(row)) continue;
+        any = true;
+        const time = row.cells[0].querySelector('.krr-heure');
+        if (time) time.classList.toggle('krr-meme', previous === time.textContent);
+        previous = time ? time.textContent : null;
+      }
+      header.hidden = !any;
+    }
+  }
+
+  // ─── Onglets, barre du haut et filtres ─────────────────────────────────────────────────────────
+
+  // Onglets Rapport / Combats. onReport : Rapport est l'onglet actif.
+  // La page Combats a les mêmes onglets, avec Combats actif.
+  function findTabs(root = document) {
+    for (const list of root.querySelectorAll('ul.nav-tabs')) {
+      const tab = (label) => [...list.children].find((li) => li.textContent.replace(/\s+/g, ' ').trim() === label);
+      const isActive = (li) => !!li && (li.classList.contains('active') || !!li.querySelector('a.active'));
+      const rapport = tab('Rapport');
+      if (!rapport) continue;
+      const link = rapport.querySelector('a');
+      const activeLi = rapport.classList.contains('active');
+      const activeLink = !!(link && link.classList.contains('active'));
+      if (activeLi || activeLink) return { list, rapport, activeLi, activeLink, onReport: true };
+      if (link && link.href && isActive(tab('Combats'))) return { list, rapport, activeLi, activeLink, onReport: false };
+    }
+    return null;
+  }
+
+  // Nom du personnage : option choisie dans <select name="top">.
+  // À défaut, le dernier menu avant les onglets.
+  function characterName() {
+    let select = document.querySelector('select[name="top"]');
+    if (!select) {
+      const selects = [...document.querySelectorAll('select')];
+      select = tabList
+        ? selects.filter((s) => s.compareDocumentPosition(tabList.list) & Node.DOCUMENT_POSITION_FOLLOWING).pop()
+        : selects[0];
+    }
+    const option = select && select.selectedOptions[0];
+    const name = option ? squish(option.textContent) : '';
+    return name.length >= 2 ? name : null;
+  }
+
+  // Le nom en entier : « Jean » n'est ni « Jeanne », ni « Jean-Pierre »
+  function nameRegExp(name) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+');
+    return new RegExp('(^|[^\\p{L}-])' + escaped + '(?!-?\\p{L})', 'iu');
   }
 
   function addOnlyMeTab() {
@@ -1564,9 +851,101 @@
     tabList.rapport.after(li);
   }
 
-  function setOnlyMe(on) {
-    onlyMe = on;
-    saveFlag(ONLY_ME_KEY, on);
+  function onlyMeTitle() {
+    return myName
+      ? 'Évènements écrits à la 2ᵉ personne ou citant ' + myName
+      : 'Évènements écrits à la 2ᵉ personne (nom du personnage introuvable)';
+  }
+
+  // Barre "Déplier les..." au-dessus du rapport
+  function addGlobalBar() {
+    if (document.querySelector('.krr-global')) return;
+    // Sur le rapport, la barre sert aussi s'il n'y a rien à replier (que des changements de pièces)
+    const anchor = document.querySelector('tr[data-krr="1"]') || (tabs && document.querySelector('tr[data-krr-moi]'));
+    if (!anchor) return;
+    const bar = el('div', 'krr-global');
+    for (const kind of Object.keys(KINDS)) {
+      const btn = button('krr-all', 'btn-sm');
+      btn.dataset.krrKind = kind;
+      labelGlobal(btn);
+      bar.appendChild(btn);
+    }
+    if (tabs) {
+      const exp = button('krr-export', 'btn-sm');
+      exportIdle(exp);
+      bar.append(button('krr-moves', 'btn-sm'), exp);
+    }
+    anchor.closest('table').before(bar);
+  }
+
+  function labelGlobal(btn) {
+    const kind = btn.dataset.krrKind;
+    btn.replaceChildren(faIcon(KINDS[kind].icon), (defaults[kind] ? 'Replier les ' : 'Déplier les ') + KINDS[kind].plural);
+    setPressed(btn, defaults[kind]);
+  }
+
+  function labelMoves() {
+    const btn = document.querySelector('.krr-moves');
+    if (!btn) return;
+    const count = document.querySelectorAll('tr[data-krr-deplacement]').length;
+    btn.textContent = (hideMoves ? 'Afficher' : 'Masquer') + ' les changements de pièces (' + count + ')';
+    btn.title = '« Vous êtes entré dans le bureau », « Vous êtes allé à l\'extérieur »…, les vôtres et ceux du chef de groupe. '
+      + 'Les entrées et sorties de bâtiment, de ville et de province restent affichées.';
+    setPressed(btn, hideMoves);
+  }
+
+  function setPressed(btn, on) {
+    btn.setAttribute('aria-pressed', String(on));
+    btn.classList.toggle('active', on);
+  }
+
+  function onClick(e) {
+    if (!e.target.closest) return;
+    const onlyMeLink = !!e.target.closest('.krr-moi-tab a');
+    if (onlyMeLink || (tabList && tabList.rapport.contains(e.target))) {
+      onTabClick(e, onlyMeLink);
+      return;
+    }
+    const btn = e.target.closest('.krr-btn, .krr-all, .krr-moves, .krr-export');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (btn.matches('.krr-btn')) setOpen(btn, panelOf(btn), btn.getAttribute('aria-expanded') !== 'true');
+    else if (btn.matches('.krr-all')) toggleAll(btn);
+    else if (btn.matches('.krr-moves')) toggleMoves();
+    else exportReport(btn);
+  }
+
+  // Clic sur « Seulement moi » (onlyMeLink) ou sur « Rapport »
+  function onTabClick(e, onlyMeLink) {
+    // Ouverture dans un nouvel onglet : on laisse faire le navigateur
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (!tabs) {
+      // Page Combats : les deux onglets mènent au rapport, on retient juste la vue choisie
+      saveFlag(ONLY_ME_KEY, onlyMeLink);
+      return;
+    }
+    // Sans filtre, « Rapport » reste un lien normal ; avec, il réaffiche tout sans recharger
+    if (!onlyMeLink && !onlyMe) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onlyMe = onlyMeLink && !onlyMe;
+    saveFlag(ONLY_ME_KEY, onlyMe);
+    applyFilters();
+  }
+
+  // Ouvre ou ferme tous les textes, ou tous les détails. Le choix est mémorisé.
+  function toggleAll(btn) {
+    const kind = btn.dataset.krrKind;
+    defaults[kind] = !defaults[kind];
+    saveDefault(kind, defaults[kind]);
+    document.querySelectorAll('.krr-btn[data-krr-kind="' + kind + '"]').forEach((b) => setOpen(b, panelOf(b), defaults[kind]));
+    labelGlobal(btn);
+  }
+
+  function toggleMoves() {
+    hideMoves = !hideMoves;
+    saveFlag(MOVES_KEY, hideMoves);
     applyFilters();
   }
 
@@ -1574,25 +953,37 @@
     document.documentElement.classList.toggle('krr-seulement-moi', onlyMe);
     document.documentElement.classList.toggle('krr-sans-deplacements', hideMoves);
     if (tabs) {
-      const li = tabs.list.querySelector('.krr-moi-tab');
-      const link = li.querySelector('a');
-      li.classList.toggle('active', onlyMe && tabs.activeLi);
-      link.classList.toggle('active', onlyMe && tabs.activeLink);
-      link.setAttribute('aria-pressed', String(onlyMe));
-      tabs.rapport.classList.toggle('active', !onlyMe && tabs.activeLi);
-      const rapportLink = tabs.rapport.querySelector('a');
-      if (rapportLink) rapportLink.classList.toggle('active', !onlyMe && tabs.activeLink);
+      showActiveTab();
+      refreshDays();
     }
-    if (tabs) refreshDays();
     labelMoves();
     updateNotice();
+  }
+
+  // Bootstrap 3 met « active » sur le <li>, Bootstrap 4 sur le lien : on fait comme la page
+  function showActiveTab() {
+    const mark = (li, on) => {
+      const link = li.querySelector('a');
+      li.classList.toggle('active', on && tabs.activeLi);
+      if (link) link.classList.toggle('active', on && tabs.activeLink);
+    };
+    mark(tabs.rapport, !onlyMe);
+    const mine = tabs.list.querySelector('.krr-moi-tab');
+    if (!mine) return;
+    mark(mine, onlyMe);
+    mine.querySelector('a').setAttribute('aria-pressed', String(onlyMe));
+  }
+
+  function isShown(row) {
+    return !row.hasAttribute('data-krr-trajet-masque')
+      && !(hideMoves && row.hasAttribute('data-krr-deplacement'))
+      && !(onlyMe && row.dataset.krrMoi === '0');
   }
 
   // Message quand les filtres vident la page
   function updateNotice() {
     let notice = document.querySelector('.krr-vide');
     const rows = [...document.querySelectorAll('tr[data-krr-moi]')];
-    const moves = rows.filter((r) => r.hasAttribute('data-krr-deplacement'));
     if (!rows.length || rows.some(isShown)) {
       if (notice) notice.hidden = true;
       return;
@@ -1602,11 +993,284 @@
       rows[0].closest('table').before(notice);
     }
     // Un changement de pièce commence par "Vous" : s'il y en a, c'est tout ce qui restait
-    notice.textContent = hideMoves && moves.length
+    notice.textContent = hideMoves && rows.some((r) => r.hasAttribute('data-krr-deplacement'))
       ? 'Rien d\'autre que des changements de pièces sur cette page.'
       : 'Aucun évènement de cette page ne vous concerne.';
     notice.hidden = false;
   }
+
+  // ─── Export JSON ───────────────────────────────────────────────────────────────────────────────
+
+  // Export JSON de tout le rapport, lignes masquées comprises. Un arrêt avant la fin (réseau,
+  // session expirée…) garde les pages déjà lues, et le bouton dit « Incomplet ».
+  async function exportReport(btn) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const { entries, pages, missing } = await readAllPages((text) => exportShow(btn, 'spinner fa-spin', text));
+      if (missing && !entries.length) throw new Error(missing);
+      const now = isoLocal(new Date());
+      const data = { format: EXPORT_FORMAT, exporte: now, personnage: myName, complet: !missing, pages, entrees: entries };
+      download(JSON.stringify(data, null, 2), 'rapport-kraland-' + now.slice(0, 10) + '.json');
+      if (missing) exportIncomplete(btn, missing);
+      else exportIdle(btn);
+    } catch (err) {
+      console.warn('Rapport épuré : export impossible', err);
+      exportShow(btn, 'exclamation-triangle', 'Échec');
+      btn.title = 'Export impossible : ' + err.message;
+      setTimeout(() => exportIdle(btn), 4000);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // Bouton d'export : une icône seule, pour que la barre tienne sur une ligne
+  function exportIdle(btn) {
+    exportShow(btn, 'file-download', '');
+    btn.title = 'Exporter tout le rapport en JSON (toutes les pages, filtres ignorés)';
+    btn.setAttribute('aria-label', 'Exporter le rapport en JSON');
+  }
+
+  // Reste affiché jusqu'au prochain export : le fichier, lui, a l'air normal
+  function exportIncomplete(btn, why) {
+    exportShow(btn, 'exclamation-triangle', 'Incomplet');
+    btn.title = 'Export incomplet (' + why + '). Le fichier contient les pages lues avant. Cliquer pour recommencer.';
+    btn.setAttribute('aria-label', btn.title);
+  }
+
+  function exportShow(btn, icon, text) {
+    btn.replaceChildren(faIcon(icon), text ? ' ' + text : '');
+  }
+
+  // Lit le rapport page par page : celle qui est affichée sur place, les autres une à une, avec une
+  // pause entre deux. Fin : page vide, introuvable, ou identique à la précédente (le site renvoie la dernière).
+  // - pages : ce que chaque page a donné, et pourquoi la lecture s'est arrêtée ;
+  // - missing : pourquoi il manque des pages, ou null si tout a été lu.
+  async function readAllPages(progress) {
+    const paging = reportPaging();
+    const entries = [];
+    const pages = [];
+    if (!paging) {
+      const { lines, info } = displayedPage(1);
+      return { entries: lines, pages: [info], missing: null };
+    }
+    let previous = '';
+    let onScreen = '';
+    let requests = 0;
+    for (let n = 1; n <= MAX_PAGES; n++) {
+      const displayed = n === paging.current;
+      if (!displayed) {
+        progress(n + (n <= paging.last ? '/' + paging.last : ''));
+        if (requests++) await new Promise((r) => setTimeout(r, PAGE_DELAY));
+      }
+      const { lines, info, problem } = displayed ? displayedPage(n) : await fetchedPage(n, paging.url(n));
+      pages.push(info);
+      // Une ligne de JSON par entrée, pour comparer les pages entre elles
+      const content = '\n' + lines.map((line) => JSON.stringify(line) + '\n').join('');
+      if (problem || !lines.length || content === previous) {
+        info.fin = problem || (lines.length ? 'identique à la précédente' : 'aucune ligne');
+        // Une page manquante avant la page affichée, ou avant la dernière page connue, n'est pas la fin.
+        // La dernière connue ne compte pas : le lien « suivant » peut mener juste après la fin.
+        const tooEarly = n < paging.current || (!lines.length && n < paging.last);
+        return { entries, pages, missing: problem || tooEarly ? 'page ' + n + ' : ' + info.fin : null };
+      }
+      previous = content;
+      if (displayed) onScreen = content;
+      // Défilement infini : la page affichée contient déjà les suivantes
+      if (displayed || !onScreen.includes(content)) entries.push(...lines);
+    }
+    return { entries, pages, missing: 'arrêt après ' + MAX_PAGES + ' pages' };
+  }
+
+  function displayedPage(n) {
+    // Copie dans un document sans fenêtre : les images des lignes n'y sont pas chargées
+    const inert = document.implementation.createHTMLDocument('');
+    const lines = tableRows(document).filter(isEventRow).map((row) => entryOf(inert.importNode(row, true)));
+    return { lines, info: { page: n, adresse: location.pathname, lignes: lines.length }, problem: null };
+  }
+
+  // problem : pourquoi la page n'a pas pu être lue, ou null
+  async function fetchedPage(n, path) {
+    const info = { page: n, adresse: path, lignes: 0 };
+    const failed = (problem) => ({ lines: [], info, problem });
+    try {
+      // Adresse complète : la page a une balise <base>, qui peut désigner un autre hôte
+      const res = await fetch(new URL(path, location.origin), { credentials: 'same-origin' });
+      info.adresse = new URL(res.url || path, location.origin).pathname;
+      info.statut = res.status;
+      if (res.status === 404) return failed(null);
+      if (!res.ok) return failed('HTTP ' + res.status);
+      const html = new TextDecoder(document.characterSet).decode(await res.arrayBuffer());
+      // Les lignes restent dans le document lu, qui ne charge pas d'images
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const mine = selectedCharacter(document);
+      const theirs = selectedCharacter(doc);
+      if (mine && theirs && mine !== theirs) return failed('rapport d\'un autre personnage');
+      const rows = tableRows(doc);
+      const lines = rows.filter(isEventRow).map(entryOf);
+      info.lignes = lines.length;
+      if (lines.length) return { lines, info, problem: null };
+      // Page sans ligne : de quoi savoir si c'est la fin, ou une autre page (connexion…)
+      info.titre = doc.title.trim();
+      info.tableaux = doc.querySelectorAll('table.table-condensed').length;
+      info.rangees = rows.length;
+      return failed(info.tableaux || findTabs(doc) ? null : 'ce n\'est pas une page du rapport (session expirée ?)');
+    } catch (err) {
+      return failed(err.message);
+    }
+  }
+
+  // Pages du rapport : /report (ou /report/<personnage>) puis /report/<personnage>/2, /3…
+  // Le personnage vient de l'adresse, des liens de pagination, ou du menu des personnages.
+  function reportPaging() {
+    const here = location.pathname.match(PAGE_RE);
+    const links = [...document.querySelectorAll('a[href]')].map((a) => a.pathname.match(PAGE_RE)).filter((m) => m && m[2]);
+    // Parmi les liens numérotés, la pagination est celle qui revient le plus souvent
+    const counts = new Map();
+    links.forEach((m) => counts.set(m[1], (counts.get(m[1]) || 0) + 1));
+    const frequent = [...counts].sort((a, b) => b[1] - a[1])[0];
+    let base = (here && here[1]) || (frequent && frequent[0]);
+    if (!base) {
+      const select = document.querySelector('select[name="top"]');
+      if (select && /\D/.test(select.value)) base = '/report/' + select.value;
+    }
+    if (!base) return null;
+    const current = here && here[2] ? +here[2] : 1;
+    // Adresse d'une page : celle du lien de pagination s'il y en a un, sinon base pour la 1, base/n ensuite.
+    // Jamais /report seul : ce serait le personnage par défaut, pas forcément celui qu'on lit.
+    // Le nombre de pages ne sert qu'à la progression : la fin reste la page vide.
+    const byNumber = new Map(links.filter((m) => m[1] === base).map((m) => [+m[2], m[0]]));
+    const url = (n) => byNumber.get(n) || (n === 1 ? base : base + '/' + n);
+    return { base, current, url, last: byNumber.size ? Math.max(current, ...byNumber.keys()) : 0 };
+  }
+
+  // Personnage choisi par le site dans le menu, même si on en a sélectionné un autre depuis
+  function selectedCharacter(doc) {
+    const option = doc.querySelector('select[name="top"] option[selected]');
+    return option ? option.value : null;
+  }
+
+  // Copie d'une ligne : même découpage action / Texte / Détails qu'à l'affichage
+  function entryOf(row) {
+    const cell = lastCell(row);
+    // Un trajet fusionné redevient sa ligne d'origine
+    cell.classList.remove('krr-trajet');
+    if (row.dataset.krr !== '1') enhanceSafely(cell);
+    const icon = actionIcon(cell);
+    const moi = concernsMe(cell) !== '0';
+    const jet = rollOf(row, cell);
+    const action = actionOnly(cell);
+    const text = cell.querySelector(':scope > .krr-text');
+    const details = cell.querySelector(':scope > .krr-details');
+    // Les listes de noms reprennent leur place dans l'action, à la place de « (10 noms) »
+    const names = details ? [...details.querySelectorAll(':scope > .krr-liste')] : [];
+    action.querySelectorAll('.krr-compte').forEach((count, i) => {
+      if (names[i]) count.replaceWith(...names[i].childNodes);
+    });
+    names.forEach((n) => n.remove());
+    return {
+      date: isoLocal(dateOf(row).when),
+      type: icon ? icon[1] : null,
+      action: squish(plainText(action)),
+      texte: (text && plainText(text)) || null,
+      details: details ? detailLines(details) : [],
+      jet,
+      moi,
+    };
+  }
+
+  // Une ligne par effet, par bloc de statistiques ou par liste de noms
+  function detailLines(panel) {
+    return [...panel.children]
+      .flatMap((n) => (n.matches('ul, ol') ? [...n.children].filter((li) => li.tagName === 'LI') : [n]))
+      .map((n) => squish(plainText(n)))
+      .filter(Boolean);
+  }
+
+  // Texte avec ses retours à la ligne (innerText ne marche pas hors de la page)
+  function plainText(node) {
+    let out = '';
+    const walk = (n) => {
+      if (n.nodeType === Node.TEXT_NODE) { out += n.data; return; }
+      if (n.nodeType !== Node.ELEMENT_NODE) return;
+      if (n.tagName === 'BR') { out += '\n'; return; }
+      if (n.tagName === 'IMG') { out += n.alt || ''; return; }
+      const block = BLOCKS.has(n.tagName);
+      if (block) out += '\n';
+      n.childNodes.forEach(walk);
+      if (block) out += '\n';
+    };
+    walk(node);
+    return out.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  // Heure locale : « 2026-12-10T17:12 »
+  function isoLocal(d) {
+    const pad = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function download(text, name) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  // ─── Étiquette « Employé » ─────────────────────────────────────────────────────────────────────
+
+  // Étiquette « Employé » à la place de l'étoile, y compris quand les groupes se rechargent
+  function startStars() {
+    addStyle(STAR_CSS);
+    scanStars(document);
+    new MutationObserver((mutations) => {
+      for (const mu of mutations) {
+        if (mu.type === 'childList') {
+          mu.addedNodes.forEach((n) => n.nodeType === Node.ELEMENT_NODE && scanStars(n));
+        } else if (mu.target.classList.contains('krr-masque')) {
+          // Étoile déjà remplacée dont l'image change : on suit, même si ce n'est plus une étoile
+          replaceStar(mu.target);
+        } else if (mu.attributeName === 'src' || mu.target.matches('a.ds_game, .ki-cg-card')) {
+          // Image posée ou carte nommée après coup
+          scanStars(mu.target);
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'class'] });
+  }
+
+  function scanStars(root) {
+    if (root.matches && root.matches(STARS)) replaceStar(root);
+    root.querySelectorAll(STARS).forEach(replaceStar);
+  }
+
+  // L'étoile est masquée, pas supprimée ; l'étiquette prend sa place, à la taille du bouton PNJ.
+  // On ne touche aux classes que si elles changent : même sans changement, classList.add
+  // réécrit l'attribut, ce qui relancerait l'observateur sans fin.
+  function replaceStar(img) {
+    const m = img.src.match(STAR_RE);
+    let label = img.parentElement.querySelector(':scope > .krr-employe');
+    if (!m) {
+      if (img.classList.contains('krr-masque')) img.classList.remove('krr-masque');
+      if (label) label.remove();
+      return;
+    }
+    const color = STAR_COLORS[m[1]];
+    if (!label) {
+      label = el('span', 'krr-employe btn btn-xs xmini ' + color);
+      label.textContent = 'Employé';
+      img.after(label);
+    } else if (!label.classList.contains(color)) {
+      label.classList.remove(...Object.values(STAR_COLORS));
+      label.classList.add(color);
+    }
+    if (!img.classList.contains('krr-masque')) img.classList.add('krr-masque');
+  }
+
+  // ─── Réglages mémorisés ────────────────────────────────────────────────────────────────────────
 
   function loadFlag(key) {
     try { return localStorage.getItem(key) === '1'; } catch (_) { return false; }
@@ -1614,10 +1278,6 @@
 
   function saveFlag(key, on) {
     try { localStorage.setItem(key, on ? '1' : '0'); } catch (_) {} // stockage bloqué : tant pis
-  }
-
-  function escapeRegExp(text) {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
   function loadDefaults() {
@@ -1633,10 +1293,15 @@
 
   // On relit le stockage pour ne pas écraser le réglage changé dans un autre onglet
   function saveDefault(kind, value) {
-    const saved = loadDefaults();
-    saved[kind] = value;
-    saved.effects = saved.details; // pour un onglet resté en 1.1
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(saved)); } catch (_) {}
+    const saved = { ...loadDefaults(), [kind]: value };
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(saved)); } catch (_) {} // stockage bloqué : tant pis
+  }
+
+  // ─── Outils ────────────────────────────────────────────────────────────────────────────────────
+
+  // Espaces et retours à la ligne ramenés à un seul espace
+  function squish(text) {
+    return text.replace(/\s+/g, ' ').trim();
   }
 
   function el(tag, className) {
@@ -1645,10 +1310,32 @@
     return node;
   }
 
+  // Bouton aux classes Bootstrap du site
+  function button(className, size) {
+    const btn = el('button', className + ' btn btn-default ' + size);
+    btn.type = 'button';
+    return btn;
+  }
+
   function faIcon(name) {
     const icon = el('i', 'fa fa-' + name);
     icon.setAttribute('aria-hidden', 'true');
     return icon;
+  }
+
+  function addStyle(css) {
+    const style = document.createElement('style');
+    style.textContent = css;
+    document.head.appendChild(style);
+  }
+
+  function siteStylesButtons() {
+    const probe = el('span', 'btn btn-default btn-xs');
+    probe.style.visibility = 'hidden'; // pas de position: absolute, ça forcerait display: block
+    document.body.appendChild(probe);
+    const styled = getComputedStyle(probe).display === 'inline-block';
+    probe.remove();
+    return styled;
   }
 
   function hasContent(node) {
@@ -1679,88 +1366,473 @@
     return rangeBetween(point.node, point.offset, point.node, point.offset);
   }
 
+  // Texte de la cellule (hors citations) et moyen de retrouver le nœud à une position donnée
+  function textIndex(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (isInside(n.parentElement, 'blockquote, script, style', root)
+        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    const nodes = [];
+    let text = '';
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      nodes.push({ node: n, start: text.length });
+      text += n.data;
+    }
+    const pointAt = (idx) => {
+      const hit = nodes.find((n) => idx >= n.start && idx < n.start + n.node.data.length);
+      return hit ? { node: hit.node, offset: idx - hit.start } : null;
+    };
+    return { text, pointAt };
+  }
+
+  // Enlève espaces, <br> et balises vides au début ou à la fin
+  function trimEdge(root, side) {
+    const start = side === 'start';
+    let node = start ? root.firstChild : root.lastChild;
+    while (node) {
+      const next = start ? node.nextSibling : node.previousSibling;
+      if (node.nodeType === Node.TEXT_NODE) {
+        if (node.data.trim()) {
+          node.data = start ? node.data.replace(/^\s+/, '') : node.data.replace(/\s+$/, '');
+          return;
+        }
+        node.remove();
+      } else if (node.nodeName === 'BR') {
+        node.remove();
+      } else if (node.nodeType === Node.ELEMENT_NODE && WRAPPERS.has(node.nodeName) && !node.className) {
+        trimEdge(node, side);
+        if (node.firstChild) return;
+        node.remove();
+      } else if (node.nodeType === Node.COMMENT_NODE) {
+        node.remove();
+      } else {
+        return;
+      }
+      node = next;
+    }
+  }
+
+  // ─── Règles des icônes ─────────────────────────────────────────────────────────────────────────
+
+  // Certaines icônes dépendent de l'objet cité dans la suite de la phrase : boisson, transport, jouet…
+  // Chaque liste va de l'icône aux mots qui la désignent.
+
+  // Icône du mot de la liste qui apparaît le premier dans le texte
+  const firstOf = (list, text) => {
+    let best = null;
+    for (const [icon, re] of list) {
+      const m = re.exec(text);
+      if (m && (!best || m.index < best.at)) best = { at: m.index, icon };
+    }
+    return best && best.icon;
+  };
+  // Jusqu'à la fin de la phrase
+  const sentence = (text) => text.split(/[.!?]/)[0];
+
+  // Boisson : l'icône suit la boisson nommée après « bu », une bouteille pour les autres
+  const DRINKS = [
+    ['verre', word('jus\\s+de\\s+fruits?|liqueurs?\\s+de\\s+bananes?')],
+    ['mug-hot', word('cafés?')],
+    ['sachet-the', word('thés?')],
+    ['beer', word('bières?|pourprovilloises?')],
+    ['wine-glass-alt', word('vins?|pikrons?')],
+    ['tonneau', word('rhums?')],
+  ];
+  const DRINK_NAMES = 'jus|liqueurs?|cafés?|thés?|bières?|vins?|pikrons?|rhums?';
+  const drinkIcon = (text) => firstOf(DRINKS, sentence(text)) || 'bouteille';
+  // Voyage : selon le transport cité ; sans transport, ce n'est pas un voyage du jeu
+  const TRANSPORTS = [
+    ['train', word('trains?|gares?')],
+    ['ship', word('bateaux?|navires?|ports?')],
+    ['plane', word('avions?|aéroports?')],
+  ];
+  const travelIcon = (text) => firstOf(TRANSPORTS, sentence(text));
+  // Extraction : une pousse pour les récoltes de la ferme, une bûche pour le bois, un baril pour le pétrole, la pioche sinon
+  const RESOURCES = [
+    ['pousse', word('légumes?|fruits?|céréales?|fleurs?|plantes?')],
+    ['buche', word('bois')],
+    ['baril', word('pétroles?|barils?')],
+  ];
+  const extractIcon = (text) => firstOf(RESOURCES, sentence(text)) || 'pioche';
+  // Lancer de dé : la face du résultat, un dé vu de biais si on ne le trouve pas
+  const DICE_FACES = ['one', 'two', 'three', 'four', 'five', 'six'];
+  const diceIcon = (text) => {
+    const m = /résultat\s+est\s+(\d+)/iu.exec(text);
+    const n = m ? Number(m[1]) : 0;
+    return n >= 1 && n <= 6 ? 'dice-' + DICE_FACES[n - 1] : 'dice-d6';
+  };
+  // Jouer : l'icône suit l'objet (instrument, peluche, cartes…), un cheval à bascule pour les autres jouets
+  const TOYS = [
+    ['guitar', word('guitares?|ukulélés?|ukuleles?')],
+    ['tambour', word('tambours?')],
+    ['music', word('harmonicas?|ocarinas?')],
+    ['cartes', word('cartes?')],
+    ['nounours', word('peluches?|bouby')],
+    ['jambes', word('lexpagettes?')],
+    ['car-side', word('voitures?')],
+    ['horse', word('poneys?')],
+    ['canard', word('canards?')],
+    ['snowflake', word('boules?\\s+à\\s+neige')],
+    ['cube', word('cubes?')],
+    ['bille', word('billes?')],
+    ['bucher', word('bûchers?')],
+  ];
+  const playIcon = (text) => firstOf(TOYS, sentence(text)) || 'cheval-bascule';
+
+  // « Vous êtes à présent recherché(e) par la police… » passe avant tout le reste
+  const WANTED_RE = word('(êtes|est)\\s+(à\\s+présent|désormais|maintenant)\\s+recherchée?s?');
+  const WANTED_ICON = ['gyrophare', 'Recherché par la police'];
+  // Ligne « A → B » d'un bâtiment à l'autre : la route, comme un déplacement
+  const TRIP_ICON = ['route', 'Trajet'];
+
+  // [icône (ou fonction qui la choisit d'après la suite du texte), nom, mots-clés]
+  // Icône : Font Awesome (déjà chargé par le site) ou SVG_ICONS plus bas.
+  // C'est le premier mot-clé trouvé dans l'action qui compte :
+  // "Vous avez dormi. ... vous percevez ces mots" -> dormir. À égalité, la première règle gagne.
+  const ICON_RULES = [
+    // Chute d'enclume au Valégro : la règle part du début de la phrase, pour passer
+    // devant « blessé » (combat) quand les deux mots sont dans la même phrase.
+    ['weight-hanging', 'Chute d\'enclume', word('\\p{L}[^.!?]*?enclumes?')],
+    ['map-signs', 'Ville ou province', word('(êtes|est)\\s+(entré|sorti)e?s?\\s+(dans\\s+la|de\\s+la)\\s+(ville|province)')],
+    ['building', 'Bâtiment', word('(êtes|est)\\s+(entré|sorti)e?s?\\s+(dans\\s+le|du)\\s+bâtiment')],
+    ['door-open', 'Changement de pièce', word('(êtes|est)\\s+(entré|sorti|allé)e?s?')],
+    ['comment', 'Parole', word('dit|chuchoté|chuchote|chuchoter|parlé|murmuré|murmurer|répond|répondu|demandé|bavardé|parlementé')],
+    ['broadcast-tower', 'Rumeur', word('rumeurs?')],
+    ['hand-paper', 'Salut', word('salue|saluez|salué|saluée|saluer')],
+    ['reverence', 'Révérence', word('inclinée?s?|incliner|révérences?')],
+    ['handshake', 'Poignée de main', word('serré\\s+la\\s+main')],
+    ['levres', 'Bisou', word('bisous?')],
+    ['dice-d20', 'Action roleplay', word('roleplay')],
+    ['chopes', 'Tournée', word('payé\\s+(une|sa)\\s+tournée|tournée')],
+    ['raisin', 'Débauche', word('débauche')],
+    ['glass-cheers', 'Fête', word('fêtes?')],
+    // « Une ambiance hostile règne dans la chambre… » : statut de la pièce
+    ['angry', 'Ambiance hostile', word('ambiance\\s+hostile')],
+    // « convaincu Zoé de vous payer 1 Repas », « de lui payer 1 Vin » : ce qui est consommé, pas l'argent
+    [drinkIcon, 'Boisson', word('(payer|dégusté)(?=\\s+\\d+\\s+(' + DRINK_NAMES + ')(?!\\p{L}))')],
+    ['utensils', 'Repas', word('mangé|dégusté|repas|nourrissant|payer(?=\\s+\\d+\\s+repas)')],
+    ['bed', 'Sommeil', word('dormi')],
+    ['theater-masks', 'Spectacle', word('spectacle|diverti|divertie')],
+    [playIcon, 'Jeu', word('jouée?s?(?=\\s+avec\\s)')],
+    ['search', 'Fouille', word('fouillé')],
+    // « fureté à travers les rayons couverts de livres » : recherche en bibliothèque
+    ['book-open', 'Recherche dans les rayons', word('furetée?s?|fureter')],
+    ['eye', 'Espionnage', word('épié|épier|espionné|espionnée|espionner|surveillé|surveillée|surveiller')],
+    ['eye-slash', 'Se cacher', word('caché|cachée|cachés|cacher|cachette')],
+    // Fausse piste semée à l'auberge : brouiller la prochaine localisation, c'est encore se cacher
+    ['eye-slash', 'Fausse piste', word('semée?s?(?=\\s+(une|des|de)\\s+fausses?\\s+pistes?)|fausses?\\s+pistes?')],
+    ['mask', 'Vol', word('volé|volée|volés|voler|dérobé|dérobée')],
+    // « Vous avez détourné de l'argent de votre budget » : les règles en font un vol
+    ['mask', 'Détournement', word('(détournée?s?|détourner)(?=\\s+(\\d+|de\\s+l[\'’]argent|des\\s+fonds))|détournements?\\s+de\\s+fonds')],
+    ['trophy', 'Combat gagné', word('gagné\\s+le\\s+combat')],
+    // Frapper à la porte d'un bâtiment n'est pas un coup de poing
+    ['porte-coups', 'Frapper à la porte', word('frapp\\p{L}*(?=\\s+à\\s+la\\s+porte(?!\\p{L}))')],
+    ['fist-raised', 'Combat', word('attaqué|attaque|frappé|blessé|tué|combat|bagarre')],
+    ['skull', 'Assassinat', word('assassiné|assassinée|assassiner|assassinat')],
+    ['link', 'Capture', word('ligoté|ligotée|capturé|capturée')],
+    ['unlink', 'Se délier', word('déliée?s?|délier')],
+    ['running', 'Fuite', word('fui|fuir|enfui|enfuie')],
+    ['medkit', 'Soins', word('soigné|soignée|soigner|soignant|soins|diagnostiqu\\p{L}*|dispensaires?')],
+    // Seulement « rendu à la police » : « Vous vous êtes rendu à… » peut vouloir dire y aller
+    ['menottes', 'Reddition', word('rendue?s?\\s+(à\\s+la\\s+police|à\\s+la\\s+milice|aux\\s+(policiers|miliciens))')],
+    ['peau', 'Dépeçage', word('dépecée?s?|dépecer|dépeçages?')],
+    // Ordre « Arracher Arbre/Fleurs/Route », et planter un arbre
+    ['souche-hache', 'Arracher ou planter', word('(arrach\\p{L}*|plant\\p{L}*)(?=\\s+(une?|des|la|le|les|\\d+)\\s+(arbres?|fleurs?|routes?)(?!\\p{L}))')],
+    ['user-shield', 'Police', word('police|policiers?|policières?|milice|miliciens?|prison|emprisonnée?s?')],
+    // Ordre Localisation à l'auberge : « Un ivrogne vous répond « … » », ou personne ne sait rien
+    ['search-location', 'Localisation', word('(un|une)(?=(\\s+\\p{L}+){1,3}\\s+vous\\s+répond[\\s.:]*$)'
+      + '|personne(?=\\s+ne\\s+semble\\s+avoir\\s+des\\s+renseignements)')],
+    ['hand-holding', 'Objet montré', word('montrée?s?|montrer')],
+    // Ordre Lapider : passe avant la vindicte quand la phrase parle des deux
+    ['caillou', 'Lapidation', word('désignée?s?(?=\\s[^.!?]*lapid)|lapid\\p{L}*'
+      + '|lancée?s?(?=\\s+(un|une|des|\\d+)\\s+(cailloux?|pierres?)(?!\\p{L}))')],
+    // Ordre Vindicte : « désigné … à la vindicte populaire »
+    ['vindicte', 'Vindicte populaire', word('désignée?s?(?=\\s[^.!?]*vindicte)|vindicte')],
+    // Pouvoir utilisé (Téléportation...) : même baguette que les sorts
+    // « a dressé votre horoscope », « a tenté de dresser votre horoscope, mais sans succès »
+    ['boule-cristal', 'Horoscope', word('horoscopes?')],
+    ['magic', 'Pouvoir', word('utilisée?s?(?=\\s+(le|un|son|votre)\\s+pouvoir)|téléport\\p{L}*')],
+    ['magic', 'Sort', word('(le|un|du|des|ce|ces|votre|vos|son|ses)\\s+sorts?|sortilèges?|ensorcelée?s?|envoûtée?s?')],
+    ['praying-hands', 'Prière', word('prié|prier|prière|prêché')],
+    // « convertir au culte de… », « entamé une discussion théologique »
+    ['praying-hands', 'Religion', word('convertir\\s+au\\s+culte|discussions?\\s+théologiques?')],
+    ['heart', 'Séduction', word('séduit|séduite|séduire|charmé|charmée|charmer')],
+    // Réussi ou non : « entarté », « entarter », « entartage »
+    ['tarte', 'Tarte', word('entart\\p{L}*|tartes?')],
+    // Don au stock d'un bâtiment : « donné 10 Briques (… impôts sur le don) »
+    ['dolly', 'Don au stock', word('donnée?s?(?=\\s[^()]*\\([^)]*impôts?\\s+sur\\s+le\\s+don)')],
+    // « pris 1 Verre (le magasin paie 38 Co d'impôts sur la vente) »
+    ['dolly', 'Pris au stock', word('prise?s?(?=\\s+\\d+\\s[^()]*\\(le\\s+magasin)')],
+    ['gift', 'Don', word('donné\\s+\\d+')],
+    // « Le Père Noël est passé ! Vous découvrez un paquet cadeau… »
+    ['gift', 'Cadeau', word('paquets?\\s+cadeaux?|père\\s+noël')],
+    ['upload', 'Ramassage', word('ramassé|ramasser')],
+    ['download', 'Dépôt', word('déposé|déposer')],
+    // « pêché 2 Poissons », « réussi à pêcher 4 Poissons », « partie de pêche »
+    ['fish', 'Pêche', word('pêchée?s?|pêcher|pêche')],
+    ['crosshairs', 'Chasse', word('chassé|chasse')],
+    ['compass', 'Exploration', word('exploré|explorer|exploration')],
+    ['route', 'Déplacement', word('déplacé|déplacée|déplacés')],
+    // « entraîné en Baratin », mais pas « entraîné dans la débauche »
+    ['dumbbell', 'Entraînement', word('entraînement|entraînée?s?\\s+en|vous\\s+entraîner')],
+    ['sign-out-alt', 'Démission', word('démissionné|démissionnée|démission')],
+    // Renvoyer un employé, ou relâcher un animal du groupe (« relâché 1 … qui est désormais sauvage »)
+    ['user-minus', 'Renvoi', word('renvoyé|renvoyée|relâchée?s?(?=\\s+\\d+\\s)')],
+    // Potion bue : avant la boisson et l'achat, qui partent du même verbe (un achat de potion garde le panier)
+    ['fiole', 'Potion', word('(bue?s?|boire|consommée?s?|avalée?s?)\\s[^.!?]*?(potions?|élixirs?|philtres?)')],
+    [drinkIcon, 'Boisson', word('bue?s?|boire')],
+    // Prérogatives des postes officiels. Seule la naturalisation a été vue dans un rapport :
+    // pour les autres, on ne retient que des mots propres à l'ordre (pas « prime », « verser » ou « prélever »).
+    // Placées avant l'achat, l'argent et la modification : « modifié le taux d'imposition »,
+    // « versé une subvention » ou « payé une amende » ont leur propre icône.
+    ['id-card', 'Citoyenneté', word('naturalis\\p{L}*|(acceptée?s?|refusée?s?)(?=\\s[^.!?]*\\sau\\s+sein\\s+d)')],
+    // « appliquer une prime de 0 Co à l'immigration » : même carte que la citoyenneté
+    ['id-card', 'Immigration', word('immigrations?')],
+    ['balance-scale', 'Justice', word('payée?s?(?=\\s[^.!?]*\\samendes?(?!\\p{L}))|amendes?|condamnée?s?|condamner|condamnations?'
+      + '|portée?s?(?=\\s+plaintes?(?!\\p{L}))|plaintes?'
+      + '|torturée?s?|torturer|tortures?|innocentée?s?|innocenter|tribunal|tribunaux|peines?\\s+politiques?|remises?\\s+de\\s+peine')],
+    ['sac-pourcent', 'Impôts et taxes', word('modifiée?s?(?=\\s[^.!?]*\\s(taux|taxes?|impôts?|imposition)(?!\\p{L}))'
+      // Pas entre parenthèses : « (-2 Co d'impôts sur la vente) » accompagne n'importe quelle action
+      + '|(taxes?|impôts?|imposition|fiscale?s?|fiscaux)(?![^()]*\\))')],
+    ['money-bill-wave', 'Finances publiques', word('(modifiée?s?|versée?s?)(?=\\s[^.!?]*\\s(budgets?|subventions?)(?!\\p{L}))'
+      + '|subventions?|subventionnée?s?|subventionner|budgets?|redistributions?|dévaluations?|dévaluée?s?')],
+    ['flag', 'Diplomatie', word('versée?s?(?=\\s[^.!?]*\\stributs?(?!\\p{L}))|tributs?|ambassadeurs?|ambassadrices?|ambassades?|trêves?'
+      + '|sanctions\\s+économiques|accords?\\s+diplomatiques?|(proposée?|déclarée?)\\s+la\\s+(guerre|paix)')],
+    ['fighter-jet', 'Militaire', word('missiles?|commandos?|arme\\s+absolue|(défilés?|opérations?|instructions?)\\s+militaires?|bombardée?s?|bombardements?')],
+    ['medal', 'Décoration', word('médailles?|croix\\s+de\\s+guerre|décorée?s?|décorations?|récompenses?\\s+provinciales?|accordée?s?\\s+(la|une)\\s+récompenses?')],
+    // Ministère de l'Intérieur, dont « autorisé les duels » (aussi la chasse et nourrir les monstres)
+    ['shield-alt', 'Ordre public', word('couvre-feux?|perquisitions?|perquisitionnée?s?|perquisitionner|contraventions?|prohibition'
+      + '|brisée?\\s+la\\s+grève|rétabli\\s+l[\'’]ordre'
+      + '|(autorisée?s?|interdite?s?)(?=\\s[^.!?:]*?(duels?|chasse|nourrir)(?!\\p{L}))')],
+    ['vote-yea', 'Élections', word('élections?|électorale?s?|scrutins?|sécessions?|successeurs?')],
+    ['bullhorn', 'Propagande', word('propagande|émissions?\\s+de\\s+propagande')],
+    ['newspaper', 'Page d\'accueil', word('pages?\\s+d[\'’]accueil')],
+    // « décrété ce jour deuil national »
+    ['ribbon', 'Deuil national', word('deuils?')],
+    // « organisé au cimetière une cérémonie d'hommage à … »
+    ['pierre-tombale', 'Hommage', word('hommages?|cimetières?')],
+    // Implant posé à l'hôpital (« consommé 1 Implant - Baratin »), avant l'achat qui part du même verbe.
+    ['puce', 'Implant', word('(consommée?s?|achetée?s?)(?=\\s+(une?|\\d+)\\s+implants?(?!\\p{L}))|greff\\p{L}*')],
+    // Billet acheté (« acheté 1 Voyage en Train… ») : l'icône du transport, avant l'achat
+    [travelIcon, 'Voyage', word('(achetée?s?|consommée?s?)(?=\\s+(une?|\\d+)\\s+voyages?(?!\\p{L}))')],
+    // Billet de musée : on vient voir les œuvres, avant l'achat qui part du même verbe
+    ['palette', 'Musée', word('consommée?s?(?=\\s+(une?|\\d+)\\s+billets?\\s+de\\s+musées?(?!\\p{L}))')],
+    // Stage d'université : produit par celui qui enseigne, consommé par celui qui apprend.
+    // Avant la production et l'achat, qui partent des mêmes verbes.
+    ['chalkboard-teacher', 'Stage produit', word('produite?s?(?=\\s+(une?|\\d+)\\s+stages?(?!\\p{L}))')],
+    ['graduation-cap', 'Stage suivi', word('consommée?s?(?=\\s+(une?|\\d+)\\s+stages?(?!\\p{L}))')],
+    // Nuit à l'auberge : « Vous avez consommé 1 Chambre au prix de… », avant l'achat qui part du même verbe
+    ['concierge-bell', 'Chambre', word('(consommée?s?|louée?s?)(?=\\s+(une|\\d+)\\s+chambres?(?!\\p{L}))')],
+    // Billet de loterie acheté, avant l'achat qui part du même verbe ; le gain plus bas
+    ['loterie', 'Loterie', word('(achetée?s?|consommée?s?)(?=\\s+(une?|\\d+)\\s+(billets?|tickets?)\\s+de\\s+loteries?(?!\\p{L}))')],
+    ['shopping-basket', 'Achat', word('acheté|consommé')],
+    ['loterie', 'Loterie', word('loteries?')],
+    // Pas « vente » : les achats finissent par « impôts sur la vente »
+    ['cash-register', 'Vente', word('(re)?vendue?s?')],
+    // « extrait 2 Ors » : pioche ; « extrait 2 Ors que vous avez converti en 160 Co » : pièces
+    [extractIcon, 'Extraction', word('extraite?s?(?=\\s+\\d+)(?![^.!?]*convertie?s?(?!\\p{L}))')],
+    // « élevé 1 Mouton (et payé 5 Co d'impôts) » : la patte, pas les pièces du « payé »
+    ['paw', 'Élevage', word('élevée?s?(?=\\s+\\d+\\s)')],
+    ['coins', 'Conversion', word('convertie?s?(?=\\s([^.!?]*\\s)?en\\s+\\d)')],
+    ['coins', 'Argent', word('versé|payé|prélevé(?=\\s+\\d+\\s)')],
+    ['user-plus', 'Engagement', word('engagé')],
+    // « Vous avez recouru à Femme de chambre » : les employés PNJ, et les services d'un Artiste
+    ['personne-monte', 'Recours à un employé', word('recourue?s?(?=\\s+(à|aux)\\s)')],
+    ['hammer', 'Fabrication', word('fabriqué')],
+    ['palette', 'Œuvre', word('œuvre|oeuvre')],
+    // « Vous avez regardé le Tableau « … ». Cela vous remonte le moral. »
+    // ou « … Cela ne vous procure aucune joie supplémentaire. »
+    ['palette', 'Œuvre regardée', word('regardée?s?(?=\\s[^.!?]*[.!?]\\s*cela\\s+(ne\\s+)?vous\\s+(remonte|procure))')],
+    ['tools', 'Réparation', word('réparer|réparé')],
+    ['tags', 'Articles du bâtiment', word('modifié\\s+les\\s+articles|articles?')],
+    ['edit', 'Modification', word('modifié|modifiée|modifiés|modifier')],
+    ['vote-yea', 'Vote', word('voté')],
+    ['users', 'Adhésion populaire', word('adhésion\\s+populaire')],
+    // « a accepté votre candidature d'adhésion à l'organisation … », refus ou départ compris
+    ['sitemap', 'Organisation', word('candidatures?\\s+d[\'’]adhésion|organisations?')],
+    ['crown', 'Allégeance', word('allégeance')],
+    ['id-badge', 'Nomination', word('nommer|nommée?')],
+    ['champignon-atomique', 'Explosion nucléaire', word('explosions?\\s+nucléaires?|irradiée?s?|des\\s+radiations')],
+    ['house-damage', 'Catastrophe naturelle', word('tremblement\\s+de\\s+terre|secousses?\\s+sismiques?|séismes?|cyclone|déluge|pluie\\s+de\\s+pierres')],
+    ['fire', 'Incendie', word('incendies?')],
+    // « Votre Perception se développe. »
+    ['chart-line', 'Progression', word('se\\s+développ(e|ent)')],
+    ['appel-recu', 'Appel reçu', word('vous\\s+a\\s+téléphoné')],
+    ['appel-passe', 'Appel passé', word('téléphon\\p{L}*')],
+    ['star', 'Personnalisation', word('personnalisée?s?|personnaliser')],
+    ['etoile-barree', 'Dépersonnalisation', word('dépersonnalisée?s?|dépersonnaliser')],
+    [diceIcon, 'Lancer de dé', word('lancée?s?\\s+(un|une|des|deux|trois|\\d+)\\s+dés?')],
+    // Pièce verrouillée ou ouverte : « fermé le bureau », « ouvert la chambre »…
+    ['lock', 'Pièce fermée', word('fermé(?=\\s+(la\\s+(pièce|chambre)|le\\s+(bureau|commerce))(?!\\p{L}))')],
+    ['lock-open', 'Pièce ouverte', word('ouvert(?=\\s+(la\\s+(pièce|chambre)|le\\s+(bureau|commerce))(?!\\p{L}))')],
+    // « changé la serrure du bâtiment … Vous détenez désormais la seule clef »
+    ['key', 'Serrure changée', word('serrures?')],
+    ['box-open', 'Ouverture d\'un colis', word('ouvert(?=\\s+(\\d+|une?)\\s)')],
+    ['door-closed', 'Barricade', word('barricadée?s?|barricader')],
+    // Coffre-fort : l'ouvrir, le fermer, y mettre ou en retirer un objet
+    ['coffre-fort', 'Coffre-fort', word('(ouverte?s?|fermée?s?|mise?s?|retirée?s?|forcée?s?)(?=\\s[^.!?]*coffres?-forts?(?!\\p{L}))'
+      + '|coffres?-forts?')],
+    // Objet mis ou retiré : valise pour la valise, sac à dos pour le reste
+    ['suitcase', 'Valise', word('(mise?s?|retirée?s?)(?=\\s[^.!?]*\\s(dans|de)\\s+((votre|vos|son|sa|ses|un|une|le|la)\\s+)?'
+      + 'valises?(?!\\p{L}))')],
+    ['sac-a-dos', 'Sac', word('(mise?s?|retirée?s?)(?=\\s[^.!?]*\\s(dans|de)\\s+((votre|vos|son|sa|ses|un|une|le|la)\\s+)?'
+      + '(sacs?|colis|sacoches?|besaces?|malles?|caisses?)(?!\\p{L}))')],
+    ['epee', 'Arme', word('(sortie?|rangée?)(?=\\s[^.!?]*(fourreau|gaine))|dégainée?s?|rengainée?s?')],
+    ['screwdriver', 'Installation', word('installée?s?(?=\\s+(\\d+|une?|des)\\s)')],
+    // « retiré 1 Grille. » : on démonte ce qui était installé. Pas « retiré 200 Co de la Banque »
+    // ni « retiré 1 Livre de votre Sac » : rien après l'objet.
+    ['screwdriver', 'Retrait', word('retirée?s?(?=\\s+(\\d+|une?)\\s)(?![^.!?]*(\\s(de|du|des)\\s|\\sd[\'’]))')],
+    ['cogs', 'Production', word('produite?s?(?=\\s+(\\d+|une?|des)\\s)')],
+    // Chantier : « construit 5 Briques sans réclamer de salaire », employés compris
+    ['mur-briques', 'Construction', word('construite?s?(?=\\s+\\d+\\s)')],
+    // « donné de l'entrain au travail dans le bâtiment… », réussi ou non
+    ['tambour', 'Entrain au travail', word('(donnée?s?|donner)(?=\\s+de\\s+l[\'’]entrain)|entrain')],
+    // Ordre Recherche, réussi (« fait progresser la science de… ») ou non (« tenté d'aider la recherche »)
+    ['dna', 'Recherche', word('(tentée?s?\\s+d[\'’])?aider\\s+la\\s+recherche|(fait\\s+)?progresser\\s+la\\s+science')],
+    [travelIcon, 'Voyage', word('voyagée?s?|voyager')],
+    ['campground', 'Tente', word('dressée?\\s+(votre|sa|une|la|leur)\\s+tente')],
+    // Au passé pour soi, au présent pour les membres : « Hector Lune quitte le groupe de… (sur votre ordre) »
+    ['user-friends', 'Groupe', word('(rejoint|rejoignez|rejoignent|quitte|quittez|quittent|quitté|exclue?s?)\\s+(le|un|votre|son|leur|du)\\s+groupe')],
+    ['bullhorn', 'Déclaration', word('déclarations?')],
+    // Discours de soutien ou de critique, réussi ou « bafouillé »
+    ['bullhorn', 'Discours', word('discours')],
+    ['bague', 'Mariage', word('mariée?s?|marier|mariage|épousée?s?|épouser|divorcée?s?|divorcer|divorce')],
+    ['recycle', 'Recyclage', word('recyclée?s?|recycler|recyclage')],
+    ['drumstick-bite', 'Nourriture aux monstres', word('jetée?s?(?=\\s[^.!?]*aux?\\s+monstres?)')],
+  ].map(([icon, title, re]) => ({ icon, title, re: new RegExp(re, 'giu') })); // « g » : pour matchAll
+
+  // ─── Dessins SVG ───────────────────────────────────────────────────────────────────────────────
+
+  // Icônes absentes de Font Awesome 5.6.3, la version du site : SVG en ligne, à la couleur du texte.
+  // [viewBox, tracé, largeur et hauteur en em]. La plupart viennent de jeux d'icônes libres, quelques-unes
+  // sont dessinées pour ce script : origine et licence en fin de ligne ou juste au-dessus, détail dans le README.
+  // MASQUE est remplacé par un identifiant propre à chaque icône.
+  const SVG_ICONS = {
+    'levres': ['0 0 128 128', '<path d="M112.3 6.13C105.57 7.79 98.47 8 93.12 7.83c-16.89-.54-32.6-4.41-44.71 5.25c-9.53 7.61-6.72 22.35-9.54 25.17l-.03.03l-.03.03c-2.81 2.81-17.56 0-25.17 9.54C3.99 59.96 8.87 74.28 8.2 90.27c-.22 5.35-.66 14.47-2.32 21.19c-.99 4.01 1.54 7.06 5.15 5.07c12.98-7.16 21-22.75 27.04-36.6c2.29-5.24 5.9-5.75 10.76-7.93c5.2-2.34 9.35-3.72 14.65-9.02l.03-.03l.03-.03c5.3-5.3 6.69-9.45 9.02-14.65c2.18-4.86 2.69-8.47 7.93-10.76c13.85-6.04 29.44-14.06 36.6-27.04c2-3.61-.79-5.33-4.79-4.34m6.44 15.79c-.41-2.44-3.33-2.99-5.14-1.18c-8.71 8.69-16.34 17.24-21.87 28.77c-4.48 9.34-6.53 17.44-13.81 25.08c-8.6 9.03-20.57 14.29-29.95 18.69c-13.03 6.1-20.53 13.6-28.61 21.83c-1.89 1.92-1.15 4.99 1.47 5.18c6.37.45 16.52 1.13 28.27 1.72c18.28.92 36.49-2.1 53.12-17.66c17.37-16.25 17.37-32.69 18.01-50.44c.43-11.75-.53-26.23-1.49-31.99"/>', 0.9, 0.9], // Noto Emoji, Apache 2.0
+    'reverence': ['18 12 88 88', '<g fill="none" stroke-linecap="round" stroke-linejoin="round"><mask id="MASQUE" maskUnits="userSpaceOnUse"><rect x="0" y="0" width="120" height="120" fill="#fff"/><path d="M56.5 39L45 64" stroke="#000" stroke-width="22"/></mask><path d="M38 92L31 56Q27 35 47 29L63 24" stroke="currentColor" stroke-width="18" mask="url(#MASQUE)"/><path d="M61 29L48 57" stroke="currentColor" stroke-width="12"/><circle cx="84" cy="33" r="13" fill="currentColor"/></g>'], // dessin original
+    'chopes': ['-565 -62 1129 582', '<g><g transform="translate(-98.4 0) scale(-1 1) rotate(-18 0 480)"><path d="M368 96h-48V56c0-13.255-10.745-24-24-24H24C10.745 32 0 42.745 0 56v400c0 13.255 10.745 24 24 24h272c13.255 0 24-10.745 24-24v-42.11l80.606-35.977C429.396 365.063 448 336.388 448 304.86V176c0-44.112-35.888-80-80-80zm16 208.86a16.018 16.018 0 0 1-9.479 14.611L320 343.805V160h48c8.822 0 16 7.178 16 16v128.86zM208 384c-8.836 0-16-7.164-16-16V144c0-8.836 7.164-16 16-16s16 7.164 16 16v224c0 8.836-7.164 16-16 16zm-96 0c-8.836 0-16-7.164-16-16V144c0-8.836 7.164-16 16-16s16 7.164 16 16v224c0 8.836-7.164 16-16 16z"/></g><g transform="translate(98.4 0) rotate(-18 0 480)"><path d="M368 96h-48V56c0-13.255-10.745-24-24-24H24C10.745 32 0 42.745 0 56v400c0 13.255 10.745 24 24 24h272c13.255 0 24-10.745 24-24v-42.11l80.606-35.977C429.396 365.063 448 336.388 448 304.86V176c0-44.112-35.888-80-80-80zm16 208.86a16.018 16.018 0 0 1-9.479 14.611L320 343.805V160h48c8.822 0 16 7.178 16 16v128.86zM208 384c-8.836 0-16-7.164-16-16V144c0-8.836 7.164-16 16-16s16 7.164 16 16v224c0 8.836-7.164 16-16 16zm-96 0c-8.836 0-16-7.164-16-16V144c0-8.836 7.164-16 16-16s16 7.164 16 16v224c0 8.836-7.164 16-16 16z"/></g></g>', 1.94], // chope Font Awesome, CC BY 4.0
+    'raisin': ['18 6 64 76', '<g fill="currentColor"><circle cx="32" cy="38" r="8.6"/><circle cx="50" cy="38" r="8.6"/><circle cx="68" cy="38" r="8.6"/><circle cx="41" cy="54" r="8.6"/><circle cx="59" cy="54" r="8.6"/><circle cx="50" cy="70" r="8.6"/><path d="M50 29V14" stroke="currentColor" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M52 20C58 10 70 9 76 13C72 22 61 25 52 20Z"/></g>', 0.84], // dessin original
+    'verre': ['0 0 24 24', '<path d="M18.32 8H5.67l-.44-4h13.54M3 2l2 18.23c.13 1 .97 1.77 2 1.77h10c1 0 1.87-.77 2-1.77L21 2z"/>'], // Material Design Icons, Apache 2.0
+    'sachet-the': ['0 0 256 256', '<path d="M112 136V72h19.47a16.09 16.09 0 0 1 13.72 7.77L165.72 114a16.06 16.06 0 0 1 2.28 8.24V216a16 16 0 0 1-16 16H56a16 16 0 0 1-16-16v-93.78a16.06 16.06 0 0 1 2.28-8.22l20.53-34.23A16.09 16.09 0 0 1 76.53 72H96v64a8 8 0 0 0 16 0m112 24a16 16 0 0 1-16-16V64a56 56 0 0 0-112 0v8h16v-8a40 40 0 0 1 80 0v80a32 32 0 0 0 32 32a8 8 0 0 0 0-16"/>'], // Phosphor, MIT
+    'tonneau': ['0 0 512 512', '<path d="M256 41c-43.696 0-83.28 3.58-111.37 9.197c-14.047 2.81-25.26 6.196-32.21 9.483c-3.476 1.643-5.842 3.293-6.88 4.306l-.013.014l.014.014c1.038 1.013 3.404 2.663 6.88 4.306c6.95 3.287 18.163 6.674 32.21 9.483C172.72 83.42 212.303 87 256 87s83.28-3.58 111.37-9.197c14.047-2.81 25.26-6.196 32.21-9.483c3.476-1.643 5.842-3.293 6.88-4.306l.013-.014l-.014-.014c-1.038-1.013-3.404-2.663-6.88-4.306c-6.95-3.287-18.163-6.674-32.21-9.483C339.28 44.58 299.697 41 256 41m-80 15a32 8 0 0 1 32 8a32 8 0 0 1-32 8a32 8 0 0 1-32-8a32 8 0 0 1 32-8m-75.168 26.594a1746 1746 0 0 0-12.05 55.28a672 672 0 0 0 50.327 10.995c2.988-17.203 6.707-34.438 11.27-51.708c-3.186-.547-6.3-1.113-9.282-1.71c-14.91-2.98-27.13-6.49-36.37-10.86a65 65 0 0 1-3.896-1.998zm310.336 0a66 66 0 0 1-3.895 1.998c-9.24 4.37-21.462 7.88-36.37 10.86c-2.93.587-5.99 1.142-9.116 1.68c5.27 16.954 9.544 34.033 12.953 51.22a668 668 0 0 0 48.424-10.754a1746 1746 0 0 0-11.996-55.004m-67.4 17.238c-23.065 2.982-49.9 4.803-78.768 5.117v54.198a660 660 0 0 0 91.975-7.773c-3.45-17.334-7.805-34.523-13.207-51.543zm-175.475.008c-4.647 17.345-8.416 34.67-11.426 51.98A660.5 660.5 0 0 0 247 159.174V104.95c-28.842-.314-55.656-2.133-78.707-5.11m-84.38 55.277l-5.518 30.088c128.542 30.936 239.89 29.948 353.384.137l-4.98-30.172c-110.776 28.798-228.035 29.785-342.886-.053m350.634 48.176a730 730 0 0 1-50.83 11.312c3.656 47.603 1.776 95.87-3.55 144.49c18.6-3.803 36.796-8.527 54.468-14.17C439.592 314.762 439 291.606 439 256c0-14.915-1.77-33.334-4.453-52.707m-357.13.256C74.758 222.827 73 241.15 73 256c0 23.794 4.678 57.228 10.424 89.404a636 636 0 0 0 50.27 12.418c-4.532-47.516-6.03-95.247-2.577-143.222c-17.624-3.063-35.507-6.74-53.7-11.05zm71.546 13.944c-3.336 47.978-1.63 95.883 3.164 143.813a642 642 0 0 0 94.873 9.33V225.94c-31.995-.576-64.57-3.38-98.037-8.446zm216.902.19A677 677 0 0 1 265 226.023V370.8c32.816-.174 65.224-2.93 96.64-8.25c5.61-49.032 7.722-97.417 4.225-144.866zM86.66 364.93l8.29 31.9c104.15 32.39 225.75 32.428 326.077.733l8.272-32.264c-106.024 31.367-228.01 31.34-342.64-.37zm11.236 51.666c3.816 16.945 6.585 28.183 6.704 28.662c.792 2.185 4.694 6.427 12.96 10.37c7.587 3.616 18.215 6.947 30.77 9.704a1880 1880 0 0 1-6.016-37.74a547 547 0 0 1-44.418-10.996m318.366 1.31c-14.934 4.36-30.254 8.052-45.852 11.086a1771 1771 0 0 1-6.43 36.272c12.422-2.745 22.935-6.05 30.46-9.637c8.376-3.994 12.302-8.315 13.02-10.473a1428 1428 0 0 0 8.802-27.248m-255.217 13.18a1936 1936 0 0 0 6.144 37.74c23.637 3.684 51.525 5.748 79.81 6.11V439.24c-28.815-.644-57.66-3.36-85.955-8.154zm190.55 1.223c-28.306 4.484-57.373 6.847-86.595 7.07v35.556c28.358-.363 56.317-2.437 79.994-6.14a1820 1820 0 0 0 6.602-36.487z"/>'], // game-icons.net, Delapouite, CC BY 3.0
+    'bouteille': ['0 0 512 512', '<path d="M133.99 28v23.512h52.02V28zm0 41.51v90.705c-26.01 17.34-43.347 39.014-43.347 56.353v260.735S90.64 494 107.98 494h103.967c17.411 0 17.41-17.34 17.41-17.34V216.568c0-17.34-17.338-39.014-43.347-56.353V69.51zM107 252h106v162H107zm194.514 3l-2.051 6.154c-8.474 25.423-12.793 58.44-6.233 86.87c3.28 14.215 9.429 27.45 19.846 37.273c8.61 8.118 20.105 13.533 33.924 15.172v74.64C327.601 479.296 302 494 302 494h108s-25.601-14.705-45-18.89v-74.641c13.82-1.639 25.314-7.054 33.924-15.172c10.417-9.822 16.565-23.058 19.846-37.274c6.56-28.43 2.241-61.446-6.233-86.869l-2.05-6.154H301.513zM125 270v126h70V270zm189.703 3h82.594c2.639 9.261 4.629 19.565 5.68 30h-93.954c1.051-10.435 3.041-20.739 5.68-30m-6.486 48h95.566c-.116 8.04-.907 15.846-2.553 22.977c-2.72 11.784-7.571 21.548-14.654 28.226C379.494 378.881 370.126 383 356 383c-14.125 0-23.494-4.12-30.576-10.797s-11.935-16.442-14.654-28.226c-1.646-7.131-2.437-14.938-2.553-22.977"/>'], // game-icons.net, Delapouite, CC BY 3.0
+    'fiole': ['0 0 24 24', '<path d="M15 2a1 1 0 0 1 0 2v5.674l.062.03a7 7 0 0 1 3.85 5.174l.037.262a7 7 0 0 1-3.078 6.693a1 1 0 0 1-.553.167H8.683a1 1 0 0 1-.552-.166A7 7 0 0 1 8.938 9.7L9 9.672V4a1 1 0 1 1 0-2zm-2 2h-2v6.34a1 1 0 0 1-.551.894l-.116.049A5 5 0 0 0 7.413 14h9.172a5 5 0 0 0-2.918-2.715a1 1 0 0 1-.667-.943z"/>'], // Tabler Icons, MIT
+    'appel-passe': ['0 0 24 24', '<path d="M4 3a1 1 0 0 0-1 1a17 17 0 0 0 17 17a1 1 0 0 0 1-1v-3.5a1 1 0 0 0-1-1c-1.25 0-2.45-.2-3.57-.57a1.02 1.02 0 0 0-1.02.24l-2.2 2.2a15.05 15.05 0 0 1-6.59-6.59l2.2-2.21a.96.96 0 0 0 .25-1A11.4 11.4 0 0 1 8.5 4a1 1 0 0 0-1-1zm11 0v1.5h3.5L13 10l1 1l5.5-5.5V9H21V3z"/>'], // Material Design Icons, Apache 2.0
+    'appel-recu': ['0 0 24 24', '<path d="M4 3a1 1 0 0 0-1 1a17 17 0 0 0 17 17a1 1 0 0 0 1-1v-3.5a1 1 0 0 0-1-1c-1.25 0-2.45-.2-3.57-.57a1.02 1.02 0 0 0-1.02.24l-2.2 2.2a15.05 15.05 0 0 1-6.59-6.59l2.2-2.21a.96.96 0 0 0 .25-1A11.4 11.4 0 0 1 8.5 4a1 1 0 0 0-1-1zm15 8V9.5h-3.5L21 4l-1-1l-5.5 5.5V5H13v6z"/>'], // Material Design Icons, Apache 2.0
+    'etoile-barree': ['0 0 24 24', '<path d="m20.8 22.7l-2.9-2.9l.3 1.2l-6.2-3.7L5.8 21l1.6-7L2 9.2l4.9-.4L1.1 3l1.3-1.3l19.7 19.7zM22 9.2l-7.2-.6L12 2l-2 4.8l6.9 6.9z"/>'], // Material Design Icons, Apache 2.0
+    // Rocher de game-icons.net (Lorc, CC BY 3.0), lancé : traits de vitesse ajoutés
+    'caillou': ['0 0 512 512', '<g transform="translate(122.88 56.32) scale(.78)"><path d="M228.813 23L68.75 72.28L39.5 182.095l47.53-21.22l10.44-4.655l2.5 11.155l8.75 39.125l6.405 28.53l-21.75-19.53l-15.72-14.125l-28.218 32.344l140.657 136l9.656-40.69l7.53-31.874l10.407 31.063l54.72 163.592l159.936-26.31l45.75-202.938l-84.563-148.718L228.814 23zm-57.688 49.875l-27.813 39.906l-3.25 73.44l-27.187-88.94l58.25-24.405zm17.844 93.406l113.124 155.25L407 355.407l-107.375-.844l-110.656-128v-60.28zM79.312 330.25l140.125 153.125l-5.563-65.875z"/></g><rect x="0" y="184" width="140" height="40" rx="20"/><rect x="24" y="260" width="112" height="40" rx="20"/><rect x="48" y="336" width="84" height="40" rx="20"/>'],
+    // Fourche et torche levées, dessinées pour le script
+    'vindicte': ['0 0 256 256', '<g transform="translate(108 240) rotate(-24) scale(0.68) translate(-128 -250)"><path d="M58 110V34l14-26l14 26v76z"/><path d="M114 110V26l14-26l14 26v84z"/><path d="M170 110V34l14-26l14 26v76z"/><path d="M58 100h140v22a20 20 0 0 1-20 20H78a20 20 0 0 1-20-20z"/><rect x="114" y="136" width="28" height="120" rx="14"/></g><g transform="translate(148 240) rotate(24) scale(0.68) translate(-128 -250)"><path d="M128 0c34 34 56 58 56 86a56 56 0 0 1-112 0c0-22 12-40 26-54c2 20 12 30 22 30c-8-22 0-44 8-62z"/><rect x="82" y="146" width="92" height="30" rx="10"/><path d="M104 176h48l-12 80h-24z"/></g>'],
+    'coffre-fort': ['0 0 24 24', '<path d="M4 4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2v1h2v-1h11v1h2v-1a2 2 0 0 0 2-2v-1h1v-2h-1V9h1V7h-1V6a2 2 0 0 0-2-2zm0 2h15v11H4zm9.5 1.5a4 4 0 0 0-4 4a4 4 0 0 0 4 4a4 4 0 0 0 4-4a4 4 0 0 0-4-4M5 9v5h2V9zm8.5.5a2 2 0 0 1 2 2a2 2 0 0 1-2 2a2 2 0 0 1-2-2a2 2 0 0 1 2-2"/>'], // Material Design Icons, Apache 2.0
+    'sac-a-dos': ['0 0 24 24', '<path d="M16 5V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v1a4 4 0 0 0-4 4v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9a4 4 0 0 0-4-4m-6-1h4v1h-4zm2 5l2 2l-2 2l-2-2zm6 7H9v2H8v-2H6v-1h12z"/>'], // Material Design Icons, Apache 2.0
+    'menottes': ['0 0 24 24', '<path d="M20.24 6.76c-1.84-1.85-4.59-2.23-6.82-1.17l-.96-.96a.996.996 0 0 0-1.41 0l-.08.09C10.83 3.75 10 3 9 3c-1.1 0-2 .9-2 2c0 .09 0 .18.03.26C6.42 5.61 6 6.25 6 7c0 .46.16.87.42 1.21A.97.97 0 0 0 6 9v1.35c-2.33.82-4 3.04-4 5.65c0 3.31 2.69 6 6 6s6-2.69 6-6a5.99 5.99 0 0 0-4-5.65V9a.97.97 0 0 0-.42-.79c.26-.34.42-.75.42-1.21c0-.09 0-.18-.03-.26c.18-.1.33-.24.46-.36C11.36 6.88 12 7.86 12 9v.08c.13.07.25.17.38.25c.19-.42.45-.83.79-1.16a4.01 4.01 0 0 1 5.66 0a4.01 4.01 0 0 1 0 5.66c-.8.8-1.83 1.17-2.9 1.17c.07.32.07.66.07 1s-.03.67-.07 1c1.57 0 3.12-.57 4.31-1.76a5.98 5.98 0 0 0 0-8.48M9 4c.55 0 1 .45 1 1c0 .33-.17.61-.42.79C9.22 5.31 8.65 5 8 5c0-.55.45-1 1-1M7.42 6.21c.36.48.93.79 1.58.79c0 .55-.45 1-1 1s-1-.45-1-1c0-.33.17-.61.42-.79M12 16c0 2.21-1.79 4-4 4s-4-1.79-4-4s1.79-4 4-4s4 1.79 4 4"/>'], // Material Design Icons, Apache 2.0
+    'bague': ['0 0 24 24', '<path d="M12 10L8 4.4L9.6 2h4.8L16 4.4zm3.5-3.2l-1.2 1.7c2.2.9 3.7 3 3.7 5.5a6 6 0 0 1-6 6a6 6 0 0 1-6-6c0-2.5 1.5-4.6 3.7-5.5L8.5 6.8C5.8 8.1 4 10.8 4 14a8 8 0 0 0 8 8a8 8 0 0 0 8-8c0-3.2-1.8-5.9-4.5-7.2"/>'], // Material Design Icons, Apache 2.0
+    'epee': ['0 0 256 256', '<path d="M216 32h-64a8 8 0 0 0-6.34 3.12l-64 83.21l-9.66-9.64a16 16 0 0 0-22.64 0l-8.69 8.7a16 16 0 0 0 0 22.63l22 22l-32 32a16 16 0 0 0 0 22.63l8.69 8.68a16 16 0 0 0 22.62 0l32-32l22 22a16 16 0 0 0 22.64 0l8.69-8.7a16 16 0 0 0 0-22.63l-9.64-9.64l83.21-64A8 8 0 0 0 224 104V40a8 8 0 0 0-8-8m-8 68.06l-81.74 62.88L115.32 152l50.34-50.34a8 8 0 0 0-11.32-11.31L104 140.68l-10.93-10.94L155.94 48H208Z"/>'], // Phosphor, MIT
+    'tambour': ['0 0 512 512', '<path d="M476.865 25.514L282.941 145.422l19.32 9.215L486.333 40.822l-9.467-15.308zM73.6 65.508l-7.748 16.246l286.595 136.709l1.389 2.715c3.244 6.346 9.677 12.524 17.723 16.373l.003.002l.004.002c8.566 4.084 17.188 5.364 23.63 4.373c6.443-.992 10.352-3.63 12.523-8.18s1.665-8.39-1.725-13.603s-10.122-10.882-18.935-15.086c-8.063-3.843-16.927-4.961-23.91-3.487l-2.983.63zm121.097 97.65c-40.936 2.913-77.435 8.644-106.084 16.283c-21.165 5.644-38.06 12.392-48.953 19.26S25 211.723 25 216s3.767 10.43 14.66 17.299s27.788 13.616 48.953 19.26C130.943 263.847 190.374 271 256 271c49.18 0 94.88-4.017 132.512-10.781c-8.123-.325-16.546-2.53-24.703-6.422l-.002-.002l-.004-.002c-10.2-4.878-18.614-12.38-24.135-21.484l-72.705-34.68l-36.498 22.566c-4.5 9.65-12.051 18.021-21.662 23.977l-.002.002l-.004.002c-10.715 6.625-22.297 10.072-33.281 9.588c-10.985-.484-21.794-5.485-27.856-15.29c-6.062-9.803-5.366-21.696-.515-31.294c4.85-9.598 13.3-17.76 23.785-24.243l.002-.001h.002c9.63-5.951 20.504-8.973 31.16-8.688l6.904-4.27l-14.3-6.82zm127.432.36l-.545.336l41.3 19.7c10.563-1.44 21.702.385 31.92 5.257h.005c11.125 5.306 20.412 12.504 26.275 21.52c5.863 9.014 7.844 20.763 2.88 31.167c-3.08 6.457-8.178 11.27-14.2 14.395c4.699-1.07 9.273-2.174 13.623-3.334c21.165-5.644 38.06-12.392 48.953-19.26S487 220.277 487 216s-3.767-10.43-14.66-17.299s-27.788-13.616-48.953-19.26c-27.516-7.337-62.286-12.91-101.258-15.923m-93.81 15.677l-21.499 13.293l-3.033-.3c-7.102-.708-15.793 1.364-23.39 6.058l-.002.002c-8.305 5.135-14.382 11.502-17.186 17.05c-2.804 5.55-2.89 9.422-.238 13.71c2.651 4.288 6.822 6.486 13.336 6.773c6.513.287 14.949-1.923 23.023-6.916c7.58-4.699 13.305-11.538 15.842-18.199l1.086-2.85l31.383-19.404zM39.642 253.912l26.941 44.9l33.31-24.982a409 409 0 0 1-15.92-3.879c-17.352-4.627-32.253-9.928-44.331-16.039m432.714 0c-12.078 6.11-26.98 11.412-44.332 16.04c-6.926 1.846-14.283 3.565-21.949 5.175l38.926 24.377zM487 264.492l-17.576 29.293a91 91 0 0 0 2.209-.97c5.948-2.72 10.255-5.583 12.627-7.944S487 281.188 487 280zm-462 .002V280c0 1.188.369 2.51 2.74 4.871s6.679 5.224 12.627 7.943q1.07.49 2.207.971zm98.639 14.027l-36.737 27.553c1.874.36 3.74.72 5.674 1.065c21.728 3.862 47.224 6.792 74.612 8.775l-36.143-36.143a574 574 0 0 1-7.406-1.25m233.996 4.538c-23.345 2.877-48.603 4.787-75.155 5.552l37.08 27.809zm27.261.045l-37.195 32.59c26.286-1.979 50.764-4.83 71.723-8.555c1.011-.18 1.972-.373 2.967-.557zm-224.369.697l32.317 32.316l36.676-27.506c-24.226-.698-47.389-2.342-68.993-4.81M256 291.25l-36.322 27.242c12.024.332 24.171.508 36.322.508c12.15 0 24.298-.176 36.322-.508zM25 305.121V440c0 5.5 4.3 11.699 16.09 18.436c3.953 2.259 8.63 4.452 13.91 6.554V317.13c-8.28-2.377-15.693-5.007-22.117-7.943c-2.813-1.287-5.44-2.63-7.883-4.065zm462 0c-2.443 1.435-5.07 2.778-7.883 4.065c-6.424 2.936-13.838 5.566-22.117 7.943V464.99c5.28-2.103 9.957-4.295 13.91-6.554C482.7 451.699 487 445.5 487 440zM73 321.63v149.488c6.196 1.816 12.868 3.523 19.953 5.098c25.716 5.714 56.789 9.79 90.047 12.2V334.978c-34.264-1.945-66.46-5.297-93.576-10.118A430 430 0 0 1 73 321.63m366 0a430 430 0 0 1-16.424 3.232c-27.115 4.82-59.312 8.173-93.576 10.118v153.435c33.258-2.409 64.331-6.485 90.047-12.2c7.085-1.574 13.757-3.281 19.953-5.097zm-238 14.24v153.684a1039 1039 0 0 0 55 1.445c18.483 0 36.972-.485 55-1.445V335.87c-18.053.752-36.52 1.129-55 1.129s-36.947-.377-55-1.129"/>'], // game-icons.net, Delapouite, CC BY 3.0
+    'cartes': ['0 0 24 24', '<path d="M14.7 2.2h1.5c1.1 0 2 .9 2 2v6.4zm5.4 1.6l1.3.6c1 .4 1.5 1.6 1.1 2.6l-2.4 5.9zM18 15.5l-5-12c-.3-.8-1-1.2-1.8-1.2c-.3 0-.5.1-.8.2L3 5.5C2 5.9 1.5 7 2 8l5 12c.3.8 1 1.2 1.8 1.2c.3 0 .5 0 .8-.2l7.4-3c.8-.3 1.2-1 1.2-1.8c-.1-.2-.1-.5-.2-.7m-6.6-.5l-3.2-2.4l.4-4l3.2 2.4z"/>'], // Material Design Icons, Apache 2.0
+    'nounours': ['0 0 24 24', '<path d="M15.75 19.13c-.83 0-1.5-.84-1.5-1.88c0-1.03.67-1.87 1.5-1.87s1.5.84 1.5 1.87c0 1.04-.67 1.88-1.5 1.88M12 11.25c-1.24 0-2.25-.84-2.25-1.87c0-1.04 1.01-1.88 2.25-1.88s2.25.84 2.25 1.88c0 1.03-1.01 1.87-2.25 1.87m-3.75 7.88c-.83 0-1.5-.84-1.5-1.88c0-1.03.67-1.87 1.5-1.87s1.5.84 1.5 1.87c0 1.04-.67 1.88-1.5 1.88M12 8.25c.41 0 .75.34.75.75s-.34.75-.75.75s-.75-.34-.75-.75s.34-.75.75-.75M18.75 12c-.32 0-.63.07-.91.2c-.48-.61-1.13-1.13-1.91-1.53c.57-.8.91-1.77.91-2.82v-.06c1.09-.23 1.91-1.2 1.91-2.37c0-1.33-1.09-2.42-2.42-2.42c-.69 0-1.33.29-1.75.75a4.81 4.81 0 0 0-5.16 0C9 3.29 8.36 3 7.67 3C6.34 3 5.25 4.09 5.25 5.42c0 1.16.82 2.13 1.9 2.37v.06c0 1.05.35 2.03.91 2.82c-.77.4-1.42.92-1.9 1.53A2.24 2.24 0 0 0 3 14.25c0 1.25 1 2.25 2.25 2.25h.06c-.04.24-.06.5-.06.75c0 2.07 1.34 3.75 3 3.75c1.01 0 1.9-.63 2.45-1.59c.42.06.85.09 1.3.09s.88-.03 1.3-.09c.55.96 1.44 1.59 2.45 1.59c1.66 0 3-1.68 3-3.75c0-.25-.02-.51-.06-.75h.06c1.25 0 2.25-1 2.25-2.25S20 12 18.75 12"/>'], // Material Design Icons, Apache 2.0
+    'canard': ['0 0 512 512', '<path d="M322.8 50.96c-28.1.66-52.4 13.13-65.8 38.48c-13.4 25.36-16.1 64.96 3.6 120.46v.2c3.2 9.4 2.4 19.2-2.6 26.4c-5 7.3-12.9 11.6-21.9 14.5c-18 5.8-42.3 6.4-69.3 4.5c-48.7-3.5-105.4-15.7-142.38-27.9c-2.34 56.3 13.28 113.7 45.28 157.2c34.2 46.5 86.2 77.5 156 76.2c45.3-.8 98.8-7.4 140.2-25.5c41.4-18 70-45.8 71.3-92.4v-.1c.6-19.8-18.4-47.1-36.3-74.7c-8.9-13.8-17.3-27.8-21.9-42.4c-4.6-14.5-5-30.3 3.2-44.5l.2-.3l.2-.3c22.2-32.6 18.7-64.5 3.9-89.24c-14.7-24.79-41.5-41.12-63.7-40.6m30.5 42.05a18 18 0 0 1 18 17.99a18 18 0 0 1-18 18a18 18 0 0 1-18-18a18 18 0 0 1 18-17.99M416 130.2c.4 14.3-2.4 29.3-9.2 44.2c19.5-1.2 38.8-3.4 53.6-8.4c9.6-3.1 17.1-7.4 21.8-12.3c2.7-2.9 4.5-6 5.6-9.7c-24.7.3-51-6.3-71.8-13.8m-72.6 142.5c6.5 13.6 6.1 28.2.7 40.9s-15.3 23.8-27.7 33.9c-24.7 20-59.6 35.5-93.6 44.8s-66.4 12.8-88.7 4.8c-11.2-4-20.6-12.6-22.2-24.5c-1.6-12 3.6-24.8 14.4-39.8l14.6 10.6c-9.4 13-11.8 22.2-11.2 26.8c.7 4.7 3.1 7.3 10.4 10c14.7 5.2 45.9 3.5 78-5.3c32-8.7 65.3-23.8 87-41.4c10.8-8.8 18.7-18.2 22.4-27c3.8-8.8 4.1-16.8-.3-26z"/>'], // game-icons.net, Delapouite, CC BY 3.0
+    'bille': ['0 0 512 512', '<path d="M256 23C127.4 23 23 127.4 23 256s104.4 233 233 233s233-104.4 233-233S384.6 23 256 23m0 18c118.8 0 215 96.2 215 215s-96.2 215-215 215S41 374.8 41 256S137.2 41 256 41m-26.2 30.98c-31.1 8.77-64.1 25.12-91 48.92c7.6 4.3 15.1 9.1 22.4 14.4c25.1-23.5 57.6-42.36 98.3-51.26c-11.1-6.71-22-10.88-29.7-12.06m49.3 26.85c-44.2 6.27-78.1 24.37-103.7 47.87c10.3 9.1 19.8 19.4 28.1 30.8c21.2-18 52.5-31.9 99-39.5c-3.1-15.4-12.3-28.7-23.4-39.17M125.3 134.1c-20.8 22.4-36.08 50.3-41.05 83.4c2.11 12.3 5.86 22.7 10.71 31.6c6.74-26.9 19.74-57.2 40.54-85c4-5.4 8.3-10.6 12.9-15.7c-7.5-5.5-15.3-10.2-23.1-14.3m37.3 25.5c-4.6 4.9-8.8 10-12.7 15.3c-23.1 30.9-35.9 65.9-40.6 93.5c14.7 14.7 33 22 48.5 24.8c2.5-37.7 8.2-74.2 32.8-102.9c-8.1-11.4-17.6-21.7-28-30.7M444 273.5c-32.6 72.6-111.1 153.4-219 156c8.1 9.1 49.8 18.1 76.5 9c93.4-31.8 129.1-119.3 142.5-165"/>'], // game-icons.net, Delapouite, CC BY 3.0
+    'bucher': ['0 0 512 512', '<path d="M261.3 21.48c56.2 83.72-25.1 188.32-77.4 87.12c31.6 169-76.1 221.8-87.39 114.5c-83.28 74.3-69.9 178.9-5.38 233.8L203.8 246.7c.6-7.2 1.4-14.3 2.1-21.5l16.3 4.5l52.1-6.7l1.1 15.2l19.2.8s21.3 28.7 21.6 28.9l100.9 174.2c62.6-56 89.7-158-6.2-203.9c45.3 70.7-9.4 106.6-64.6 32.1c-44.7-84.4 89.6-116.4-85-248.82M136.6 50.4c-74.59 37.81-17.1 70.7-16.4 108.1c51.2-45.6-4.3-62.68 16.4-108.1m299 54.4s-30.3 32.3-21.2 46.9c12.9 20.7 21.9 30.8 4.2 59.9c44-24.6 39-45.1 25.1-63.3c-6.2-8.1-12.1-21.5-8.1-43.5M257.7 243.2l-17.6 2.3L258 490l18.4.5zm-36.1 8.2L96.42 485.1l21.68 3.7l107.2-198l-2.8-39.2zm55.2 4.9l.9 12.4l118.7 213.5l16.8-11.1l-124.3-214.3zm-49 67.7l-16.1 29.7l-12.4 131.7l22.8 2.1l7.1-143.3zm55 12.1l4.1 54l21.9 99.9l21.2-2.7l-4.4-18.1zm29 30.9l37.8 117.7l20.8-4.6l-7-20.2zm-122 27.1l-20.9 38.6l-17.8 48.8l22.6 3.4l11.8-44.6z"/>'], // game-icons.net, Delapouite, CC BY 3.0
+    'jambes': ['0 0 512 512', '<path d="M329.4 16.38c20.7 13.71 33.6 29.78 39.1 48.03c7.7 25.32.6 52.79-15.1 80.89c-2.2 3.9-4.3 7.7-6.3 11.5c21.2 42.5 38.6 84.8 44.4 128.3c4.9 17.3-25.6 32.3-23.8 44.5c2.4 12.6 9.3 17.2 18.6 22.6c11.4 6.2 23.2 13.3 26.8 25c5.8 21 13.4 31.6 19.7 37s11.4 6.3 15.3 6.8c10.8 1.2 22.5-1.2 28.9-4.7c4.2-2.3 6-5.2 4.4-7.9c-19.6-36.2-53.5-73.4-54-114.3c.6-60.2-22.8-129.8-13.7-196.25c4-29.33 3.5-44.93-1.2-52.6c-16.8-27.67-54.3-27.75-83.1-28.87M30.05 18.72C76.23 100.3 192 102.1 276.4 99.03L265 114.1c-25.3 33.5-29.9 62.3-29.7 92.5c.3 30.3 6.3 61.8 1.7 97.4c-2.2 17.3-14.5 28.6-24.2 37.5c-4.9 5.7-15.9 11.5-16.1 19.7c-.1 16.2 2.7 24.5 6.2 32.3c3.5 7.7 8.5 15.6 10.1 27.8c2 14.9 1.8 26.8 3.2 35.9c1.3 9 3.5 15.1 10.7 22.2c11.4 9 25.5 10.9 34.8 8.8c4.5-1.1 10.7-3.9 9-7.4c-26.9-55.9-11.5-108.3-2.5-161.5c9.7-58.5 31.8-115.3 69.4-182.8c14.4-25.8 19.4-48.02 13.7-66.89c-5.6-18.56-22-35.81-55.1-50.89z"/>'], // game-icons.net, Delapouite, CC BY 3.0
+    'cheval-bascule': ['0 0 24 24', '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3.5 17.5q8.5 7 17 0"/><path d="M19 18.5L17 10l1-2l2 1l1.5-1.5L19 3c-5.052.218-5.99 3.133-7 6H6a3 3 0 0 0-3 3m2 6.5L7 9"/><path d="m8 20l2-5h4l2 5"/></g>'], // Tabler Icons, MIT
+    'sac-pourcent': ['0 0 24 24', '<path d="M8 7L6 2l4 2l2-2l2 2l4-2l-2 5zm8 15H8c-6 0-5-4-5-4s1-7 5-9h8c4 2 5 9 5 9s1 4-5 4m-8.5-9.5A1.5 1.5 0 0 0 9 14a1.5 1.5 0 0 0 1.5-1.5A1.5 1.5 0 0 0 9 11a1.5 1.5 0 0 0-1.5 1.5m9 6A1.5 1.5 0 0 0 15 17a1.5 1.5 0 0 0-1.5 1.5A1.5 1.5 0 0 0 15 20a1.5 1.5 0 0 0 1.5-1.5m0-6.15L15.15 11L7.5 18.65L8.87 20z"/>'], // Material Design Icons, Apache 2.0
+    'personne-monte': ['0 0 24 24', '<path d="M17 17v4h2v-4h2l-3-3l-3 3zM11 4C8.8 4 7 5.8 7 8s1.8 4 4 4s4-1.8 4-4s-1.8-4-4-4m0 10c-4.4 0-8 1.8-8 4v2h9.5c-.3-.8-.5-1.6-.5-2.5c0-1.2.3-2.3.9-3.4c-.6 0-1.2-.1-1.9-.1"/>'], // Material Design Icons, Apache 2.0
+    'puce': ['0 0 24 24', '<path d="M6 4h12v1h3v2h-3v2h3v2h-3v2h3v2h-3v2h3v2h-3v1H6v-1H3v-2h3v-2H3v-2h3v-2H3V9h3V7H3V5h3zm5 11v3h1v-3zm2 0v3h1v-3zm2 0v3h1v-3z"/>'], // Material Design Icons, Apache 2.0
+    'champignon-atomique': ['0 0 512 512', '<path d="M279.775 17.137c-18.823-.262-38.412 6.822-51.54 20.02l-5.858 5.89l-6.535-5.127c-35.796-28.083-78.147-22.538-98.727 10.39l-3.465 5.547l-6.398-1.357c-27.027-5.737-53.6 4.882-69.373 23.047c-15.776 18.165-21.16 42.634-5.937 68.43l3.68 6.234l-5.12 5.122c-7.12 7.122-9.71 16.235-8.956 26.824c.753 10.59 5.242 22.277 12.04 31.98c6.8 9.705 15.853 17.3 24.67 20.634c8.82 3.333 16.93 3.112 25.68-2.877l6.626-4.538l5.48 5.868c18.752 20.07 63.427 19.456 81.504-9.315l4.967-7.906l7.91 4.96c9.652 6.05 21.095 6.628 32.078 3.243c10.983-3.384 21.017-10.924 26.445-19.56l8.34-13.272l7.707 13.648c5.984 10.6 21.754 20.7 39.238 24.517c17.485 3.818 35.716 1.47 46.955-7.793l7.116-5.863l5.96 7.036c13.405 15.834 34.384 19.713 51.292 15.234c8.453-2.24 15.61-6.562 20.1-11.894s6.64-11.394 5.548-19.36l-1.412-10.292l10.386-.317c14.28-.435 23.67-5.757 30.195-13.635c6.527-7.877 9.99-18.775 9.966-30.103c-.05-22.658-12.994-45.11-39.104-48.66l-9.843-1.34l1.936-9.743c1.49-7.49-1.057-16.514-7.54-25.764c-6.485-9.25-16.708-18.272-28.37-24.904c-11.662-6.634-24.726-10.866-36.596-11.388s-22.266 2.385-30.62 9.863l-7.743 6.934l-6.072-8.437c-10.336-14.36-27.786-21.715-46.61-21.976m-23.13 207.613c-7.79 7.932-17.737 13.957-28.64 17.316c-12.57 3.874-26.675 4.027-39.61-1.3c-13.607 16.66-33.646 25.044-53.58 25.658a31 31 0 0 0 3.65 7.885c4.48 6.947 11.786 12.436 20.377 14.188s18.766.2 30.504-8.578l9.133-6.828l4.9 10.295c1.805 3.793 10.955 9.652 22.417 10.94c11.462 1.286 23.836-1.518 30.982-8.206l7.2-6.737l6.34 7.55c7.687 9.153 18.164 11.31 28.223 9.768c10.06-1.54 18.25-8.15 19.394-10.936l4.225-10.297l9.41 5.943c9.343 5.9 17.365 6.48 24.47 4.494c7.103-1.987 13.382-6.983 17.39-13.273c3.672-5.763 5.297-12.387 4.51-18.327c-7.83-2.86-15.302-7.21-21.903-13.22c-16.45 9.763-37.038 10.807-55.794 6.712c-16.836-3.676-32.71-11.465-43.6-23.045zm5.767 80.373c-7.74 4.837-16.592 7.306-25.443 8.002v41.938c-39.484 1.013-74.942 4.618-102.22 10.093c-16.214 3.255-29.515 7.07-39.53 11.844c-5.01 2.387-9.234 4.994-12.69 8.406c-3.454 3.412-6.343 8.197-6.343 13.75s2.866 10.328 6.313 13.75s7.682 6.03 12.688 8.438c10.01 4.818 23.314 8.72 39.53 12.03c20.218 4.13 44.93 7.244 72.438 9c-15.85 21.005-36.292 38.707-56.937 50.438H364.5c-20.393-12.03-39.75-29.664-54.72-50.312c28.51-1.726 54.114-4.872 74.94-9.125c16.215-3.312 29.52-7.213 39.53-12.03c5.006-2.41 9.24-5.016 12.688-8.44c3.446-3.42 6.28-8.196 6.28-13.75c0-5.55-2.857-10.337-6.312-13.75c-3.455-3.41-7.68-6.018-12.687-8.405c-10.017-4.773-23.32-8.59-39.533-11.844c-27.645-5.55-63.688-9.17-103.812-10.125v-40.776c-6.473-1.61-12.817-4.55-18.463-9.13zm19.12 68.596c38.834.986 73.608 4.558 99.468 9.75c15.31 3.072 27.538 6.774 35.156 10.405c3.81 1.815 6.438 3.64 7.625 4.813c.298.293.28.317.408.468c-.13.156-.123.188-.438.5c-1.196 1.187-3.814 3.04-7.625 4.875c-7.622 3.67-19.85 7.406-35.156 10.533c-22.08 4.51-50.67 7.833-82.72 9.343c-8.816-16.007-14.824-33.213-16.72-50.687zm-45.157.06c-1.88 17.484-8.158 34.644-17.28 50.533c-31.217-1.555-59.056-4.838-80.657-9.25c-15.308-3.127-27.534-6.863-35.157-10.532c-3.81-1.833-6.428-3.686-7.624-4.874c-.32-.318-.31-.344-.437-.5c.126-.15.134-.17.436-.47c1.188-1.17 3.785-2.996 7.594-4.81c7.62-3.632 19.846-7.334 35.156-10.407c25.525-5.125 59.738-8.648 97.97-9.69z"/>'], // game-icons.net, Lorc, CC BY 3.0
+    'porte-coups': ['0 0 24 24', '<path fill-rule="evenodd" d="M5 3h8a2 2 0 0 1 2 2v16H3V5a2 2 0 0 1 2-2zm5 8v2h2v-2z"/><path d="M18 9.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M20.6 7.4a6.6 6.6 0 0 1 0 9.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>'], // dessin original
+    'peau': ['0 0 512 512', '<path d="M76.28 21.688c-26.378 9.306-43.39 25.92-51.374 49.53c33.78 22.83 81.775 69.988 100.875 114.813c7.62 17.88 13.92 38.086 17.97 59.126c5.308-2.97 33.706 40.776 25.5 33.156c-1.905-1.766-22.602-12.653-22.125-5.53c1.39 20.77 2.154 36.28-1.22 56.28c-8.794 52.14-56.968 122.188-56.968 122.188c22.368 21.103 35.882 27.827 74.876 35.78l77-100.405c28.983 22.87 5.424 64 28.218 62.47c21.462-1.442 2.15-41.235 18.44-61.845c16.95 22.598 36.356 41.26 55.717 57.125c2.09 2.124 1.477-61.477 5.75-47.594c4.162 13.52 13.724 52.06 18.47 65.25c12.987 13.292 22.495 24.418 38.437 27.595c36.918 7.356 33.552-2.188 69.28-22.094c0 0-62.02-74.034-76.468-118.874c-14.824-46.01-21.362-98.512-7.5-144.812c15.787-52.74 97.78-133.094 97.78-133.094c-4.763-5.607-8.447-9.992-11.686-13.688c-3.5-3.993-35.27 15.448-38.594 12.438c-3.296-2.988 21.852-28.457 17.094-31.75c-5.434-3.76-12.353-8.134-21.97-14.063c-32.09 39.05-59.294 63.115-112.624 96.376c-4.038-23.52-1.745-37.2-19.344-53.938c-17.6-16.74-55.628-29.337-89.187-.594c-14.822 12.696-11.758 33.168-19.47 51.532c-24.79-42.81-90.31-87.444-116.874-95.374zM273.157 141.03c3.632 9.382 1.912 19.278-1.5 28.626s-8.772 18.586-14.625 27.375c-3.624 5.446-7.432 10.64-11.155 15.595c10.79-3.762 22.226-7.236 33.5-2.594l10.688 4.407l-6.875 9.282c-3.87 5.213-7.125 9.803-9.97 14c3.6-1.794 7.416-3.395 11.532-4.564c3.455-.98 9.48 1.043 11.625 4s2.316 5.218 2.53 7.28c.432 4.128.016 8.136-.53 12.69c-1.093 9.104-3.05 19.868-3.5 26.062l-17.97-1.313c.597-8.223 2.62-18.754 3.595-26.875c.026-.218.007-.254.03-.47c-8.836 4.995-18.517 12.7-30.56 17.75L224.437 283l14.343-23.688c5.164-8.52 10.192-17.848 19.22-31.218c-3.025.674-6.163 1.506-9.344 2.625c-5.286 1.858-10.545 4.006-15.094 5.843s-7.876 3.33-11.78 4.156l-21.032 4.468l11.594-18.125c5.86-9.155 18.906-23.762 29.72-40c5.405-8.12 10.077-16.445 12.686-23.594s2.883-12.69 1.625-15.94l16.78-6.5z"/>'], // game-icons.net, Delapouite, CC BY 3.0
+    'souche-hache': ['0 0 512 512', '<path d="M18.53 19.688V61.03c72.043 13.54 136.044 34.786 205.126 63.907v.032c12.827 4.56 21.984 12.106 26.844 21.186c4.94 9.23 5.268 19.71 1.75 28.563c-6.227 15.67-24.807 25.573-45.78 20.374c-10.345 19.927-23.93 39.623-42.407 58.937a299 299 0 0 0 34.187 18.532H307.5c20.216-54.396 32.977-109.693 38.344-160.937c-104.518-15.22-203.62-46.673-297.813-91.938h-29.5zm317.095 229a714 714 0 0 1-8.22 24.093h28.94v18.69h-161.69v-.22h-.593l-1.843-.844c-16.61-7.513-32.607-16.53-48.126-27.062l-3.156-2.125c-10.943 4.44-19.705 9.41-25.563 14.342c-7.023 5.915-9.563 11.066-9.563 15.594c0 4.53 2.54 9.71 9.563 15.625c7.023 5.916 18.168 11.9 32.313 16.94c28.29 10.075 68.477 16.56 112.906 16.56c44.428 0 84.648-6.485 112.937-16.56c14.146-5.04 25.29-11.024 32.314-16.94c7.023-5.913 9.562-11.095 9.562-15.624c0-4.527-2.54-9.68-9.562-15.594c-7.024-5.914-18.168-11.9-32.313-16.937c-10.984-3.913-23.774-7.277-37.905-9.938zm-234.03 70.843c-5.044 82.403-40.128 102.984-71.44 125.095c20.57 4.536 43.68 8.43 66.94 7.563c25.204-9.846 51.443-36.288 70.405-57.47c-8.154 19.774-19.6 39.024-34.563 58.376L106.97 492.53c44.538-7.387 86.41-17.235 129.25-46.374c-7.942-20.833-13.978-41.123-18.22-61.187c16.816 26.81 35.478 52.765 57.125 76.655c.03.033.064.06.094.094l31.967 30.655c25.176-31.428 43.748-65.536 58.563-99.875c-.153 15.875-1.45 32.3-5 49.594c43.973 9.924 87.933 3.585 131.906 2.53c-44.83-18.237-70.754-54.62-75.344-123.093c-9.53 7.867-22.24 14.347-37.5 19.783c-31.12 11.084-72.99 17.656-119.218 17.656c-46.227 0-88.068-6.573-119.188-17.658c-15.56-5.542-28.473-12.174-38.062-20.25c-.6-.504-1.175-1.01-1.75-1.53z"/>'], // game-icons.net, Lorc, CC BY 3.0
+    'pousse': ['0 0 24 24', '<path d="M6 3a7 7 0 0 1 6.95 6.155A6.97 6.97 0 0 1 18 7h3a1 1 0 0 1 1 1v1a7 7 0 0 1-7 7h-2v4a1 1 0 0 1-2 0v-7H9a7 7 0 0 1-7-7V4a1 1 0 0 1 1-1z"/>'], // Tabler Icons, MIT
+    'buche': ['0 0 256 256', '<path d="M212 136a12 12 0 1 1-12-12a12 12 0 0 1 12 12m36 0c0 40.37-21.08 72-48 72H56c-26.92 0-48-31.63-48-72s21.08-72 48-72h36.69l37.65-37.66A8 8 0 0 1 136 24h32a8 8 0 0 1 0 16h-28.69l-24 24H200c26.92 0 48 31.63 48 72m-144-8a8 8 0 0 0 0-16H33.26a8 8 0 1 0 0 16Zm50.91 32a8 8 0 0 0-8-8H80a8 8 0 0 0 0 16h66.91a8 8 0 0 0 8-8M232 136c0-30.36-14.65-56-32-56s-32 25.64-32 56s14.65 56 32 56s32-25.64 32-56"/>'], // Phosphor, MIT
+    'baril': ['0 0 512 512', '<path d="M411 68.31v.7c0 25.9-53.6 46.99-155 46.99c-106.5 0-155-21.09-155-46.99v-1.2c0-15 16.7-26.9 49.7-35.3c28.2-7.2 65.6-11.1 105.3-11.1c39.6 0 77 3.9 105.3 11.1c33 8.4 49.7 20.3 49.7 35.3zm-177-.5c0-4.2-13.2-7.5-29.4-7.5c-16.3 0-29.5 3.3-29.5 7.5c0 4.1 13.2 7.5 29.5 7.5c16.2 0 29.4-3.4 29.4-7.5m167.6 97.89v-60.2c-8.7 6.6-21.9 12.2-39.6 16.7c-28.5 7.3-66.1 11.2-106 11.2s-77.5-4-106-11.2c-17.7-4.5-30.9-10-39.6-16.7v60.2c-6.3 5.3-9.4 11.2-9.4 17.7v1.1c0 25.9 48.5 46.9 155 46.9c101.4 0 155-21 155-46.9v-1.1c0-6.5-3.1-12.4-9.4-17.7m0 128.9v-73.5c-8.7 6.6-21.9 12.2-39.6 16.7c-28.5 7.2-66.1 11.2-106 11.2s-77.5-4-106-11.2c-17.7-4.5-30.9-10.1-39.6-16.7v73.5c-6.3 5.3-9.4 11.2-9.4 17.7v.9c0 25.9 48.5 46.9 155 46.9c101.4 0 155-21 155-46.9v-.9c0-6.6-3.1-12.5-9.4-17.7m8.9 145.4c-1.1-4.9-4-9.4-8.9-13.5V350c-8.7 6.6-21.9 12.2-39.6 16.7c-28.5 7.2-66.1 11.2-106 11.2s-77.5-4-106-11.2c-17.7-4.5-30.9-10.1-39.6-16.7v76.5c-4.9 4.1-7.8 8.6-8.9 13.5c-.3 1.2-.5 2.5-.5 3.7v.5c0 5.7 2.3 10.9 7 15.6c17 18 64.8 30.8 148 30.8c60.2 0 103.6-7.4 128.9-18.9c17.3-7.5 26.1-16.6 26.1-27.5v-.5c0-1.2-.2-2.5-.5-3.7"/>'], // game-icons.net, Skoll, CC BY 3.0
+    'boule-cristal': ['0 0 24 24', '<path d="m9.38 8.38l2.12.96l2.12-.96l-.96 2.12l.96 2.12l-2.12-.96l-2.12.96l.96-2.12zM16.5 2.5l1.09 2.91L20.5 6.5l-2.91 1.09l-1.09 2.91l-1.09-2.91L12.5 6.5l2.91-1.09zM6 19h1v-1a1 1 0 0 1 1-1h.26a7.47 7.47 0 0 1-3.76-6.5A7.5 7.5 0 0 1 12 3c1.05 0 2.05.22 2.96.61l-.37.98l-1.42.53Q12.6 5 12 5a5.5 5.5 0 0 0-5.5 5.5A5.5 5.5 0 0 0 12 16c2.91 0 5.3-2.27 5.5-5.13l.91-2.46l.71-.27c.25.74.38 1.54.38 2.36c0 2.78-1.5 5.2-3.76 6.5H16a1 1 0 0 1 1 1v1h1a2 2 0 0 1 2 2v1H4v-1a2 2 0 0 1 2-2"/>'], // Material Design Icons, Apache 2.0
+    'mur-briques': ['0 0 512 512', '<path d="m494 18.02l-101 .103V119h101zm-119 .12l-238 .247V119h238zm-256 .266L18 18.51V119h101zM18 137v110h229V137zm247 0v110h229V137zM18 265v110h101V265zm119 0v110h238V265zm256 0v110h101V265zM18 393v100.98l229-.236V393zm247 0v100.727l229-.237V393z"/>'], // game-icons.net, Delapouite, CC BY 3.0
+    // Billet de Font Awesome (CC BY 4.0) et une pièce : un jeu d'argent
+    'loterie': ['0 0 512 512', '<mask id="MASQUE" maskUnits="userSpaceOnUse"><rect width="512" height="512" fill="#fff"/><circle cx="392" cy="392" r="142" fill="#000"/></mask><path mask="url(#MASQUE)" transform="translate(0 40) scale(.74)" d="M128 160h320v192H128V160zm400 96c0 26.51 21.49 48 48 48v96c0 26.51-21.49 48-48 48H48c-26.51 0-48-21.49-48-48v-96c26.51 0 48-21.49 48-48s-21.49-48-48-48v-96c0-26.51 21.49-48 48-48h480c26.51 0 48 21.49 48 48v96c-26.51 0-48 21.49-48 48zm-48-104c0-13.255-10.745-24-24-24H120c-13.255 0-24 10.745-24 24v208c0 13.255 10.745 24 24 24h336c13.255 0 24-10.745 24-24V152z"/><path fill-rule="evenodd" d="M284 392a108 108 0 1 0 216 0a108 108 0 1 0 -216 0zM308 392a84 84 0 1 0 168 0a84 84 0 1 0 -168 0zM328 392a64 64 0 1 0 128 0a64 64 0 1 0 -128 0z"/>'],
+    'pierre-tombale': ['0 0 512 512', '<path d="M256 46c-81.822 0-150 63.366-150 150v150c0 6.668-.757 23.558 0 30h300c.757-6.442 0-23.332 0-30V196c0-86.634-68.178-150-150-150M16 406v60h480v-60z"/>'], // game-icons.net, Lorc, CC BY 3.0
+    'pioche': ['0 0 24 24', '<path d="M14.79 10.62L3.5 21.9l-1.4-1.4L13.38 9.21zm4.48-2.89l.59-.59l-.79-.79l.64-.64l-1.42-1.42l-.64.64l-.79-.79l-.59.59c-1.74-1.42-3.7-2.56-5.8-3.36l-.83 1.79c1.75.92 3.36 2.03 4.86 3.34L14 7l3 3l.5-.5c1.31 1.5 2.42 3.11 3.34 4.86l1.79-.83c-.8-2.1-1.94-4.06-3.36-5.8"/>'], // Material Design Icons, Apache 2.0
+    'gyrophare': ['0 0 256 256', '<path d="M120 16V8a8 8 0 0 1 16 0v8a8 8 0 0 1-16 0m80 32a8 8 0 0 0 5.66-2.34l8-8a8 8 0 0 0-11.32-11.32l-8 8A8 8 0 0 0 200 48M50.34 45.66a8 8 0 0 0 11.32-11.32l-8-8a8 8 0 0 0-11.32 11.32ZM232 176v24a16 16 0 0 1-16 16H40a16 16 0 0 1-16-16v-24a16 16 0 0 1 16-16v-32a88 88 0 0 1 88.67-88c48.15.36 87.33 40.29 87.33 89v31a16 16 0 0 1 16 16m-97.32-88.11C153.67 91.08 168 108.32 168 128a8 8 0 0 0 16 0c0-27.4-20.07-51.43-46.68-55.89a8 8 0 1 0-2.64 15.78M216 200v-24H40v24z"/>'], // Phosphor, MIT
+    'tarte': ['0 0 24 24', '<g transform="translate(15.4 12) rotate(78) scale(1.02) translate(-12 -13.1)"><path d="M2.5 14.6h19l-2.1 5.1a1.3 1.3 0 0 1-1.2.8H5.8a1.3 1.3 0 0 1-1.2-.8z"/><circle cx="7" cy="11.3" r="3"/><circle cx="12" cy="9.7" r="4"/><circle cx="17" cy="11.3" r="3"/><rect x="4" y="11" width="16" height="2.7" rx="1"/></g><path d="M1 7.4h3.8M.7 12h3.2M1 16.6h3.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'], // dessin original
+  };
+
+  // ─── Styles ────────────────────────────────────────────────────────────────────────────────────
+
+  const STAR_CSS = `
+    .krr-masque { display: none !important; }
+    .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }
+    /* !important : au survol, le site passe tout le texte de la carte en blanc */
+    .krr-employe.krr-rouge { background-color: #e5534b !important; border-color: #e5534b !important; color: #fff !important; }
+    .krr-employe.krr-jaune { background-color: #f2c94c !important; border-color: #f2c94c !important; color: #272b30 !important; }
+  `;
+
   // Les boutons reprennent les classes Bootstrap du site, donc son thème.
   // Si le site ne stylise pas .btn, on leur donne un style neutre.
-  function injectStyle() {
-    const style = document.createElement('style');
-    style.textContent = `
-      .krr-bar { display: inline-flex; gap: .3em; margin-left: .4em; vertical-align: baseline; white-space: nowrap; }
-      .krr-bar .btn, .krr-global .btn { margin: 0; }
-      .krr-global .krr-all .fa { margin-right: .4em; }
-      .krr-global .krr-moves { margin-left: auto; }
-      .krr-bar .btn:focus:not(:focus-visible), .krr-global .btn:focus:not(:focus-visible),
-      .krr-moi-tab a:focus:not(:focus-visible) { outline: none; }
-      .krr-panel { margin: .3em 0 .2em; }
-      .krr-panel:not(.krr-open) { display: none; }
-      .krr-text { padding-left: .6em; border-left: 2px solid rgba(127, 127, 127, .5); }
-      .krr-liste { margin-bottom: .3em; }
-      .krr-compte { font-style: italic; opacity: .8; }
-      /* Seulement moi */
-      .krr-seulement-moi tr[data-krr-moi="0"] { display: none; }
-      .krr-seulement-moi tr[data-krr-moi="effet"] .krr-details { display: block; }
-      .krr-seulement-moi tr[data-krr-moi="effet"] .krr-details > ul > li:not(.krr-moi),
-      .krr-seulement-moi tr[data-krr-moi="effet"] .krr-details > ol > li:not(.krr-moi),
-      .krr-seulement-moi tr[data-krr-moi="effet"] .krr-liste,
-      .krr-seulement-moi tr[data-krr-moi="effet"] .krr-btn[data-krr-kind="details"] { display: none; }
-      .krr-sans-deplacements tr[data-krr-deplacement] { display: none; }
-      /* Colonne d'icônes : discrète, sans séparation visible avec ses voisines */
-      table tr > .krr-icone {
-        width: 1.4em; padding-left: .1em; padding-right: .3em; text-align: center;
-        white-space: nowrap; border-left: 0; border-right: 0; opacity: .75;
-      }
-      /* Agrandies de 30 % en 1.6.10 : Font Awesome 90 % → 117 %, SVG 100 % → 130 % */
-      table tr > .krr-icone .fa { font-size: 117%; }
-      table tr > .krr-icone .krr-svg { font-size: 130%; vertical-align: -.15em; }
-      .krr-vide { margin: .4em 0; font-style: italic; opacity: .8; }
-      /* Jour en en-tête, heure seule (en retrait si elle répète la précédente) */
-      .krr-jour-cache { display: none; }
-      /* Colonne Heure à la largeur de son contenu, quoi que demande la page */
-      table tr > td.krr-date, table tr > th.krr-col-heure { width: 1% !important; white-space: nowrap; }
-      .krr-heure.krr-meme { opacity: .35; }
-      /* Jour : bande grise, collée en haut de l'écran pendant qu'on fait défiler sa journée */
-      tr.krr-jour > td {
-        font-weight: bold; position: sticky; top: var(--krr-jour-haut, 0); z-index: 2;
-        background: var(--krr-jour-fond, rgba(127, 127, 127, .22)) !important;
-      }
-      tr.krr-jour[hidden] { display: none; }
-      .krr-fisc { opacity: .55; font-size: 90%; }
-      .krr-echec, .krr-echec .fa-percentage { color: #d9534f !important; }
-      .krr-reussite, .krr-reussite .fa-percentage { color: #5f9e6e !important; }
-      table tr > .krr-pct {
-        width: 1%; padding-left: .2em !important; padding-right: .25em !important;
-        text-align: center; white-space: nowrap; border-left: 0; border-right: 0;
-      }
-      table tr > .krr-pct:empty { padding: 0 !important; }
-      /* Lignes du rapport plus serrées */
-      tr[data-krr-moi] > td { padding-top: 2px !important; padding-bottom: 2px !important; }
-      tr.krr-jour > td { padding-top: 4px !important; padding-bottom: 4px !important; }
-      td.krr-trajet > .krr-trajet-texte { display: none; }
-      td.krr-trajet::before { content: attr(data-krr-trajet); }
-      tr[data-krr-trajet-masque] { display: none; }
-      .krr-global { display: flex; flex-wrap: wrap; gap: .4em; margin: .4em 0; }
+  const REPORT_CSS = `
+    .krr-bar { display: inline-flex; gap: .3em; margin-left: .4em; vertical-align: baseline; white-space: nowrap; }
+    .krr-bar .btn, .krr-global .btn { margin: 0; }
+    .krr-global .krr-all .fa { margin-right: .4em; }
+    .krr-global .krr-moves { margin-left: auto; }
+    .krr-bar .btn:focus:not(:focus-visible), .krr-global .btn:focus:not(:focus-visible),
+    .krr-moi-tab a:focus:not(:focus-visible) { outline: none; }
+    .krr-panel { margin: .3em 0 .2em; }
+    .krr-panel:not(.krr-open) { display: none; }
+    .krr-text { padding-left: .6em; border-left: 2px solid rgba(127, 127, 127, .5); }
+    .krr-liste { margin-bottom: .3em; }
+    .krr-compte { font-style: italic; opacity: .8; }
+    /* Seulement moi */
+    .krr-seulement-moi tr[data-krr-moi="0"] { display: none; }
+    .krr-seulement-moi tr[data-krr-moi="effet"] .krr-details { display: block; }
+    .krr-seulement-moi tr[data-krr-moi="effet"] .krr-details > ul > li:not(.krr-moi),
+    .krr-seulement-moi tr[data-krr-moi="effet"] .krr-details > ol > li:not(.krr-moi),
+    .krr-seulement-moi tr[data-krr-moi="effet"] .krr-liste,
+    .krr-seulement-moi tr[data-krr-moi="effet"] .krr-btn[data-krr-kind="details"] { display: none; }
+    .krr-sans-deplacements tr[data-krr-deplacement] { display: none; }
+    /* Colonne d'icônes : discrète, sans séparation visible avec ses voisines */
+    table tr > .krr-icone {
+      width: 1.4em; padding-left: .1em; padding-right: .3em; text-align: center;
+      white-space: nowrap; border-left: 0; border-right: 0; opacity: .75;
+    }
+    table tr > .krr-icone .fa { font-size: 117%; }
+    table tr > .krr-icone .krr-svg { font-size: 130%; vertical-align: -.15em; }
+    .krr-vide { margin: .4em 0; font-style: italic; opacity: .8; }
+    /* Jour en en-tête, heure seule (en retrait si elle répète la précédente) */
+    .krr-jour-cache { display: none; }
+    /* Colonne Heure à la largeur de son contenu, quoi que demande la page */
+    table tr > td.krr-date, table tr > th.krr-col-heure { width: 1% !important; white-space: nowrap; }
+    .krr-heure.krr-meme { opacity: .35; }
+    /* Jour : bande grise, collée en haut de l'écran pendant qu'on fait défiler sa journée */
+    tr.krr-jour > td {
+      font-weight: bold; position: sticky; top: var(--krr-jour-haut, 0); z-index: 2;
+      background: var(--krr-jour-fond, rgba(127, 127, 127, .22)) !important;
+    }
+    tr.krr-jour[hidden] { display: none; }
+    .krr-fisc { opacity: .55; font-size: 90%; }
+    .krr-echec, .krr-echec .fa-percentage { color: #d9534f !important; }
+    .krr-reussite, .krr-reussite .fa-percentage { color: #5f9e6e !important; }
+    table tr > .krr-pct {
+      width: 1%; padding-left: .2em !important; padding-right: .25em !important;
+      text-align: center; white-space: nowrap; border-left: 0; border-right: 0;
+    }
+    table tr > .krr-pct:empty { padding: 0 !important; }
+    /* Lignes du rapport plus serrées */
+    tr[data-krr-moi] > td { padding-top: 2px !important; padding-bottom: 2px !important; }
+    tr.krr-jour > td { padding-top: 4px !important; padding-bottom: 4px !important; }
+    td.krr-trajet > .krr-trajet-texte { display: none; }
+    td.krr-trajet::before { content: attr(data-krr-trajet); }
+    tr[data-krr-trajet-masque] { display: none; }
+    .krr-global { display: flex; flex-wrap: wrap; gap: .4em; margin: .4em 0; }
 
-      /* Site sans Bootstrap */
-      .krr-sans-theme .krr-btn, .krr-sans-theme .krr-all, .krr-sans-theme .krr-moves {
-        font: inherit; font-size: 85%; font-weight: normal; line-height: 1.3;
-        padding: 0 .45em; border: 1px solid currentColor; border-radius: 3px;
-        background: rgba(0, 0, 0, .08); color: inherit; cursor: pointer; opacity: .8;
-      }
-      .krr-sans-theme .krr-btn:hover, .krr-sans-theme .krr-btn:focus-visible,
-      .krr-sans-theme .krr-all:hover, .krr-sans-theme .krr-all:focus-visible,
-      .krr-sans-theme .krr-moves:hover, .krr-sans-theme .krr-moves:focus-visible { opacity: 1; }
-      .krr-sans-theme .krr-btn.active, .krr-sans-theme .krr-all.active,
-      .krr-sans-theme .krr-moves.active { background: rgba(0, 0, 0, .2); }
-    `;
-    document.head.appendChild(style);
-    if (!siteStylesButtons()) document.documentElement.classList.add('krr-sans-theme');
-  }
+    /* Site sans Bootstrap */
+    .krr-sans-theme :is(.krr-btn, .krr-all, .krr-moves, .krr-export) {
+      font: inherit; font-size: 85%; font-weight: normal; line-height: 1.3;
+      padding: 0 .45em; border: 1px solid currentColor; border-radius: 3px;
+      background: rgba(0, 0, 0, .08); color: inherit; cursor: pointer; opacity: .8;
+    }
+    .krr-sans-theme :is(.krr-btn, .krr-all, .krr-moves, .krr-export):is(:hover, :focus-visible) { opacity: 1; }
+    .krr-sans-theme :is(.krr-btn, .krr-all, .krr-moves).active { background: rgba(0, 0, 0, .2); }
+  `;
 
-  function siteStylesButtons() {
-    const probe = el('span', 'btn btn-default btn-xs');
-    probe.style.visibility = 'hidden'; // pas de position: absolute, ça forcerait display: block
-    document.body.appendChild(probe);
-    const styled = getComputedStyle(probe).display === 'inline-block';
-    probe.remove();
-    return styled;
-  }
+  start();
 })();

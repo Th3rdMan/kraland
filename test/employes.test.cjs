@@ -143,6 +143,15 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.equal(shown, true);
   });
 
+  await test('élément glissé entre l\'étoile et son étiquette : toujours une seule étiquette', async () => {
+    await page.$eval('#site-rouge img[src*="star"]', (img) => {
+      img.after(document.createElement('i'));
+      img.src = '/2/star0.gif';
+    });
+    await page.waitForFunction(() => document.querySelector('#site-rouge .krr-jaune'));
+    assert.deepEqual((await state(page, 'site-rouge')).etiquettes, ['Employé']);
+  });
+
   await test('script lancé deux fois : une seule étiquette par étoile', async () => {
     await page.addScriptTag({ path: SCRIPT });
     await page.waitForTimeout(50);

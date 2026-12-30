@@ -40,7 +40,7 @@ const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</t
   + '.btn { display: inline-block; padding: 6px 12px; font-size: 14px; line-height: 1.42857; border: 1px solid transparent; border-radius: 4px; }'
   + '.btn-xs { padding: 1px 5px; font-size: 12px; line-height: 1.5; border-radius: 3px; }'
   + '.xmini { font-size: 10px; } .btn-warning { background: #f89406; color: #fff; }'
-  + '#avatars a { display: block; box-sizing: border-box; height: 60px; padding: 10px; border: 1px solid; } .pull-left { float: left; }'
+  + '#avatars a { display: block; box-sizing: border-box; height: 60px; padding: 10px 15px; border: 1px solid; } .pull-left { float: left; }'
   + 'a.ds_game:hover { background-color: #ab6361; } a.ds_game:hover * { color: #FFF; }'
   + '</style></head><body><div class="list-group" id="groupe">'
   + card('rouge', 'Diligence', '', 'btn-warning', 1)
@@ -139,6 +139,18 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.deepEqual(await sizes(), expected);
     await page.$eval('#avatars', (t) => { t.innerHTML = String(t.innerHTML); });
     assert.deepEqual(await sizes(), expected);
+  });
+
+  await test('avatars centrés entre le bord et le nom, joueurs et PNJ ; objets inchangés', async () => {
+    const gaps = await page.$$eval('#avatars a', (cards) => Object.fromEntries(cards.map((a) => {
+      const img = a.querySelector('img').getBoundingClientRect();
+      const text = document.createRange();
+      text.selectNodeContents(a.querySelector('h4').firstChild);
+      return [a.id.slice(3), [img.left - a.getBoundingClientRect().left, text.getBoundingClientRect().left - img.right].map(Math.round)];
+    })));
+    const centered = [10, 9];
+    const site = [16, 3];
+    assert.deepEqual(gaps, { joueur: centered, pnj: centered, 'pnj-image-perso': centered, 'pnj-sans-bouton': centered, objet: site, batiment: site });
   });
 
   await test('étiquette à la hauteur du bouton PNJ, et les clics passent à la carte', async () => {

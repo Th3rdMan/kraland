@@ -62,7 +62,7 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
   Dans les cartes des groupes, l’étoile jaune ou rouge des employés devient une étiquette **Employé** de la même couleur, à la taille du bouton **PNJ**. L’étoile est seulement masquée, et les groupes rechargés sans changer de page sont retouchés aussi.
 
 - 🖼️ **Avatars des joueurs en 50 × 50** (hors rapport)  
-  Dans les cartes des groupes, l’avatar des joueurs passe de 32 × 32 à 50 × 50, sans changer la hauteur de la carte. Les PNJ, les objets et les bâtiments gardent leur taille.
+  Dans les cartes des groupes, l’avatar des joueurs passe de 32 × 32 à 50 × 50, sans changer la hauteur de la carte. Les avatars, PNJ compris, sont centrés entre le bord de la carte et le nom. Les PNJ, les objets et les bâtiments restent en 32 × 32.
 
 ---
 

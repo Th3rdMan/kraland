@@ -1761,10 +1761,15 @@
 
   // Cartes des groupes. Tout en CSS pour les avatars : les groupes rechargés suivent d'eux-mêmes.
   const GROUP_CSS = `
+    /* Avatars centrés entre le bord de la carte et le nom, qui ne bouge pas : le site laisse 16 px à gauche
+       et 3 à droite (posés dans la balise, d'où !important) */
+    td > a.ds_game > img.pull-left[width="32"]:not([src*="/2/mat/"], [src*="/2/map/"]) {
+      margin-left: -6px; margin-right: 9px !important;
+    }
     /* Avatar des joueurs en 50 × 50 au lieu de 32 × 32. Un PNJ a un bouton PNJ ou une image /2/npc/ ;
        /2/mat/ et /2/map/ sont des objets et des bâtiments. La marge le centre dans la carte, haute de 60. */
     td > a.ds_game:not(:has(button.xmini)) > img.pull-left[width="32"]:not([src*="/2/npc/"], [src*="/2/mat/"], [src*="/2/map/"]) {
-      width: 50px; height: 50px; margin-top: -5px; margin-bottom: -5px; object-fit: cover;
+      width: 50px; height: 50px; margin-top: -6px; margin-bottom: -6px; object-fit: cover;
     }
     .krr-masque { display: none !important; }
     .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }

@@ -16,14 +16,24 @@ const card = (id, name, extra, pnj, star) => `<a id="${id}" class="list-group-it
   + '<div class="ki-cg-actions"><a href="#" class="btn btn-default btn-xs"><i class="fa fa-id-card"></i></a></div></div>'
   + '<div class="ki-qa-speak"><a href="#" class="btn btn-default btn-xs">Parler</a></div></div></a>';
 
+// Carte telle que le site l'affiche sans refonte (classes ds_game et list-group-item-heading du site)
+const siteCard = (id, name, extra, pnj, star) => `<a id="${id}" class="list-group-item ds_game alert1" href="#" data-toggle="tooltip"`
+  + ` data-original-title="${name} (50/50 PV)"><img src="/2/npc/1.jpg" width="32" height="32" class="pull-left" alt="">`
+  + `<h4 class="list-group-item-heading">${name} ${extra}<button type="button" class="btn ${pnj} btn-xs xmini">PNJ</button>`
+  + ` <img src="/2/star${star}.gif" alt="r"></h4><p class="list-group-item-text">[Garde du Port]</p></a>`;
+
 const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</title><style>'
   + 'body { font: 14px sans-serif; } h4 { font-size: 18px; }'
   + '.btn { display: inline-block; padding: 6px 12px; font-size: 14px; line-height: 1.42857; border: 1px solid transparent; border-radius: 4px; }'
   + '.btn-xs { padding: 1px 5px; font-size: 12px; line-height: 1.5; border-radius: 3px; }'
   + '.xmini { font-size: 10px; } .btn-warning { background: #f89406; color: #fff; }'
+  + 'a.ds_game:hover { background-color: #ab6361; } a.ds_game:hover * { color: #FFF; }'
   + '</style></head><body><div class="list-group" id="groupe">'
   + card('rouge', 'Diligence', '', 'btn-warning', 1)
   + card('jaune', 'Le Héron', '<span class="mini"><sup>[Ligue des Hérons]</sup></span> ', 'btn-secondary', 0)
+  + '</div><div class="list-group" id="groupe-site">'
+  + siteCard('site-rouge', 'Fiacre', '', 'btn-warning', 1)
+  + siteCard('site-jaune', 'Pépin Lefort', '<span class="mini"><sup>[Ligue des Hérons]</sup></span> ', 'btn-secondary', 0)
   + '</div><table><tr><td id="ailleurs">Classement <img src="/2/star1.gif" alt="r"></td></tr></table></body></html>';
 
 const GIF = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64');
@@ -39,7 +49,7 @@ async function test(name, fn) {
 }
 
 // État d'une carte : étoile visible ?, étiquettes, couleur
-const state = (page, id) => page.$eval(`#${id} .ki-cg-name`, (h4) => {
+const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
   const img = h4.querySelector('img[src*="star"]');
   const labels = [...h4.querySelectorAll('.krr-employe')];
   return {
@@ -81,6 +91,18 @@ const state = (page, id) => page.$eval(`#${id} .ki-cg-name`, (h4) => {
 
   await test('étoile jaune : étiquette « Employé » jaune', async () => {
     assert.deepEqual(await state(page, 'jaune'), { etoile: false, etiquettes: ['Employé'], couleur: ['krr-jaune'], apresEtoile: true });
+  });
+
+  await test('cartes du site, sans refonte : étoiles rouge et jaune remplacées', async () => {
+    assert.deepEqual(await state(page, 'site-rouge'), { etoile: false, etiquettes: ['Employé'], couleur: ['krr-rouge'], apresEtoile: true });
+    assert.deepEqual(await state(page, 'site-jaune'), { etoile: false, etiquettes: ['Employé'], couleur: ['krr-jaune'], apresEtoile: true });
+  });
+
+  await test('au survol de la carte, l\'étiquette jaune garde son texte sombre', async () => {
+    await page.hover('#site-jaune h4');
+    const color = await page.$eval('#site-jaune .krr-employe', (l) => getComputedStyle(l).color);
+    await page.mouse.move(0, 0);
+    assert.equal(color, 'rgb(39, 43, 48)');
   });
 
   await test('une étoile hors des groupes reste telle quelle', async () => {

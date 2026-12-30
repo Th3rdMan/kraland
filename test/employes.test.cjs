@@ -272,7 +272,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
         ordre: ['.alert100', '.krr-carte-nom', '.alert106', '.fa-coins', '.alert101', '.alert121', '.c100', '.alert11'].map((s) => box(s).top),
         nom: c.querySelector('.krr-carte-nom').textContent,
         fonction: c.querySelector('.alert106').textContent.trim(),
-        banniere: /flag\d/.exec(getComputedStyle(c.querySelector('.krr-carte-entete'), '::before').backgroundImage)[0],
+        banniere: /logo\d/.exec(getComputedStyle(c.querySelector('.krr-carte-entete'), '::before').backgroundImage)[0],
         lignes: [tops('.krr-carte-caracs > a'), tops('.krr-carte-actions > a')],
         memeLargeur: Math.max(...widths) - Math.min(...widths) <= 1,
         classes: [...c.querySelectorAll('.krr-carte-classes > a')].map((a) => a.title),
@@ -283,7 +283,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     });
     assert.deepEqual(card.ordre, [...card.ordre].sort((a, b) => a - b));
     delete card.ordre;
-    assert.deepEqual(card, { nom: 'Gaspard Tournesol', fonction: 'Ministre de l\'Information', banniere: 'flag3', lignes: [1, 1], memeLargeur: true, classes: ['Artiste 6'], etoileDansLeCoin: true, avatar: [100, 175], boutons: 14 });
+    assert.deepEqual(card, { nom: 'Gaspard Tournesol', fonction: 'Ministre de l\'Information', banniere: 'logo3', lignes: [1, 1], memeLargeur: true, classes: ['Artiste 6'], etoileDansLeCoin: true, avatar: [100, 175], boutons: 14 });
   });
 
   await test('carte de personnage : rechargée, elle est redessinée ; bloc manquant, elle reste celle du site', async () => {

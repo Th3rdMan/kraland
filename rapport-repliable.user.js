@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.14.1
+// @version      1.15.0
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage redessinée, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -1938,9 +1938,10 @@
   // Carte d'un joueur : ni bouton PNJ, ni image de PNJ, d'objet ou de bâtiment
   const PLAYER_CARD = 'td > a.ds_game:not(:has(button.xmini, '
     + 'img.pull-left:is([src*="/2/npc/"], [src*="/2/mat/"], [src*="/2/map/"])))';
-  // Grand drapeau (flag8.gif, 200 × 140) de chaque petit drapeau du site (f8.png, 20 × 13)
-  const flagCss = (selector) => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `
-    ${selector}:has(img[src$="/2/world/f${n}.png"])::before { background-image: url("//img7.kraland.org/2/world/flag${n}.gif"); }`).join('');
+  // Pour chaque petit drapeau du site (f8.png), sa grande image : « flag » (flag8.gif, 200 × 140)
+  // ou « logo » (logo8.gif, 106 × 34, tout en longueur)
+  const flagCss = (selector, image) => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `
+    ${selector}:has(img[src$="/2/world/f${n}.png"])::before { background-image: url("//img7.kraland.org/2/world/${image}${n}.gif"); }`).join('');
 
   // Cartes des groupes. Tout en CSS pour les avatars et les drapeaux : les groupes rechargés suivent d'eux-mêmes.
   const GROUP_CSS = `
@@ -1962,7 +1963,7 @@
     ${PLAYER_CARD}::before {
       content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
       background: center / 106% auto no-repeat; opacity: .15;
-    }${flagCss(PLAYER_CARD)}
+    }${flagCss(PLAYER_CARD, 'flag')}
     .krr-masque { display: none !important; }
     .krr-type-court { display: none; }
     .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }
@@ -1994,15 +1995,16 @@
     .krr-carte > .panel-body { padding: 0; margin: 0; border: 0; background: none; box-shadow: none; }
     .krr-carte > .panel-body > * { margin: 0; border: 0; border-top: 1px solid rgba(127, 127, 127, .25); border-radius: 0; }
     .krr-carte > .panel-body > :is(br, .krr-carte-reste) { display: none; }
-    /* En-tête : bannière, puis tout est centré dessous */
+    /* En-tête : drapeau entier, puis tout est centré dessous. L'avatar n'en couvre que le bas,
+       pour laisser voir l'emblème. */
     .krr-carte > .krr-carte-entete {
       display: flex; flex-direction: column; align-items: center; gap: 5px; isolation: isolate;
-      padding: 20px 14px 12px; border: 0; background: none; text-shadow: none; color: inherit;
+      padding: 78px 14px 12px; border: 0; background: none; text-shadow: none; color: inherit;
     }
     .krr-carte-entete::before {
-      content: ""; position: absolute; inset: 0 0 auto; height: 64px; z-index: -1; border-radius: 5px 5px 0 0;
-      background: rgba(127, 127, 127, .25) center / cover no-repeat; opacity: .6;
-    }${flagCss('.krr-carte-entete')}
+      content: ""; position: absolute; inset: 0 0 auto; height: 86px; z-index: -1; border-radius: 5px 5px 0 0;
+      background: rgba(127, 127, 127, .25) center / 100% 100% no-repeat; opacity: .85;
+    }${flagCss('.krr-carte-entete', 'logo')}
     /* Avatar entier : 100 de large, hauteur selon l'image (le site impose 79 × 79 dans la balise) */
     .krr-carte-entete > .btn.alert100 { background: none; box-shadow: none; border-radius: 8px; }
     .krr-carte-entete > .btn.alert100 > div { width: 100px !important; height: auto !important; }

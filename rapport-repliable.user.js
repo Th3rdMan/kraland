@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name         Kraland – Rapport épuré
+// @name         Kraland Confort
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.10.1
-// @description  Nettoie le rapport privé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON) et, dans les groupes, remplace l'étoile des employés par une étiquette « Employé » et agrandit l'avatar des joueurs. Rien n'est supprimé.
+// @version      1.11.0
+// @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, avatar des joueurs agrandi, leur drapeau en fond. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
 // @match        http://kraland.org/*
@@ -152,7 +152,7 @@
     try {
       fn();
     } catch (err) {
-      console.warn('Rapport épuré : étape ignorée', err);
+      console.warn('Kraland Confort : étape ignorée', err);
     }
   }
 
@@ -231,7 +231,7 @@
     try {
       return enhance(cell);
     } catch (err) {
-      console.warn('Rapport épuré : ligne laissée telle quelle', err);
+      console.warn('Kraland Confort : ligne laissée telle quelle', err);
       cell.replaceChildren(...original.childNodes);
       return false;
     }
@@ -1015,7 +1015,7 @@
       if (missing) exportIncomplete(btn, missing);
       else exportIdle(btn);
     } catch (err) {
-      console.warn('Rapport épuré : export impossible', err);
+      console.warn('Kraland Confort : export impossible', err);
       exportShow(btn, 'exclamation-triangle', 'Échec');
       btn.title = 'Export impossible : ' + err.message;
       setTimeout(() => exportIdle(btn), 4000);
@@ -1759,7 +1759,14 @@
 
   // ─── Styles ────────────────────────────────────────────────────────────────────────────────────
 
-  // Cartes des groupes. Tout en CSS pour les avatars : les groupes rechargés suivent d'eux-mêmes.
+  // Carte d'un joueur : ni bouton PNJ, ni image de PNJ, d'objet ou de bâtiment
+  const PLAYER_CARD = 'td > a.ds_game:not(:has(button.xmini, '
+    + 'img.pull-left:is([src*="/2/npc/"], [src*="/2/mat/"], [src*="/2/map/"])))';
+  // Grand drapeau (flag8.gif, 200 × 140) de chaque petit drapeau du site (f8.png, 20 × 13)
+  const FLAG_CSS = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `
+    ${PLAYER_CARD}:has(img[src$="/2/world/f${n}.png"])::before { background-image: url("//img7.kraland.org/2/world/flag${n}.gif"); }`).join('');
+
+  // Cartes des groupes. Tout en CSS pour les avatars et les drapeaux : les groupes rechargés suivent d'eux-mêmes.
   const GROUP_CSS = `
     /* Barre de vie sous le drapeau : l'image commence par 2 lignes blanches, visibles sur le thème sombre */
     img[src*="/2/pdv"][height="8"] { clip-path: inset(2px 0 0 0); }
@@ -1768,11 +1775,17 @@
     td > a.ds_game > img.pull-left[width="32"]:not([src*="/2/mat/"], [src*="/2/map/"]) {
       margin-left: -6px; margin-right: 9px !important;
     }
-    /* Avatar des joueurs en 50 × 50 au lieu de 32 × 32. Un PNJ a un bouton PNJ ou une image /2/npc/ ;
-       /2/mat/ et /2/map/ sont des objets et des bâtiments. La marge le centre dans la carte, haute de 60. */
-    td > a.ds_game:not(:has(button.xmini)) > img.pull-left[width="32"]:not([src*="/2/npc/"], [src*="/2/mat/"], [src*="/2/map/"]) {
+    /* Avatar des joueurs en 50 × 50 au lieu de 32 × 32. La marge le centre dans la carte, haute de 60. */
+    ${PLAYER_CARD} > img.pull-left[width="32"] {
       width: 50px; height: 50px; margin-top: -6px; margin-bottom: -6px; object-fit: cover;
     }
+    /* Drapeau du joueur en fond, estompé : par-dessus la couleur de la carte (survol compris), sous son contenu.
+       Un peu plus large que la carte, pour cacher le bord sombre de l'image. */
+    ${PLAYER_CARD} { position: relative; isolation: isolate; }
+    ${PLAYER_CARD}::before {
+      content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+      background: center / 106% auto no-repeat; opacity: .25;
+    }${FLAG_CSS}
     .krr-masque { display: none !important; }
     .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }
     /* !important : au survol, le site passe tout le texte de la carte en blanc */

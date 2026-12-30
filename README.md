@@ -1,6 +1,6 @@
 # 🛋️ Kraland Confort
 
-![Version](https://img.shields.io/badge/Version-1.15.0-blue)
+![Version](https://img.shields.io/badge/Version-1.15.1-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -61,7 +61,7 @@
   Les entrées ajoutées en cours de route (par exemple par le script Eleven) sont traitées aussi, filtre compris.
 
 - 🏷️ **Étiquette « Employé »** (hors rapport)  
-  Dans les cartes des groupes, l’étoile jaune ou rouge des employés devient une étiquette **Employé** de la même couleur, à la taille du bouton **PNJ**. L’étoile est seulement masquée, et les groupes rechargés sans changer de page sont retouchés aussi. Sur le matériel, la même étoile devient une étiquette à simple contour : **Œuvre** pour un tableau ou une sculpture, **Perso** pour les autres objets, dans la couleur de l’étoile.
+  Dans les cartes des groupes, l’étoile jaune ou rouge des employés devient une étiquette **Employé** de la même couleur, à la taille du bouton **PNJ**. L’étoile est seulement masquée, et les groupes rechargés sans changer de page sont retouchés aussi. Sur le matériel, la même étoile, jaune ou rouge, est redessinée dans un cadre de sa couleur.
 
 - 🖼️ **Avatars des joueurs en 50 × 50** (hors rapport)  
   Dans les cartes des groupes, l’avatar des joueurs passe de 32 × 32 à 50 × 50, sans changer la hauteur de la carte. Les avatars, PNJ compris, sont centrés entre le bord de la carte et le nom. Les PNJ, les objets et les bâtiments restent en 32 × 32.

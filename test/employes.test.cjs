@@ -127,6 +127,40 @@ const state = (page, id) => page.$eval(`#${id} .ki-cg-name`, (h4) => {
     assert.deepEqual((await state(page, 'rouge')).etiquettes, ['Employé']);
   });
 
+  await test('carte nommée après coup (classe posée plus tard) : étoile remplacée', async () => {
+    // Carte construite par script, comme sur le site : les liens restent imbriqués dans la carte
+    await page.evaluate((html) => {
+      const a = document.createElement('a');
+      a.id = 'nommee';
+      a.className = 'list-group-item';
+      a.innerHTML = html.replace(/^<a[^>]*>/, '').replace(/<\/a>$/, '');
+      document.getElementById('groupe').appendChild(a);
+      setTimeout(() => a.classList.add('ki-cg-card'), 30);
+    }, card('nommee', 'Zoé Martel', '', 'btn-warning', 0));
+    await page.waitForFunction(() => document.querySelector('#nommee .krr-employe'));
+    assert.deepEqual(await state(page, 'nommee'), { etoile: false, etiquettes: ['Employé'], couleur: ['krr-jaune'], apresEtoile: true });
+  });
+
+  await test('une erreur dans la partie rapport ne bloque pas l\'étiquette', async () => {
+    const p2 = await browser.newPage();
+    const errs = [];
+    p2.on('pageerror', (e) => errs.push(String(e)));
+    await p2.goto(url);
+    // Panne simulée au premier pas du rapport (recherche des onglets)
+    await p2.evaluate(() => {
+      const orig = Document.prototype.querySelectorAll;
+      Document.prototype.querySelectorAll = function (sel) {
+        if (sel === 'ul.nav-tabs') throw new Error('panne simulée');
+        return orig.call(this, sel);
+      };
+    });
+    await p2.addScriptTag({ path: SCRIPT });
+    const st = await state(p2, 'rouge');
+    await p2.close();
+    assert.ok(errs.some((e) => e.includes('panne simulée')), 'la panne doit avoir eu lieu');
+    assert.deepEqual(st, { etoile: false, etiquettes: ['Employé'], couleur: ['krr-rouge'], apresEtoile: true });
+  });
+
   await test('aucune erreur JavaScript', async () => {
     assert.deepEqual(errors.map(String), []);
   });

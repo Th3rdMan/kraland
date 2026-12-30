@@ -32,7 +32,7 @@ const AVATARS = [
   ['batiment', '/2/map/1/4024.gif', false],
 ];
 const avatarRow = ([id, src, pnj]) => `<tr><td><a id="av-${id}" class="list-group-item ds_game alert1" href="#">`
-  + `<img src="${src}" width="32" height="32" class="pull-left" alt="" style="margin-right:3px;"><h4 class="list-group-item-heading">Nom `
+  + `<img src="${src}" width="32" height="32" class="pull-left" alt="" style="margin-right:3px;"><img src="/2/world/f8.png" alt="8"><h4 class="list-group-item-heading">Nom `
   + `${pnj ? '<button type="button" class="btn btn-danger btn-xs xmini">PNJ</button>' : ''}</h4></a></td></tr>`;
 
 const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</title><style>'
@@ -171,6 +171,20 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       return [img.width, img.height, ...Array.from({ length: 8 }, (_, y) => [...ctx.getImageData(10, y, 1, 1).data].slice(0, 3).join())];
     }, shot.toString('base64'));
     assert.deepEqual(rows, [20, 8, ...Array(2).fill('255,0,255'), ...Array(6).fill('51,51,51')]);
+  });
+
+  await test('drapeau en fond : cartes des joueurs seulement, sous le contenu', async () => {
+    const flags = await page.$$eval('#avatars a', (cards) => Object.fromEntries(cards.map((a) => {
+      const before = getComputedStyle(a, '::before');
+      const flag = /flag\d\.gif/.exec(before.backgroundImage);
+      return [a.id.slice(3), flag && [flag[0], before.zIndex, before.opacity]];
+    })));
+    assert.deepEqual(flags, { joueur: ['flag8.gif', '-1', '0.25'], pnj: null, 'pnj-image-perso': null, 'pnj-sans-bouton': null, objet: null, batiment: null });
+    const other = await page.$eval('#av-joueur', (a) => {
+      a.querySelector('img[src*="/world/"]').src = '/2/world/f3.png';
+      return getComputedStyle(a, '::before').backgroundImage;
+    });
+    assert.match(other, /flag3\.gif/);
   });
 
   await test('étiquette à la hauteur du bouton PNJ, et les clics passent à la carte', async () => {

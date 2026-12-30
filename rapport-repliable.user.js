@@ -1779,6 +1779,13 @@
     ${PLAYER_CARD} > img.pull-left[width="32"] {
       width: 50px; height: 50px; margin-top: -6px; margin-bottom: -6px; object-fit: cover;
     }
+    /* Drapeau du joueur en fond, estompé : par-dessus la couleur de la carte (survol compris), sous son contenu.
+       Un peu plus large que la carte, pour cacher le bord sombre de l'image. */
+    ${PLAYER_CARD} { position: relative; isolation: isolate; }
+    ${PLAYER_CARD}::before {
+      content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+      background: center / 106% auto no-repeat; opacity: .25;
+    }${FLAG_CSS}
     .krr-masque { display: none !important; }
     .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }
     /* !important : au survol, le site passe tout le texte de la carte en blanc */

@@ -3,8 +3,8 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.13.0
-// @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. PV, PM et PP avec leur maximum. Rien n'est supprimé.
+// @version      1.14.0
+// @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage redessinée, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
 // @match        http://kraland.org/*
@@ -54,6 +54,8 @@
   // Type abrégé d'un PNJ renommé : « Serveuse [Paysanne Eff.] »
   const NPC_TYPES = 'td > a.ds_game:has(button.xmini) > h4 .mini > sup';
 
+  // Avatar du personnage, dans la colonne de gauche des pages « Jouer »
+  const CARD_AVATAR = '#col-left > .list-group a.alert100';
   // Boutons PV, PM et PP du personnage, dans la colonne de gauche du plateau
   const STATS = 'a.btn.alert141, a.btn.alert142, a.btn.alert143';
 
@@ -1229,9 +1231,10 @@
 
   // ─── Groupes : étiquette « Employé », type des PNJ ─────────────────────────────────────────────────────────────────────
 
-  // Retouche le plateau (cartes des groupes, PV, PM et PP), y compris quand il se recharge
+  // Retouche le plateau (cartes des groupes, carte de personnage, PV, PM et PP), y compris quand il se recharge
   function startBoard() {
-    addStyle(GROUP_CSS + STAT_CSS);
+    addStyle(GROUP_CSS + STAT_CSS + CARD_CSS);
+    attempt(() => scanCards(document));
     attempt(() => scanStats(document));
     scanStars(document);
     scanTypes(document);
@@ -1244,6 +1247,7 @@
             scanStars(node);
             scanTypes(node);
             scanStats(node);
+            attempt(() => scanCards(node));
           }
         } else if (mu.target.classList.contains('krr-masque')) {
           // Étoile déjà remplacée dont l'image change : on suit, même si ce n'est plus une étoile
@@ -1312,6 +1316,58 @@
     const names = (known ? [known] : Object.values(LONG_TYPES)).flatMap((n) => n.split('/'));
     const matches = names.filter((n) => n.startsWith(start));
     return matches.length === 1 ? matches[0] : short;
+  }
+
+  // ─── Carte de personnage ───────────────────────────────────────────────────────────────────────
+
+  function scanCards(root) {
+    root.querySelectorAll(CARD_AVATAR).forEach(drawCard);
+  }
+
+  // Bannière au drapeau, avatar, nom, fonction, argent et classes en haut, puis une section par
+  // bloc du site. Ses boutons sont déplacés tels quels : clics et infobulles sont conservés.
+  // S'il manque un bloc essentiel, la carte du site reste comme elle est.
+  function drawCard(avatar) {
+    const card = avatar.closest('.list-group');
+    const header = card && card.querySelector(':scope > .list-group-item.active');
+    const panel = card && card.querySelector(':scope > .panel-body');
+    if (!header || !panel || card.classList.contains('krr-carte')) return;
+    const top = [...panel.children].find((block) => block.contains(avatar));
+    const force = panel.querySelector('a.alert121');
+    const clock = panel.querySelector('.c100');
+    const nameNode = [...header.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+    if (!top || !force || !clock || !nameNode) return;
+
+    const job = top.querySelector('a.alert106');
+    const coins = top.querySelector('.fa-coins');
+    const star = top.querySelector('a.alert107');
+    const classes = top.querySelector('a.alert101')?.parentElement;
+    const name = el('span', 'krr-carte-nom');
+    name.textContent = nameNode.textContent.trim();
+    nameNode.replaceWith(name);
+    if (job) completeJob(job);
+    header.prepend(avatar);
+    name.after(...[job, coins && coins.parentElement, classes].filter(Boolean));
+    if (classes) classes.classList.add('krr-carte-classes');
+    // L'étoile n'est pas une classe : elle passe dans le coin, en face de la croix
+    if (star) header.prepend(star);
+
+    header.classList.add('krr-carte-entete');
+    top.classList.add('krr-carte-reste');
+    force.parentElement.classList.add('krr-carte-caracs');
+    clock.closest('.row').classList.add('krr-carte-etat');
+    const actions = panel.lastElementChild;
+    if (actions.matches('.t:not(.row)')) actions.classList.add('krr-carte-actions');
+    // Le centre de l'horloge doit être opaque : il prend la couleur du panneau, donc du thème
+    card.style.setProperty('--krr-carte-fond', getComputedStyle(panel).backgroundColor);
+    card.classList.add('krr-carte');
+  }
+
+  // « Ministre Informat... » -> le nom entier, que le site donne dans l'infobulle
+  function completeJob(job) {
+    const full = job.dataset.originalTitle || job.title;
+    const node = [...job.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim().endsWith('...'));
+    if (full && node) node.textContent = ' ' + full;
   }
 
   // ─── PV, PM et PP ──────────────────────────────────────────────────────────────────────────────
@@ -1883,8 +1939,8 @@
   const PLAYER_CARD = 'td > a.ds_game:not(:has(button.xmini, '
     + 'img.pull-left:is([src*="/2/npc/"], [src*="/2/mat/"], [src*="/2/map/"])))';
   // Grand drapeau (flag8.gif, 200 × 140) de chaque petit drapeau du site (f8.png, 20 × 13)
-  const FLAG_CSS = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `
-    ${PLAYER_CARD}:has(img[src$="/2/world/f${n}.png"])::before { background-image: url("//img7.kraland.org/2/world/flag${n}.gif"); }`).join('');
+  const flagCss = (selector) => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `
+    ${selector}:has(img[src$="/2/world/f${n}.png"])::before { background-image: url("//img7.kraland.org/2/world/flag${n}.gif"); }`).join('');
 
   // Cartes des groupes. Tout en CSS pour les avatars et les drapeaux : les groupes rechargés suivent d'eux-mêmes.
   const GROUP_CSS = `
@@ -1906,7 +1962,7 @@
     ${PLAYER_CARD}::before {
       content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
       background: center / 106% auto no-repeat; opacity: .15;
-    }${FLAG_CSS}
+    }${flagCss(PLAYER_CARD)}
     .krr-masque { display: none !important; }
     .krr-type-court { display: none; }
     .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }
@@ -1928,6 +1984,78 @@
     .krr-stat-compte > b { font-size: 14px; }
     .krr-stat-trait.progress { flex: 0 0 100%; height: 5px; margin: 1px 0 0; }
     .krr-stat-trait > .progress-bar { display: block; height: 100%; }
+  `;
+
+  // Traits et fonds en gris transparent, pour convenir au thème clair comme au thème sombre
+  const CARD_CSS = `
+    .krr-carte {
+      background: var(--krr-carte-fond); border: 1px solid rgba(0, 0, 0, .4); border-radius: 6px;
+    }
+    .krr-carte > .panel-body { padding: 0; margin: 0; border: 0; background: none; box-shadow: none; }
+    .krr-carte > .panel-body > * { margin: 0; border: 0; border-top: 1px solid rgba(127, 127, 127, .25); border-radius: 0; }
+    .krr-carte > .panel-body > :is(br, .krr-carte-reste) { display: none; }
+    /* En-tête : bannière, puis tout est centré dessous */
+    .krr-carte > .krr-carte-entete {
+      display: flex; flex-direction: column; align-items: center; gap: 5px; isolation: isolate;
+      padding: 20px 14px 12px; border: 0; background: none; text-shadow: none; color: inherit;
+    }
+    .krr-carte-entete::before {
+      content: ""; position: absolute; inset: 0 0 auto; height: 64px; z-index: -1; border-radius: 5px 5px 0 0;
+      background: rgba(127, 127, 127, .25) center / cover no-repeat; opacity: .6;
+    }${flagCss('.krr-carte-entete')}
+    .krr-carte-entete > .btn.alert100 { background: none; box-shadow: none; border-radius: 50%; }
+    .krr-carte-entete > .btn.alert100 img { width: 79px; height: 79px; object-fit: cover; }
+    .krr-carte-nom { font-size: 17px; font-weight: bold; line-height: 1.2; text-align: center; }
+    .krr-carte-entete > .btn.alert106 {
+      padding: 0 4px; border: 0; background: none; box-shadow: none; text-shadow: none; color: inherit; white-space: normal;
+    }
+    .krr-carte-entete > .btn.alert106:hover { background: rgba(127, 127, 127, .15); }
+    .krr-carte-entete > .mini { margin: 0; }
+    .krr-carte-entete .fa-coins { color: #e0a030; }
+    /* Icônes de classes : sans cadre de bouton, réunies dans un même bandeau */
+    .krr-carte-entete > .krr-carte-classes {
+      display: flex; justify-content: center; gap: 8px; margin: 4px 0 0 !important; padding: 5px 10px;
+      border-radius: 6px; background: rgba(127, 127, 127, .15);
+    }
+    .krr-carte-classes > .btn { margin: 0 !important; border: 0; background: none; box-shadow: none; }
+    .krr-carte-classes > .btn > img { display: block; border-radius: 4px; }
+    .krr-carte-classes > .btn:hover > img { outline: 2px solid rgba(255, 255, 255, .6); }
+    /* Dans les coins de la bannière : l'étoile et la croix */
+    .krr-carte-entete > :is(.btn.alert107, #slide-submenu) {
+      position: absolute; top: 8px; width: 24px; height: 24px; padding: 0 !important; border: 0; border-radius: 4px;
+      background: rgba(0, 0, 0, .55); box-shadow: none; color: #fff; font-size: 13px; line-height: 24px; text-align: center;
+    }
+    .krr-carte-entete > .btn.alert107 { left: 8px; }
+    .krr-carte-entete > #slide-submenu { right: 8px; }
+    .krr-carte :is(.krr-carte-classes, .krr-carte-etat)::before,
+    .krr-carte :is(.krr-carte-classes, .krr-carte-etat)::after { display: none; }
+    /* Caractéristiques : une seule bande */
+    .krr-carte .krr-carte-caracs { display: grid; grid-template-columns: repeat(6, 1fr); padding: 10px 8px; }
+    .krr-carte-caracs > .btn {
+      float: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-shadow: none;
+      color: inherit; line-height: 1.35;
+    }
+    .krr-carte-caracs > .btn ~ .btn { border-left: 1px solid rgba(127, 127, 127, .25); }
+    .krr-carte-caracs > .btn:hover { background: rgba(127, 127, 127, .15); }
+    .krr-carte-caracs strong { font-size: 16px; }
+    .krr-carte .panel-default { background: none; box-shadow: none; }
+    .krr-carte .panel-default > .panel-heading { padding: 9px 14px; border: 0; background: none; }
+    .krr-carte .panel-default .panel-title { font-size: 14px; }
+    /* Horloge, PV, PM et PP */
+    .krr-carte .krr-carte-etat { display: flex; align-items: center; gap: 14px; padding: 10px 14px !important; }
+    .krr-carte-etat > * { float: none; width: auto; padding: 0; }
+    .krr-carte-etat > :last-child { flex: 1; min-width: 0; }
+    .krr-carte-etat .row { margin: 0; }
+    .krr-carte-etat .krr-stat-colonne { padding: 0; }
+    .krr-carte .c100 { margin: 0; background-color: rgba(127, 127, 127, .3); }
+    .krr-carte .c100::after { background-color: var(--krr-carte-fond); }
+    .krr-carte .c100 > span { color: inherit; }
+    /* Actions : quatre par ligne, toutes de la même taille */
+    .krr-carte .krr-carte-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 12px 14px; }
+    .krr-carte-actions > hr { display: none; }
+    .krr-carte-actions > :not(.btn) { grid-column: 1 / -1; }
+    .krr-carte-actions > .btn { padding: 6px 1px 5px; font-size: 11px; line-height: 1.3; white-space: normal; }
+    .krr-carte-actions > .btn > i { display: block; margin-bottom: 3px; font-size: 16px; }
   `;
 
   // Les boutons reprennent les classes Bootstrap du site, donc son thème.

@@ -58,6 +58,21 @@ const statRow = ([n, name, value, missing]) => `<div class="col-sm-4"><div class
   + `<div class="progress-bar progress-bar-warning" style="width: 50%"><span class="sr-only">${missing}</span></div></div></div>`;
 const STATS = [[141, 'PV', 30, 0], [142, 'PM', 16, 9], [143, 'PP', 72, 78]];
 
+// Carte du personnage, structure relevée sur le site
+const link = (n, inner, title, kind = 'default') => `<a class="btn btn-${kind} alert${n} mini" href="#" title="${title}">${inner}</a>`;
+const CARD = '<div id="col-left"><div class="list-group"><span class="list-group-item active"> Gaspard Tournesol '
+  + '<span class="pull-right" id="slide-submenu"><i class="fa fa-times"></i></span></span><div class="panel panel-body"><div><div class="col-sm-4">'
+  + link(100, '<div style="width:79px;height:79px"><img src="/avatars/joueur.gif" alt=""></div>', 'Gestion du personnage') + '</div><div class="col-sm-8"><div class="row center">'
+  + link(107, '<i class="fa fa-star"></i>', '1 PA') + link(101, '<img src="/2/voc/1/14.png">', 'Artiste 6') + '</div><div class="row center">'
+  + link(106, '<img src="/2/world/f3.png"> Ministre Informat...', 'Ministre de l\'Information')
+  + '<div class="mini t"><i class="fa fa-coins"></i> 3738 Co</div></div></div></div><div class="btn-group-xs center">'
+  + ['FOR', 'VOL', 'CHA', 'GES', 'INT', 'PER'].map((c, i) => link(121 + i, `<i class=""></i> ${c}<br><strong>${i + 1}</strong>`, c)).join('')
+  + '</div><br><div class="panel panel-default"><div class="panel-heading"><h3 class="panel-title">Compétences</h3></div></div>'
+  + '<div class="t row"><div class="col-sm-4"><div class="c100 p44 small"><span>10:37</span></div></div><div class="col-sm-8"></div></div><div class="t">'
+  + link(11, '<i class="fa fa-bed"></i> Dormir', 'Dormir') + link(12, '<i class="fa fa-pray"></i> Prier', 'Prier', 'primary')
+  + link(14, '<i class="fa fa-star"></i> Pouvoir', 'Pouvoir', 'primary') + '<hr>' + link(1103, '<i class="fab"></i> Fouiller', 'Fouiller', 'primary')
+  + '</div></div></div></div>';
+
 const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</title><style>'
   + 'body { font: 14px sans-serif; } h4 { font-size: 18px; }'
   + '.btn { display: inline-block; padding: 6px 12px; font-size: 14px; line-height: 1.42857; border: 1px solid transparent; border-radius: 4px; }'
@@ -73,7 +88,7 @@ const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</t
   + siteCard('site-jaune', 'Pépin Lefort', '<span class="mini"><sup>[Ligue des Hérons]</sup></span> ', 'btn-secondary', 0)
   + '</div><table><tr><td id="ailleurs">Classement <img src="/2/star1.gif" alt="r"></td></tr></table>'
   + '<table id="avatars">' + AVATARS.map(avatarRow).join('') + '</table>'
-  + '<div id="stats" style="width:170px">' + STATS.map(statRow).join('') + '</div>'
+  + CARD + '<div id="stats" style="width:170px">' + STATS.map(statRow).join('') + '</div>'
   + '<table id="types">' + TYPES.map(typeRow).join('') + '</table>'
   + '<div id="vie" style="position:absolute; top:0; right:0; background:#ff00ff"><img style="display:block" src="/2/pdv1.png" width="20" height="8" alt=""></div></body></html>';
 
@@ -245,6 +260,38 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.deepEqual(await read(), expected);
     await page.evaluate((html) => { document.getElementById('types').innerHTML = html; }, TYPES.map(typeRow).join(''));
     assert.deepEqual(await read(), expected);
+  });
+
+  await test('carte de personnage : ordre, fonction en entier, bannière, bande et actions alignées', async () => {
+    const card = await page.$eval('#col-left .krr-carte', (c) => {
+      const box = (s) => c.querySelector(s).getBoundingClientRect();
+      const tops = (s) => new Set([...c.querySelectorAll(s)].map((b) => Math.round(b.getBoundingClientRect().top))).size;
+      const widths = [...c.querySelectorAll('.krr-carte-actions > a')].map((b) => Math.round(b.getBoundingClientRect().width));
+      return {
+        ordre: ['.alert100', '.krr-carte-nom', '.alert106', '.fa-coins', '.alert101', '.alert121', '.c100', '.alert11'].map((s) => box(s).top),
+        nom: c.querySelector('.krr-carte-nom').textContent,
+        fonction: c.querySelector('.alert106').textContent.trim(),
+        banniere: /flag\d/.exec(getComputedStyle(c.querySelector('.krr-carte-entete'), '::before').backgroundImage)[0],
+        lignes: [tops('.krr-carte-caracs > a'), tops('.krr-carte-actions > a')],
+        memeLargeur: Math.max(...widths) - Math.min(...widths) <= 1,
+        classes: [...c.querySelectorAll('.krr-carte-classes > a')].map((a) => a.title),
+        etoileDansLeCoin: box('.alert107').top < box('.alert100').top,
+        avatar: [box('.alert100 img').width, box('.alert100 img').height],
+        boutons: c.querySelectorAll('a.btn').length,
+      };
+    });
+    assert.deepEqual(card.ordre, [...card.ordre].sort((a, b) => a - b));
+    delete card.ordre;
+    assert.deepEqual(card, { nom: 'Gaspard Tournesol', fonction: 'Ministre de l\'Information', banniere: 'flag3', lignes: [1, 1], memeLargeur: true, classes: ['Artiste 6'], etoileDansLeCoin: true, avatar: [79, 79], boutons: 14 });
+  });
+
+  await test('carte de personnage : rechargée, elle est redessinée ; bloc manquant, elle reste celle du site', async () => {
+    const reload = (html) => page.evaluate((h) => { document.getElementById('col-left').outerHTML = h; }, html);
+    await reload(CARD);
+    await page.waitForFunction(() => document.querySelector('#col-left .krr-carte'));
+    await reload(CARD.replace('c100', 'autre'));
+    await page.waitForTimeout(50);
+    assert.equal(await page.$$eval('#col-left .krr-carte, #col-left .krr-carte-nom', (n) => n.length), 0);
   });
 
   const stats = () => page.$$eval('#stats a', (links) => links.map((a) => {

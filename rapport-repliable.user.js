@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.10.0
+// @version      1.10.1
 // @description  Nettoie le rapport privé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON) et, dans les groupes, remplace l'étoile des employés par une étiquette « Employé » et agrandit l'avatar des joueurs. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -1761,6 +1761,8 @@
 
   // Cartes des groupes. Tout en CSS pour les avatars : les groupes rechargés suivent d'eux-mêmes.
   const GROUP_CSS = `
+    /* Barre de vie sous le drapeau : l'image commence par 2 lignes blanches, visibles sur le thème sombre */
+    img[src*="/2/pdv"][height="8"] { clip-path: inset(2px 0 0 0); }
     /* Avatars centrés entre le bord de la carte et le nom, qui ne bouge pas : le site laisse 16 px à gauche
        et 3 à droite (posés dans la balise, d'où !important) */
     td > a.ds_game > img.pull-left[width="32"]:not([src*="/2/mat/"], [src*="/2/map/"]) {

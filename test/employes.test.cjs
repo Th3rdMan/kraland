@@ -1,4 +1,4 @@
-// Étiquette « Employé » à la place de l'étoile et avatars des joueurs, sur une page de groupes fictive. Lancement : npm test
+// Étiquette « Employé » à la place de l'étoile, avatars des joueurs et barre de vie, sur une page de groupes fictive. Lancement : npm test
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -49,7 +49,8 @@ const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</t
   + siteCard('site-rouge', 'Fiacre', '', 'btn-warning', 1)
   + siteCard('site-jaune', 'Pépin Lefort', '<span class="mini"><sup>[Ligue des Hérons]</sup></span> ', 'btn-secondary', 0)
   + '</div><table><tr><td id="ailleurs">Classement <img src="/2/star1.gif" alt="r"></td></tr></table>'
-  + '<table id="avatars">' + AVATARS.map(avatarRow).join('') + '</table></body></html>';
+  + '<table id="avatars">' + AVATARS.map(avatarRow).join('') + '</table>'
+  + '<div id="vie" style="position:absolute; top:0; right:0; background:#ff00ff"><img style="display:block" src="/2/pdv1.png" width="20" height="8" alt=""></div></body></html>';
 
 const GIF = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64');
 
@@ -80,6 +81,12 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     if (/^\/2\/star[01]\.gif$/.test(req.url) || req.url === '/2/autre.gif') {
       res.writeHead(200, { 'Content-Type': 'image/gif' });
       res.end(GIF);
+      return;
+    }
+    if (req.url === '/2/pdv1.png') {
+      // Même découpe que l'image du site : 2 lignes blanches, puis la jauge
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml' });
+      res.end('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="8"><path fill="#fff" d="M0 0h20v2H0z"/><path fill="#333" d="M0 2h20v6H0z"/></svg>');
       return;
     }
     if (req.url !== '/groupes') {
@@ -151,6 +158,19 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     const centered = [10, 9];
     const site = [16, 3];
     assert.deepEqual(gaps, { joueur: centered, pnj: centered, 'pnj-image-perso': centered, 'pnj-sans-bouton': centered, objet: site, batiment: site });
+  });
+
+  await test('barre de vie : 2 lignes blanches masquées, jauge et taille inchangées', async () => {
+    const shot = await page.locator('#vie img').screenshot();
+    const rows = await page.evaluate(async (data) => {
+      const img = new Image();
+      img.src = 'data:image/png;base64,' + data;
+      await img.decode();
+      const ctx = Object.assign(document.createElement('canvas'), { width: 20, height: 8 }).getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      return [img.width, img.height, ...Array.from({ length: 8 }, (_, y) => [...ctx.getImageData(10, y, 1, 1).data].slice(0, 3).join())];
+    }, shot.toString('base64'));
+    assert.deepEqual(rows, [20, 8, ...Array(2).fill('255,0,255'), ...Array(6).fill('51,51,51')]);
   });
 
   await test('étiquette à la hauteur du bouton PNJ, et les clics passent à la carte', async () => {

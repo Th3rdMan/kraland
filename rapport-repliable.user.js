@@ -1996,20 +1996,23 @@
     .krr-carte > .panel-body > :is(br, .krr-carte-reste) { display: none; }
     /* En-tête : drapeau entier, puis tout est centré dessous. L'avatar n'en couvre que le bas,
        pour laisser voir l'emblème. Le drapeau est moins large que la carte : on découpe ses côtés unis
-       (38 px sur 200) et eux seuls sont étirés ; le milieu, avec l'emblème, garde ses proportions. */
+       (38 px sur 200) et eux seuls sont étirés ; le milieu, avec l'emblème, garde ses proportions.
+       L'image déborde un peu de la bannière, qui en cache ainsi le bord sombre. */
     .krr-carte > .krr-carte-entete {
       display: flex; flex-direction: column; align-items: center; gap: 5px; isolation: isolate;
-      padding: 78px 14px 12px; border: 0; background: none; text-shadow: none; color: inherit;
+      padding: 60px 14px 12px; border: 0; background: none; text-shadow: none; color: inherit;
     }
     .krr-carte-entete::before {
-      content: ""; position: absolute; inset: 0 0 auto; height: 86px; z-index: -1; clip-path: inset(0 round 5px 5px 0 0);
+      content: ""; position: absolute; inset: 0 0 auto; height: 76px; z-index: -1; clip-path: inset(0 round 5px 5px 0 0);
       background: rgba(127, 127, 127, .25); opacity: .85;
-      border: 0 solid; border-image-slice: 0 38 fill; border-image-width: 0 calc(50% - 38px);
+      border: 0 solid; border-image-slice: 0 38 fill; border-image-width: 0 calc(50% - 35px);
+      border-image-outset: 2px 16px;
     }${flagCss('.krr-carte-entete', 'border-image-source')}
-    /* Avatar entier : 100 de large, hauteur selon l'image (le site impose 79 × 79 dans la balise) */
+    /* Avatar entier : 100 de large, hauteur selon l'image (le site impose 79 × 79 dans la balise).
+       Sans fond : une image transparente laisse voir la carte et le drapeau. */
     .krr-carte-entete > .btn.alert100 { background: none; box-shadow: none; border-radius: 8px; }
     .krr-carte-entete > .btn.alert100 > div { width: 100px !important; height: auto !important; }
-    .krr-carte-entete > .btn.alert100 img { width: 100px; max-width: none; height: auto; padding: 0; border: 0; border-radius: 8px; }
+    .krr-carte-entete > .btn.alert100 img { width: 100px; max-width: none; height: auto; padding: 0; border: 0; border-radius: 8px; background: none; }
     .krr-carte-nom { font-size: 17px; font-weight: bold; line-height: 1.2; text-align: center; }
     .krr-carte-entete > .btn.alert106 {
       padding: 0 4px; border: 0; background: none; box-shadow: none; text-shadow: none; color: inherit; white-space: normal;

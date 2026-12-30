@@ -79,7 +79,7 @@ const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</t
   + '.btn-xs { padding: 1px 5px; font-size: 12px; line-height: 1.5; border-radius: 3px; }'
   + '.xmini { font-size: 10px; } .btn-warning { background: #f89406; color: #fff; }'
   + '#avatars a { display: block; width: 300px; box-sizing: border-box; height: 60px; padding: 10px 15px; border: 1px solid; background: #32383e; } .pull-left { float: left; }'
-  + '.img-thumbnail { box-sizing: border-box; padding: 4px; border: 1px solid; }'
+  + '.img-thumbnail { box-sizing: border-box; padding: 4px; border: 1px solid; background: #fff; }'
   + 'a.ds_game:hover { background-color: #ab6361; } a.ds_game:hover * { color: #FFF; }'
   + '</style></head><body><div class="list-group" id="groupe">'
   + card('rouge', 'Diligence', '', 'btn-warning', 1)
@@ -278,12 +278,13 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
         classes: [...c.querySelectorAll('.krr-carte-classes > a')].map((a) => a.title),
         etoileDansLeCoin: box('.alert107').top < box('.alert100').top,
         avatar: [box('.alert100 img').width, box('.alert100 img').height],
+        fonds: ['.alert100', '.alert100 > div', '.alert100 img'].map((s) => getComputedStyle(c.querySelector(s)).backgroundColor),
         boutons: c.querySelectorAll('a.btn').length,
       };
     });
     assert.deepEqual(card.ordre, [...card.ordre].sort((a, b) => a - b));
     delete card.ordre;
-    assert.deepEqual(card, { nom: 'Gaspard Tournesol', fonction: 'Ministre de l\'Information', banniere: 'flag3', lignes: [1, 1], memeLargeur: true, classes: ['Artiste 6'], etoileDansLeCoin: true, avatar: [100, 175], boutons: 14 });
+    assert.deepEqual(card, { nom: 'Gaspard Tournesol', fonction: 'Ministre de l\'Information', banniere: 'flag3', lignes: [1, 1], memeLargeur: true, classes: ['Artiste 6'], etoileDansLeCoin: true, avatar: [100, 175], fonds: Array(3).fill('rgba(0, 0, 0, 0)'), boutons: 14 });
   });
 
   await test('carte de personnage : rechargée, elle est redessinée ; bloc manquant, elle reste celle du site', async () => {

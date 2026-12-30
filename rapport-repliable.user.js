@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.14.1
+// @version      1.15.0
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage redessinée, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -45,11 +45,14 @@
   // Balises qui commencent une nouvelle ligne dans le texte exporté
   const BLOCKS = new Set(['P', 'DIV', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'TABLE', 'TR']);
 
-  // Étoiles des employés dans les groupes : star0.gif jaune, star1.gif rouge (les deux seules du serveur d'images)
+  // Étoiles : star0.gif jaune, star1.gif rouge (les deux seules du serveur d'images). Dans les groupes,
+  // elles marquent les employés ; sur le matériel, les objets personnalisés et les œuvres d'art.
   const STAR_RE = /\/2\/star([01])\.gif$/;
   // Cartes du site (a.ds_game) ou redessinées par un autre script (.ki-cg-card)
   const STARS = 'a.ds_game img[src*="star"], .ki-cg-card img[src*="star"]';
   const STAR_COLORS = { 0: 'krr-jaune', 1: 'krr-rouge' };
+  // Objets étiquetés « Œuvre » : d'après leur type, le sens exact des deux couleurs n'étant pas documenté
+  const ARTWORKS = ['Tableau', 'Sculpture'];
 
   // Type abrégé d'un PNJ renommé : « Serveuse [Paysanne Eff.] »
   const NPC_TYPES = 'td > a.ds_game:has(button.xmini) > h4 .mini > sup';
@@ -1265,6 +1268,12 @@
     root.querySelectorAll(STARS).forEach(replaceStar);
   }
 
+  // Le site donne le type de l'objet dans l'infobulle de sa carte
+  function itemLabel(card) {
+    const type = card ? card.dataset.originalTitle || card.title : '';
+    return ARTWORKS.includes(type.trim()) ? 'Œuvre' : 'Perso';
+  }
+
   // L'étoile est masquée, pas supprimée ; l'étiquette prend sa place, à la taille du bouton PNJ.
   // On ne touche aux classes que si elles changent : même sans changement, classList.add
   // réécrit l'attribut, ce qui relancerait l'observateur sans fin.
@@ -1277,13 +1286,17 @@
       return;
     }
     const color = STAR_COLORS[m[1]];
+    // Sur le matériel, l'étoile suit la charge (« charge 1 ») ; chez les employés, elle est dans le titre
+    const item = img.parentElement.matches('.mention');
+    const text = item ? itemLabel(img.closest('a')) : 'Employé';
     if (!label) {
-      label = el('span', 'krr-employe btn btn-xs xmini ' + color);
-      label.textContent = 'Employé';
+      label = el('span', 'krr-employe btn btn-xs xmini ' + color + (item ? ' krr-objet' : ''));
+      label.textContent = text;
       img.after(label);
     } else if (!label.classList.contains(color)) {
       label.classList.remove(...Object.values(STAR_COLORS));
       label.classList.add(color);
+      label.textContent = text;
     }
     if (!img.classList.contains('krr-masque')) img.classList.add('krr-masque');
   }
@@ -1939,8 +1952,8 @@
   const PLAYER_CARD = 'td > a.ds_game:not(:has(button.xmini, '
     + 'img.pull-left:is([src*="/2/npc/"], [src*="/2/mat/"], [src*="/2/map/"])))';
   // Grand drapeau (flag8.gif, 200 × 140) de chaque petit drapeau du site (f8.png, 20 × 13)
-  const flagCss = (selector) => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `
-    ${selector}:has(img[src$="/2/world/f${n}.png"])::before { background-image: url("//img7.kraland.org/2/world/flag${n}.gif"); }`).join('');
+  const flagCss = (selector, property) => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `
+    ${selector}:has(img[src$="/2/world/f${n}.png"])::before { ${property}: url("//img7.kraland.org/2/world/flag${n}.gif"); }`).join('');
 
   // Cartes des groupes. Tout en CSS pour les avatars et les drapeaux : les groupes rechargés suivent d'eux-mêmes.
   const GROUP_CSS = `
@@ -1962,13 +1975,15 @@
     ${PLAYER_CARD}::before {
       content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
       background: center / 106% auto no-repeat; opacity: .15;
-    }${flagCss(PLAYER_CARD)}
+    }${flagCss(PLAYER_CARD, 'background-image')}
     .krr-masque { display: none !important; }
     .krr-type-court { display: none; }
     .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }
     /* !important : au survol, le site passe tout le texte de la carte en blanc */
     .krr-employe.krr-rouge { background-color: #e5534b !important; border-color: #e5534b !important; color: #fff !important; }
     .krr-employe.krr-jaune { background-color: #f2c94c !important; border-color: #f2c94c !important; color: #272b30 !important; }
+    /* Matériel : simple contour, pour ne pas confondre avec un employé */
+    .krr-employe.krr-objet { background: none !important; color: inherit !important; }
   `;
 
   const STAT_CSS = `
@@ -1994,19 +2009,26 @@
     .krr-carte > .panel-body { padding: 0; margin: 0; border: 0; background: none; box-shadow: none; }
     .krr-carte > .panel-body > * { margin: 0; border: 0; border-top: 1px solid rgba(127, 127, 127, .25); border-radius: 0; }
     .krr-carte > .panel-body > :is(br, .krr-carte-reste) { display: none; }
-    /* En-tête : bannière, puis tout est centré dessous */
+    /* En-tête : drapeau entier, puis tout est centré dessous. L'avatar passe devant, assez bas
+       pour laisser voir l'emblème. Le drapeau est moins large que la carte : on découpe ses côtés unis
+       (38 px sur 200) et eux seuls sont étirés ; le milieu, avec l'emblème, garde ses proportions.
+       L'image déborde un peu de la bannière, qui en cache ainsi le bord sombre. */
     .krr-carte > .krr-carte-entete {
       display: flex; flex-direction: column; align-items: center; gap: 5px; isolation: isolate;
-      padding: 20px 14px 12px; border: 0; background: none; text-shadow: none; color: inherit;
+      padding: 30px 14px 12px; border: 0; background: none; text-shadow: none; color: inherit;
     }
     .krr-carte-entete::before {
-      content: ""; position: absolute; inset: 0 0 auto; height: 64px; z-index: -1; border-radius: 5px 5px 0 0;
-      background: rgba(127, 127, 127, .25) center / cover no-repeat; opacity: .6;
-    }${flagCss('.krr-carte-entete')}
-    /* Avatar entier : 100 de large, hauteur selon l'image (le site impose 79 × 79 dans la balise) */
+      content: ""; position: absolute; inset: 0 0 auto; height: 110px; z-index: -1; clip-path: inset(0 round 5px 5px 0 0);
+      background: rgba(127, 127, 127, .25); opacity: .85;
+      border: 0 solid; border-image-slice: 0 38 fill; border-image-width: 0 calc(50% - 52px);
+      border-image-outset: 4px 16px;
+    }${flagCss('.krr-carte-entete', 'border-image-source')}
+    /* Avatar entier : 100 de large, hauteur selon l'image (le site impose 79 × 79 dans la balise).
+       Sans fond : une image transparente laisse voir la carte et le drapeau.
+       Hauteur minimale : même avec une image très basse, le nom reste sous la bannière. */
     .krr-carte-entete > .btn.alert100 { background: none; box-shadow: none; border-radius: 8px; }
-    .krr-carte-entete > .btn.alert100 > div { width: 100px !important; height: auto !important; }
-    .krr-carte-entete > .btn.alert100 img { width: 100px; max-width: none; height: auto; padding: 0; border: 0; border-radius: 8px; }
+    .krr-carte-entete > .btn.alert100 > div { width: 100px !important; height: auto !important; min-height: 80px; }
+    .krr-carte-entete > .btn.alert100 img { width: 100px; max-width: none; height: auto; padding: 0; border: 0; border-radius: 8px; background: none; }
     .krr-carte-nom { font-size: 17px; font-weight: bold; line-height: 1.2; text-align: center; }
     .krr-carte-entete > .btn.alert106 {
       padding: 0 4px; border: 0; background: none; box-shadow: none; text-shadow: none; color: inherit; white-space: normal;

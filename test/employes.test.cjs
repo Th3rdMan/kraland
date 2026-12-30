@@ -79,7 +79,7 @@ const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</t
   + '.btn-xs { padding: 1px 5px; font-size: 12px; line-height: 1.5; border-radius: 3px; }'
   + '.xmini { font-size: 10px; } .btn-warning { background: #f89406; color: #fff; }'
   + '#avatars a { display: block; width: 300px; box-sizing: border-box; height: 60px; padding: 10px 15px; border: 1px solid; background: #32383e; } .pull-left { float: left; }'
-  + '.img-thumbnail { box-sizing: border-box; padding: 4px; border: 1px solid; }'
+  + '.img-thumbnail { box-sizing: border-box; padding: 4px; border: 1px solid; background: #fff; }'
   + 'a.ds_game:hover { background-color: #ab6361; } a.ds_game:hover * { color: #FFF; }'
   + '</style></head><body><div class="list-group" id="groupe">'
   + card('rouge', 'Diligence', '', 'btn-warning', 1)
@@ -87,6 +87,8 @@ const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</t
   + '</div><div class="list-group" id="groupe-site">'
   + siteCard('site-rouge', 'Fiacre', '', 'btn-warning', 1)
   + siteCard('site-jaune', 'Pépin Lefort', '<span class="mini"><sup>[Ligue des Hérons]</sup></span> ', 'btn-secondary', 0)
+  + '</div><div class="list-group" id="materiel">' + [['Vêtement Chic', 0], ['Tableau', 1], ['Sculpture', 0], ['Guitare', 1]].map(([type, n]) => `<a class="list-group-item ds_game" href="#" title="${type}">`
+    + `<span class="mention pull-right">charge 1 <img src="/2/star${n}.gif" alt="r"></span><h4>${type} « Tableau noir »</h4></a>`).join('')
   + '</div><table><tr><td id="ailleurs">Classement <img src="/2/star1.gif" alt="r"></td></tr></table>'
   + '<table id="avatars">' + AVATARS.map(avatarRow).join('') + '</table>'
   + CARD + '<div id="stats" style="width:170px">' + STATS.map(statRow).join('') + '</div>'
@@ -171,6 +173,19 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     const color = await page.$eval('#site-jaune .krr-employe', (l) => getComputedStyle(l).color);
     await page.mouse.move(0, 0);
     assert.equal(color, 'rgb(39, 43, 48)');
+  });
+
+  await test('matériel : « Œuvre » pour tableaux et sculptures, « Perso » ailleurs, quelle que soit la couleur', async () => {
+    const out = await page.$$eval('#materiel .mention', (list) => list.map((m) => {
+      const label = m.querySelector('.krr-employe');
+      return [m.innerText.trim(), getComputedStyle(label).backgroundColor, getComputedStyle(label).borderTopColor, getComputedStyle(m.querySelector('img')).display];
+    }));
+    assert.deepEqual(out, [
+      ['charge 1 Perso', 'rgba(0, 0, 0, 0)', 'rgb(242, 201, 76)', 'none'],
+      ['charge 1 Œuvre', 'rgba(0, 0, 0, 0)', 'rgb(229, 83, 75)', 'none'],
+      ['charge 1 Œuvre', 'rgba(0, 0, 0, 0)', 'rgb(242, 201, 76)', 'none'],
+      ['charge 1 Perso', 'rgba(0, 0, 0, 0)', 'rgb(229, 83, 75)', 'none'],
+    ]);
   });
 
   await test('une étoile hors des groupes reste telle quelle', async () => {
@@ -272,18 +287,31 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
         ordre: ['.alert100', '.krr-carte-nom', '.alert106', '.fa-coins', '.alert101', '.alert121', '.c100', '.alert11'].map((s) => box(s).top),
         nom: c.querySelector('.krr-carte-nom').textContent,
         fonction: c.querySelector('.alert106').textContent.trim(),
-        banniere: /flag\d/.exec(getComputedStyle(c.querySelector('.krr-carte-entete'), '::before').backgroundImage)[0],
+        banniere: /flag\d/.exec(getComputedStyle(c.querySelector('.krr-carte-entete'), '::before').borderImageSource)[0],
         lignes: [tops('.krr-carte-caracs > a'), tops('.krr-carte-actions > a')],
         memeLargeur: Math.max(...widths) - Math.min(...widths) <= 1,
         classes: [...c.querySelectorAll('.krr-carte-classes > a')].map((a) => a.title),
         etoileDansLeCoin: box('.alert107').top < box('.alert100').top,
         avatar: [box('.alert100 img').width, box('.alert100 img').height],
+        fonds: ['.alert100', '.alert100 > div', '.alert100 img'].map((s) => getComputedStyle(c.querySelector(s)).backgroundColor),
         boutons: c.querySelectorAll('a.btn').length,
       };
     });
     assert.deepEqual(card.ordre, [...card.ordre].sort((a, b) => a - b));
     delete card.ordre;
-    assert.deepEqual(card, { nom: 'Gaspard Tournesol', fonction: 'Ministre de l\'Information', banniere: 'flag3', lignes: [1, 1], memeLargeur: true, classes: ['Artiste 6'], etoileDansLeCoin: true, avatar: [100, 175], boutons: 14 });
+    assert.deepEqual(card, { nom: 'Gaspard Tournesol', fonction: 'Ministre de l\'Information', banniere: 'flag3', lignes: [1, 1], memeLargeur: true, classes: ['Artiste 6'], etoileDansLeCoin: true, avatar: [100, 175], fonds: Array(3).fill('rgba(0, 0, 0, 0)'), boutons: 14 });
+  });
+
+  await test('carte de personnage : avatar très bas, le nom reste sous la bannière', async () => {
+    const gap = await page.$eval('#col-left .krr-carte-entete', (header) => {
+      const img = header.querySelector('.alert100 img');
+      img.style.height = '20px';
+      const banner = parseFloat(getComputedStyle(header, '::before').height);
+      const top = header.querySelector('.krr-carte-nom').getBoundingClientRect().top - header.getBoundingClientRect().top;
+      img.style.height = '';
+      return top - banner;
+    });
+    assert.ok(gap >= 0, `écart ${gap}`);
   });
 
   await test('carte de personnage : rechargée, elle est redessinée ; bloc manquant, elle reste celle du site', async () => {

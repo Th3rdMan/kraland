@@ -87,8 +87,8 @@ const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</t
   + '</div><div class="list-group" id="groupe-site">'
   + siteCard('site-rouge', 'Fiacre', '', 'btn-warning', 1)
   + siteCard('site-jaune', 'Pépin Lefort', '<span class="mini"><sup>[Ligue des Hérons]</sup></span> ', 'btn-secondary', 0)
-  + '</div><div class="list-group" id="materiel">' + [['habit', 0], ['tableau', 1]].map(([id, n]) => `<a id="${id}" class="list-group-item ds_game" href="#">`
-    + `<span class="mention pull-right">charge 1 <img src="/2/star${n}.gif" alt="r"></span><h4>Objet « ${id} »</h4></a>`).join('')
+  + '</div><div class="list-group" id="materiel">' + [['Vêtement Chic', 0], ['Tableau', 1], ['Sculpture', 0], ['Guitare', 1]].map(([type, n]) => `<a class="list-group-item ds_game" href="#" title="${type}">`
+    + `<span class="mention pull-right">charge 1 <img src="/2/star${n}.gif" alt="r"></span><h4>${type} « Tableau noir »</h4></a>`).join('')
   + '</div><table><tr><td id="ailleurs">Classement <img src="/2/star1.gif" alt="r"></td></tr></table>'
   + '<table id="avatars">' + AVATARS.map(avatarRow).join('') + '</table>'
   + CARD + '<div id="stats" style="width:170px">' + STATS.map(statRow).join('') + '</div>'
@@ -175,7 +175,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.equal(color, 'rgb(39, 43, 48)');
   });
 
-  await test('matériel : étiquettes « Perso » et « Œuvre » en contour, jamais « Employé »', async () => {
+  await test('matériel : « Œuvre » pour tableaux et sculptures, « Perso » ailleurs, quelle que soit la couleur', async () => {
     const out = await page.$$eval('#materiel .mention', (list) => list.map((m) => {
       const label = m.querySelector('.krr-employe');
       return [m.innerText.trim(), getComputedStyle(label).backgroundColor, getComputedStyle(label).borderTopColor, getComputedStyle(m.querySelector('img')).display];
@@ -183,6 +183,8 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.deepEqual(out, [
       ['charge 1 Perso', 'rgba(0, 0, 0, 0)', 'rgb(242, 201, 76)', 'none'],
       ['charge 1 Œuvre', 'rgba(0, 0, 0, 0)', 'rgb(229, 83, 75)', 'none'],
+      ['charge 1 Œuvre', 'rgba(0, 0, 0, 0)', 'rgb(242, 201, 76)', 'none'],
+      ['charge 1 Perso', 'rgba(0, 0, 0, 0)', 'rgb(229, 83, 75)', 'none'],
     ]);
   });
 

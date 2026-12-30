@@ -46,12 +46,13 @@
   const BLOCKS = new Set(['P', 'DIV', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'TABLE', 'TR']);
 
   // Étoiles : star0.gif jaune, star1.gif rouge (les deux seules du serveur d'images). Dans les groupes,
-  // elles marquent les employés ; sur le matériel, la jaune un objet personnalisé et la rouge une œuvre d'art.
+  // elles marquent les employés ; sur le matériel, les objets personnalisés et les œuvres d'art.
   const STAR_RE = /\/2\/star([01])\.gif$/;
   // Cartes du site (a.ds_game) ou redessinées par un autre script (.ki-cg-card)
   const STARS = 'a.ds_game img[src*="star"], .ki-cg-card img[src*="star"]';
   const STAR_COLORS = { 0: 'krr-jaune', 1: 'krr-rouge' };
-  const ITEM_LABELS = { 0: 'Perso', 1: 'Œuvre' };
+  // Objets étiquetés « Œuvre » : d'après leur type, le sens exact des deux couleurs n'étant pas documenté
+  const ARTWORKS = ['Tableau', 'Sculpture'];
 
   // Type abrégé d'un PNJ renommé : « Serveuse [Paysanne Eff.] »
   const NPC_TYPES = 'td > a.ds_game:has(button.xmini) > h4 .mini > sup';
@@ -1267,6 +1268,12 @@
     root.querySelectorAll(STARS).forEach(replaceStar);
   }
 
+  // Le site donne le type de l'objet dans l'infobulle de sa carte
+  function itemLabel(card) {
+    const type = card ? card.dataset.originalTitle || card.title : '';
+    return ARTWORKS.includes(type.trim()) ? 'Œuvre' : 'Perso';
+  }
+
   // L'étoile est masquée, pas supprimée ; l'étiquette prend sa place, à la taille du bouton PNJ.
   // On ne touche aux classes que si elles changent : même sans changement, classList.add
   // réécrit l'attribut, ce qui relancerait l'observateur sans fin.
@@ -1281,7 +1288,7 @@
     const color = STAR_COLORS[m[1]];
     // Sur le matériel, l'étoile suit la charge (« charge 1 ») ; chez les employés, elle est dans le titre
     const item = img.parentElement.matches('.mention');
-    const text = item ? ITEM_LABELS[m[1]] : 'Employé';
+    const text = item ? itemLabel(img.closest('a')) : 'Employé';
     if (!label) {
       label = el('span', 'krr-employe btn btn-xs xmini ' + color + (item ? ' krr-objet' : ''));
       label.textContent = text;

@@ -273,7 +273,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await other.click('.krr-all[data-krr-kind="text"]');
     await page.click('.krr-all[data-krr-kind="details"]');
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('krr-defauts')));
-    assert.deepEqual(saved, { text: true, details: false, effects: false });
+    assert.deepEqual(saved, { text: true, details: false });
     await other.close();
   });
 
@@ -290,7 +290,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
 
   await test('boutons aux classes Bootstrap du site, « active » quand déplié', async () => {
     const classes = () => page.$eval('#r-tournee .krr-btn[data-krr-kind="text"]', (b) => b.className);
-    assert.equal(await classes(), 'krr-btn btn btn-default btn-xs');
+    assert.equal(await classes(), 'btn btn-default krr-btn btn-xs');
     await page.click('#r-tournee .krr-btn[data-krr-kind="text"]');
     assert.equal(await classes(), 'krr-btn btn btn-default btn-xs active');
     assert.match(await page.$eval('.krr-all[data-krr-kind="details"]', (b) => b.className), /\bbtn btn-default btn-sm\b/);
@@ -402,6 +402,43 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
   await test('« vous » dans le récit replié sous « Texte » : vous concerne', async () => {
     assert.match(await page.$eval('#r-tempete .krr-text', (n) => n.textContent), /Vous perdez/);
     assert.equal(await page.$eval('#r-tempete', (r) => r.dataset.krrMoi), '1');
+  });
+
+  await test('« Seulement moi » : « Jean » n\'est ni « Jean-Pierre » ni « Jeanne »', async () => {
+    const p = await openPage(() => {
+      document.querySelector('select[name="top"]').selectedOptions[0].textContent = 'Jean';
+      const model = document.getElementById('r-arrivee');
+      ['Jean', 'Jean-Pierre', 'Marie-Jean', 'Jeanne'].forEach((name) => {
+        const row = model.cloneNode(true);
+        row.id = 'r-nom-' + name;
+        row.lastElementChild.textContent = name + ' est arrivé dans la zone.';
+        model.before(row);
+      });
+    });
+    const got = await p.$$eval('[id^="r-nom-"]', (rs) => rs.map((r) => r.dataset.krrMoi));
+    await p.close();
+    assert.deepEqual(got, ['1', '0', '0', '0']);
+  });
+
+  await test('entrée remplacée par un texte de même longueur : reclassée', async () => {
+    const p = await openPage();
+    await p.$eval('#r-attaque td:last-child', (td) => { td.textContent = 'Igor de Valbrume vous a remercié'.slice(0, td.textContent.length - 6) + 'salué.'; });
+    await p.waitForFunction(() => document.querySelector('#r-attaque .krr-icone').title === 'Salut', null, { timeout: 3000 });
+    await p.close();
+  });
+
+  await test('clic avec Ctrl sur « Rapport » : laissé au navigateur, le filtre reste', async () => {
+    const p = await openPage(() => localStorage.setItem('krr-seulement-moi', '1'));
+    const prevented = await p.$eval('ul.nav-tabs > li:first-child a', (a) => {
+      const e = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+      let seen;
+      document.addEventListener('click', (ev) => { seen = ev.defaultPrevented; ev.preventDefault(); }, { once: true });
+      a.dispatchEvent(e);
+      return [seen, document.documentElement.classList.contains('krr-seulement-moi')];
+    });
+    await p.evaluate(() => localStorage.setItem('krr-seulement-moi', '0'));
+    await p.close();
+    assert.deepEqual(prevented, [false, true]);
   });
 
   await test('entrée modifiée après coup : reclassée', async () => {
@@ -839,6 +876,20 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous avez jeté 5 Viandes aux monstres.', 'drumstick-bite'],
       ['Vous vous êtes rendu à la mairie.', ''],
       ['Lina Cœurdor a fait quelque chose d\'inédit.', ''],
+      // Un nom propre ne décide pas de l'icône, sauf s'il n'y a rien d'autre
+      ['Hector Police vous a salué.', 'hand-paper'],
+      ['La Milice du Port a dit : « Halte ! »', 'comment'],
+      ['Rose Combat a acheté 1 Pain.', 'shopping-basket'],
+      // Tournures vues dans un vrai rapport
+      ['Vous avez pris 1 Verre (le magasin paie 38 Co d\'impôts sur la vente).', 'dolly'],
+      ['Vous avez prélevé 4000 Co dans la caisse du bâtiment.', 'coins'],
+      ['Votre Perception se développe.', 'chart-line'],
+      ['Un incendie ravage la ville Bourg-Lune mais l\'extincteur du bâtiment vous sauve des flammes.', 'fire'],
+      ['Zoé Martel a tenté sans succès de vous convertir au culte de la Lune :', 'praying-hands'],
+      ['Zoé Martel a entamé une discussion théologique avec vous.', 'praying-hands'],
+      ['Hector Lune a transformé Hôtel « Chez Zoé » en dispensaire médical (pour 24 heures), soignant les occupants :', 'medkit'],
+      ['Zoé Martel vous a convaincu de lui payer 1 Vin au prix de 20 MØ.', 'wine-glass-alt'],
+      ['Vous avez convaincu Zoé Martel de vous payer 1 Repas de Luxe au prix de 40 Co (-2 Co d\'impôts sur la vente).', 'utensils'],
     ];
     const p = await openPage((texts) => {
       const model = document.getElementById('r-courte');
@@ -1169,6 +1220,18 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     await p.close();
   });
 
+  await test('trajet à cheval sur minuit : fusionné aussi', async () => {
+    const p = await openPage(() => {
+      const add = (id, date, text) => document.getElementById('r-tournee').insertAdjacentHTML('beforebegin',
+        '<tr id="' + id + '"><td>' + date + '</td><td>' + text + '</td></tr>');
+      add('r-minuit-in', '11/12 (00:00)', 'Vous êtes entré dans le bâtiment Hôtel « B ».');
+      add('r-minuit-out', '10/12 (23:59)', 'Vous êtes sorti du bâtiment Mairie.');
+    });
+    const got = await p.$eval('#r-minuit-in td:last-child', (td) => td.dataset.krrTrajet);
+    await p.close();
+    assert.equal(got, 'Mairie → Hôtel « B »');
+  });
+
   await test('filtres : un jour entièrement masqué perd son en-tête', async () => {
     const p = await openPage(layoutRows);
     const header = (key) => p.$eval(`tr.krr-jour[data-krr-jour="${key}"]`, (h) => getComputedStyle(h).display !== 'none');
@@ -1355,6 +1418,26 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(mixed.complet, false);
     assert.equal(mixed.pages[2].fin, 'rapport d\'un autre personnage');
     assert.equal(mixed.entrees.length, data.entrees.length);
+  });
+
+  await test('export JSON : <base> vers un autre hôte, et pages déjà affichées par le défilement infini', async () => {
+    const p2 = await context.newPage();
+    p2.on('pageerror', (e) => errors.push(e));
+    await p2.goto(url);
+    // La page 2 a été ajoutée au tableau affiché
+    await p2.evaluate((html) => {
+      document.head.insertAdjacentHTML('afterbegin', '<base href="http://autre-hote.invalid/">');
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      document.querySelector('table.table-condensed tbody').append(...[...doc.querySelectorAll('tr')].slice(1));
+    }, PAGE_2);
+    await p2.addScriptTag({ path: SCRIPT });
+    const [dl] = await Promise.all([p2.waitForEvent('download', { timeout: 8000 }), p2.click('.krr-global .krr-export')]);
+    const data = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    await p2.close();
+    assert.equal(data.complet, true);
+    assert.equal(data.pages.length, 3);
+    assert.equal(data.entrees.filter((e) => e.texte === '« Bonne nuit ! »').length, 1);
+    assert.equal(data.entrees.length, data.pages[0].lignes);
   });
 
   await test('une ligne qui échoue garde son contenu et ne bloque pas les autres', async () => {

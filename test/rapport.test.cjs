@@ -1193,6 +1193,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     const data = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
     assert.equal(data.format, 'kraland-rapport/1');
     assert.equal(data.personnage, 'Gaspard Tournesol');
+    assert.equal(data.complet, true);
     assert.match(data.exporte, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
     // Page affichée (lignes masquées comprises, trajets non fusionnés), puis la page 2.
     // Le personnage vient du menu (« gaspard-tournesol-2 ») ; la page 3, identique à la 2, arrête l'export.
@@ -1245,15 +1246,20 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       '<i class="fa fa-file-download" aria-hidden="true"></i>');
   });
 
-  await test('export JSON : une page sans tableau arrête l\'export, et le fichier dit pourquoi', async () => {
+  await test('export JSON : une page de connexion arrête l\'export, le fichier et le bouton le disent', async () => {
     await page.$eval('select[name="top"]', (s) => { s.selectedOptions[0].value = 'sans-rapport-1'; });
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.krr-global .krr-export')]);
     await page.$eval('select[name="top"]', (s) => { s.selectedOptions[0].value = 'gaspard-tournesol-2'; });
     const data = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
     assert.deepEqual(data.pages[1], {
       page: 2, adresse: '/report/sans-rapport-1/2', statut: 200, lignes: 0,
-      titre: 'Connexion', tableaux: 0, rangees: 0, fin: 'aucune ligne',
+      titre: 'Connexion', tableaux: 0, rangees: 0, fin: 'ce n\'est pas une page du rapport (session expirée ?)',
     });
+    assert.equal(data.complet, false);
+    const button = await page.$eval('.krr-export', (b) => [b.textContent.trim(), b.title, b.disabled]);
+    assert.equal(button[0], 'Incomplet');
+    assert.match(button[1], /page 2 .*session expirée/);
+    assert.equal(button[2], false);
     assert.equal(data.pages.length, 2);
     assert.equal(data.entrees.length, data.pages[0].lignes);
   });
@@ -1299,6 +1305,74 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     ]);
     assert.equal(data.entrees.length, 3 + shown);
     assert.equal(data.entrees[0].texte, '« Bonne nuit ! »');
+  });
+
+  await test('export JSON : coupure réseau en route, les pages déjà lues sont gardées', async () => {
+    const p2 = await context.newPage();
+    p2.on('pageerror', (e) => errors.push(e));
+    await p2.route('**/report/gaspard-tournesol-2/3', (r) => r.abort());
+    await p2.goto(url);
+    await p2.addScriptTag({ path: SCRIPT });
+    const [dl] = await Promise.all([p2.waitForEvent('download', { timeout: 8000 }), p2.click('.krr-global .krr-export')])
+      .finally(() => p2.unrouteAll());
+    const data = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    const button = await p2.$eval('.krr-export', (b) => b.textContent.trim());
+    await p2.close();
+    assert.equal(data.complet, false);
+    assert.equal(data.pages.length, 3);
+    assert.equal(data.entrees.length, data.pages[0].lignes + 3);
+    assert.equal(button, 'Incomplet');
+  });
+
+  await test('export JSON depuis la page 2 sans lien vers la 1 : jamais les lignes d\'un autre personnage', async () => {
+    const p2 = await context.newPage();
+    p2.on('pageerror', (e) => errors.push(e));
+    const send = (body) => (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body });
+    await p2.route('**/report/sur-page-2-5', send(PAGE_2));
+    await p2.goto(url.replace(/\/report$/, '/report/sur-page-2-5/2'));
+    await p2.addScriptTag({ path: SCRIPT });
+    const run = async () => {
+      const [dl] = await Promise.all([p2.waitForEvent('download', { timeout: 8000 }), p2.click('.krr-global .krr-export')]);
+      return JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    };
+    const data = await run();
+    assert.equal(data.pages[0].adresse, '/report/sur-page-2-5');
+    assert.equal(data.complet, true);
+    // Si le site répond quand même avec un autre personnage, ses lignes n'entrent pas dans le fichier
+    await p2.route('**/report/sur-page-2-5/3', send(PAGE_2.replace('<body>',
+      '<body><select name="top"><option value="ophelie-durand-1" selected>Ophélie Durand</option></select>')));
+    const mixed = await run();
+    await p2.close();
+    assert.equal(mixed.complet, false);
+    assert.equal(mixed.pages[2].fin, 'rapport d\'un autre personnage');
+    assert.equal(mixed.entrees.length, data.entrees.length);
+  });
+
+  await test('une ligne qui échoue garde son contenu et ne bloque pas les autres', async () => {
+    const p2 = await context.newPage();
+    p2.on('pageerror', (e) => errors.push(e));
+    await p2.goto(url);
+    const content = (id) => p2.$eval('#' + id, (r) => r.cells[r.cells.length - 1].innerHTML);
+    const before = await content('r-dormir');
+    // Panne simulée pendant le découpage, une fois le bilan chiffré déjà retiré de la ligne
+    await p2.evaluate(() => {
+      const orig = Range.prototype.extractContents;
+      Range.prototype.extractContents = function () {
+        if (this.commonAncestorContainer.parentElement.closest('#r-dormir')) throw new Error('panne simulée');
+        return orig.call(this);
+      };
+    });
+    await p2.addScriptTag({ path: SCRIPT });
+    const after = await content('r-dormir');
+    const next = await p2.$$('#r-public .krr-btn');
+    await p2.click('#r-tournee .krr-btn[data-krr-kind="text"]');
+    const open = await p2.$eval('#r-tournee .krr-text', (n) => getComputedStyle(n).display !== 'none');
+    const bar = await p2.$$('.krr-global .krr-export');
+    await p2.close();
+    assert.equal(after, before);
+    assert.equal(next.length, 1);
+    assert.equal(open, true);
+    assert.equal(bar.length, 1);
   });
 
   await test('barre du haut sur une seule ligne, même à 600 px de large', async () => {

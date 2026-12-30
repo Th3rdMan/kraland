@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.8.2
+// @version      1.8.3
 // @description  Nettoie le rapport privé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON) et, dans les groupes, remplace l'étoile des employés par une étiquette « Employé ». Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -420,9 +420,10 @@
   let hideMoves = tabs ? loadFlag(MOVES_KEY) : false;
 
   injectStyle();
-  addOnlyMeTab();
-  scan();
-  applyFilters();
+  // Chaque étape est protégée : une erreur ne doit pas empêcher les boutons déjà posés de répondre
+  attempt(addOnlyMeTab);
+  attempt(scan);
+  attempt(applyFilters);
   // Le rapport peut changer après coup (défilement infini, scripts du site)
   let pending = false;
   new MutationObserver((mutations) => {
@@ -437,28 +438,53 @@
   // En capture, pour que nos boutons ne déclenchent pas les actions de la ligne
   document.addEventListener('click', onClick, true);
 
+  function attempt(fn) {
+    try {
+      fn();
+    } catch (err) {
+      console.warn('Rapport épuré : étape ignorée', err);
+    }
+  }
 
   function scan() {
     for (const row of reportRows()) {
-      if (row.dataset.krr !== '1') {
-        const size = row.textContent.length;
-        if (skipped.get(row) !== size) {
-          if (isEventRow(row) && enhance(row.cells[row.cells.length - 1])) {
-            row.dataset.krr = '1';
-            skipped.delete(row);
-          } else {
-            skipped.set(row, size);
-          }
-        }
-      }
-      if (tabs) classify(row);
+      attempt(() => foldRow(row));
+      if (tabs) attempt(() => classify(row));
     }
-    if (tabs) { padTables(); layout(); }
+    if (tabs) { attempt(padTables); attempt(layout); }
+    attempt(addGlobalBar);
+    attempt(labelMoves);
+    attempt(updateNotice);
+  }
+
+  function foldRow(row) {
+    if (row.dataset.krr === '1') return;
+    const size = row.textContent.length;
+    if (skipped.get(row) === size) return;
+    if (isEventRow(row) && enhanceSafely(lastCell(row))) {
+      row.dataset.krr = '1';
+      skipped.delete(row);
+    } else {
+      skipped.set(row, size);
+    }
+  }
+
+  // Le découpage déplace le contenu : s'il échoue en route, la ligne reprend son contenu d'origine
+  function enhanceSafely(cell) {
+    const original = cell.cloneNode(true);
+    try {
+      return enhance(cell);
+    } catch (err) {
+      console.warn('Rapport épuré : ligne laissée telle quelle', err);
+      cell.replaceChildren(...original.childNodes);
+      return false;
+    }
+  }
+
+  function addGlobalBar() {
     // Sur le rapport, la barre sert aussi s'il n'y a rien à replier (que des changements de pièces)
     const anchor = document.querySelector('tr[data-krr="1"]') || (tabs && document.querySelector('tr[data-krr-moi]'));
     if (anchor) ensureGlobalBar(anchor.closest('table'));
-    labelMoves();
-    updateNotice();
   }
 
   function classify(row) {
@@ -1213,6 +1239,7 @@
   // Export JSON de tout le rapport, lignes masquées comprises. La page affichée est lue
   // sur place ; les autres sont chargées une à une, avec une pause entre deux.
   // Fin : page vide, introuvable, ou identique à la précédente (le site renvoie la dernière).
+  // Tout autre arrêt (réseau, session expirée…) garde les pages déjà lues, et le bouton dit « Incomplet ».
   async function exportReport(btn) {
     if (btn.disabled) return;
     btn.disabled = true;
@@ -1225,34 +1252,49 @@
       const pages = [];
       let previous = null;
       let requests = 0;
+      // Pourquoi il manque des pages, ou null si l'export est allé jusqu'au bout
+      let missing = null;
       for (let n = 1; n <= (paging ? MAX_PAGES : 1); n++) {
         let page;
         let info;
+        let problem = null;
         if (!paging || n === paging.current) {
           page = reportRows().filter(isEventRow).map((row) => entryOf(inert.importNode(row, true)));
           info = { page: n, adresse: location.pathname, lignes: page.length };
         } else {
           exportShow(btn, 'spinner fa-spin', n + (n <= paging.last ? '/' + paging.last : ''));
           if (requests++) await new Promise((r) => setTimeout(r, PAGE_DELAY));
-          const got = await pageEntries(paging.url(n));
-          page = got.entries;
-          info = { page: n, adresse: got.path, statut: got.status, lignes: page.length, ...got.empty };
+          try {
+            const got = await pageEntries(paging.url(n));
+            page = got.entries;
+            problem = got.problem;
+            info = { page: n, adresse: got.path, statut: got.status, lignes: page.length, ...got.empty };
+          } catch (err) {
+            page = [];
+            problem = err.message;
+            info = { page: n, adresse: paging.url(n), lignes: 0 };
+          }
         }
         pages.push(info);
         const signature = JSON.stringify(page);
-        if (!page.length || signature === previous) {
-          info.fin = page.length ? 'identique à la précédente' : 'aucune ligne';
-          // Avant la page affichée, une page manquante est une erreur, pas la fin
-          if (paging && n < paging.current) throw new Error('page ' + n + ' : ' + info.fin);
+        if (problem || !page.length || signature === previous) {
+          info.fin = problem || (page.length ? 'identique à la précédente' : 'aucune ligne');
+          // Une page manquante avant la page affichée, ou avant la dernière page connue, n'est pas la fin.
+          // La dernière connue ne compte pas : le lien « suivant » peut mener juste après la fin.
+          const expected = paging && (n < paging.current || (!page.length && n < paging.last));
+          if (problem || expected) missing = 'page ' + n + ' : ' + info.fin;
           break;
         }
         previous = signature;
         entries.push(...page);
+        if (paging && n === MAX_PAGES) missing = 'arrêt après ' + MAX_PAGES + ' pages';
       }
+      if (missing && !entries.length) throw new Error(missing);
       const now = new Date();
-      const data = { format: EXPORT_FORMAT, exporte: isoLocal(now, true), personnage: myName, pages, entrees: entries };
+      const data = { format: EXPORT_FORMAT, exporte: isoLocal(now, true), personnage: myName, complet: !missing, pages, entrees: entries };
       download(JSON.stringify(data, null, 2), 'rapport-kraland-' + isoLocal(now, false) + '.json');
-      exportIdle(btn);
+      if (missing) exportIncomplete(btn, missing);
+      else exportIdle(btn);
     } catch (err) {
       console.warn('Rapport épuré : export impossible', err);
       exportShow(btn, 'exclamation-triangle', 'Échec');
@@ -1268,6 +1310,13 @@
     exportShow(btn, 'file-download', '');
     btn.title = 'Exporter tout le rapport en JSON (toutes les pages, filtres ignorés)';
     btn.setAttribute('aria-label', 'Exporter le rapport en JSON');
+  }
+
+  // Reste affiché jusqu'au prochain export : le fichier, lui, a l'air normal
+  function exportIncomplete(btn, why) {
+    exportShow(btn, 'exclamation-triangle', 'Incomplet');
+    btn.title = 'Export incomplet (' + why + '). Le fichier contient les pages lues avant. Cliquer pour recommencer.';
+    btn.setAttribute('aria-label', btn.title);
   }
 
   function exportShow(btn, icon, text) {
@@ -1292,10 +1341,11 @@
     }
     if (!base) return null;
     const current = here && here[2] ? +here[2] : 1;
-    // Adresse d'une page : celle du lien de pagination s'il y en a un, sinon /report pour la 1, base/n ensuite.
+    // Adresse d'une page : celle du lien de pagination s'il y en a un, sinon base pour la 1, base/n ensuite.
+    // Jamais /report seul : ce serait le personnage par défaut, pas forcément celui qu'on lit.
     // Le nombre de pages ne sert qu'à la progression : la fin reste la page vide.
     const byNumber = new Map(links.filter((m) => m[1] === base).map((m) => [+m[2], m[0]]));
-    const url = (n) => byNumber.get(n) || (n === 1 ? '/report' : base + '/' + n);
+    const url = (n) => byNumber.get(n) || (n === 1 ? base : base + '/' + n);
     return { base, current, url, last: byNumber.size ? Math.max(current, ...byNumber.keys()) : 0 };
   }
 
@@ -1303,7 +1353,7 @@
   async function pageEntries(url) {
     const res = await fetch(url, { credentials: 'same-origin' });
     const path = new URL(res.url || url, location.href).pathname;
-    if (res.status === 404) return { path, status: 404, entries: [] };
+    if (res.status === 404) return { path, status: 404, entries: [], problem: null };
     if (!res.ok) throw new Error('HTTP ' + res.status + ' sur ' + path);
     const html = new TextDecoder(document.characterSet).decode(await res.arrayBuffer());
     const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -1313,7 +1363,18 @@
     const entries = rows.filter(isEventRow).map((row) => entryOf(row));
     // Page sans ligne : de quoi savoir si le tableau manque (page de connexion, rapport chargé à part…)
     const empty = entries.length ? null : { titre: doc.title.trim(), tableaux: tables.length, rangees: rows.length };
-    return { path, status: res.status, entries, empty };
+    let problem = null;
+    if (!tables.length && !findTabs(doc)) problem = 'ce n\'est pas une page du rapport (session expirée ?)';
+    const expected = selectedCharacter(document);
+    const got = selectedCharacter(doc);
+    if (expected && got && expected !== got) problem = 'rapport d\'un autre personnage';
+    return { path, status: res.status, entries, empty, problem };
+  }
+
+  // Personnage choisi par le site dans le menu, même si on en a sélectionné un autre depuis
+  function selectedCharacter(doc) {
+    const option = doc.querySelector('select[name="top"] option[selected]');
+    return option ? option.value : null;
   }
 
   // Copie d'une ligne : même découpage action / Texte / Détails qu'à l'affichage
@@ -1322,7 +1383,7 @@
     const date = dateOf(row);
     // Un trajet fusionné redevient sa ligne d'origine
     cell.classList.remove('krr-trajet');
-    if (row.dataset.krr !== '1') enhance(cell);
+    if (row.dataset.krr !== '1') enhanceSafely(cell);
     const found = actionIcon(cell);
     const moi = concernsMe(cell) !== '0';
     const roll = rollOf(row, cell);
@@ -1408,8 +1469,8 @@
 
   // Onglets Rapport / Combats. onReport : Rapport est l'onglet actif.
   // La page Combats a les mêmes onglets, avec Combats actif.
-  function findTabs() {
-    for (const list of document.querySelectorAll('ul.nav-tabs')) {
+  function findTabs(root = document) {
+    for (const list of root.querySelectorAll('ul.nav-tabs')) {
       const tab = (label) => [...list.children].find((li) => li.textContent.replace(/\s+/g, ' ').trim() === label);
       const isActive = (li) => !!li && (li.classList.contains('active') || !!li.querySelector('a.active'));
       const rapport = tab('Rapport');

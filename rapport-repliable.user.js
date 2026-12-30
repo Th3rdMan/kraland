@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.14.0
+// @version      1.14.1
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage redessinée, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -2003,8 +2003,10 @@
       content: ""; position: absolute; inset: 0 0 auto; height: 64px; z-index: -1; border-radius: 5px 5px 0 0;
       background: rgba(127, 127, 127, .25) center / cover no-repeat; opacity: .6;
     }${flagCss('.krr-carte-entete')}
-    .krr-carte-entete > .btn.alert100 { background: none; box-shadow: none; border-radius: 50%; }
-    .krr-carte-entete > .btn.alert100 img { width: 79px; height: 79px; object-fit: cover; }
+    /* Avatar entier : 100 de large, hauteur selon l'image (le site impose 79 × 79 dans la balise) */
+    .krr-carte-entete > .btn.alert100 { background: none; box-shadow: none; border-radius: 8px; }
+    .krr-carte-entete > .btn.alert100 > div { width: 100px !important; height: auto !important; }
+    .krr-carte-entete > .btn.alert100 img { width: 100px; max-width: none; height: auto; border-radius: 8px; }
     .krr-carte-nom { font-size: 17px; font-weight: bold; line-height: 1.2; text-align: center; }
     .krr-carte-entete > .btn.alert106 {
       padding: 0 4px; border: 0; background: none; box-shadow: none; text-shadow: none; color: inherit; white-space: normal;

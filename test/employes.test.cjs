@@ -62,7 +62,7 @@ const STATS = [[141, 'PV', 30, 0], [142, 'PM', 16, 9], [143, 'PP', 72, 78]];
 const link = (n, inner, title, kind = 'default') => `<a class="btn btn-${kind} alert${n} mini" href="#" title="${title}">${inner}</a>`;
 const CARD = '<div id="col-left"><div class="list-group"><span class="list-group-item active"> Gaspard Tournesol '
   + '<span class="pull-right" id="slide-submenu"><i class="fa fa-times"></i></span></span><div class="panel panel-body"><div><div class="col-sm-4">'
-  + link(100, '<div style="width:79px;height:79px"><img src="/avatars/joueur.gif" alt=""></div>', 'Gestion du personnage') + '</div><div class="col-sm-8"><div class="row center">'
+  + link(100, '<div style="width:79px;height:79px;"><img src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22260%22 height=%22455%22/%3E" alt=""></div>', 'Gestion du personnage') + '</div><div class="col-sm-8"><div class="row center">'
   + link(107, '<i class="fa fa-star"></i>', '1 PA') + link(101, '<img src="/2/voc/1/14.png">', 'Artiste 6') + '</div><div class="row center">'
   + link(106, '<img src="/2/world/f3.png"> Ministre Informat...', 'Ministre de l\'Information')
   + '<div class="mini t"><i class="fa fa-coins"></i> 3738 Co</div></div></div></div><div class="btn-group-xs center">'
@@ -282,7 +282,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     });
     assert.deepEqual(card.ordre, [...card.ordre].sort((a, b) => a - b));
     delete card.ordre;
-    assert.deepEqual(card, { nom: 'Gaspard Tournesol', fonction: 'Ministre de l\'Information', banniere: 'flag3', lignes: [1, 1], memeLargeur: true, classes: ['Artiste 6'], etoileDansLeCoin: true, avatar: [79, 79], boutons: 14 });
+    assert.deepEqual(card, { nom: 'Gaspard Tournesol', fonction: 'Ministre de l\'Information', banniere: 'flag3', lignes: [1, 1], memeLargeur: true, classes: ['Artiste 6'], etoileDansLeCoin: true, avatar: [100, 175], boutons: 14 });
   });
 
   await test('carte de personnage : rechargée, elle est redessinée ; bloc manquant, elle reste celle du site', async () => {

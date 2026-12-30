@@ -3,8 +3,8 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.12.1
-// @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Rien n'est supprimé.
+// @version      1.13.0
+// @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
 // @match        http://kraland.org/*
@@ -53,6 +53,9 @@
 
   // Type abrégé d'un PNJ renommé : « Serveuse [Paysanne Eff.] »
   const NPC_TYPES = 'td > a.ds_game:has(button.xmini) > h4 .mini > sup';
+
+  // Boutons PV, PM et PP du personnage, dans la colonne de gauche du plateau
+  const STATS = 'a.btn.alert141, a.btn.alert142, a.btn.alert143';
 
   // ─── Lecture du rapport ────────────────────────────────────────────────────────────────────────
 
@@ -118,7 +121,7 @@
   // Démarre le script. Appelé tout en bas du fichier, une fois les tables d'icônes définies.
   function start() {
     // Hors rapport, et avant lui : une erreur dans le rapport ne doit pas bloquer l'étiquette « Employé »
-    attempt(startGroups);
+    attempt(startBoard);
 
     tabList = findTabs();
     tabs = tabList && tabList.onReport ? tabList : null;
@@ -1226,18 +1229,21 @@
 
   // ─── Groupes : étiquette « Employé », type des PNJ ─────────────────────────────────────────────────────────────────────
 
-  // Retouche les cartes des groupes, y compris quand elles se rechargent
-  function startGroups() {
-    addStyle(GROUP_CSS);
+  // Retouche le plateau (cartes des groupes, PV, PM et PP), y compris quand il se recharge
+  function startBoard() {
+    addStyle(GROUP_CSS + STAT_CSS);
+    attempt(() => scanStats(document));
     scanStars(document);
     scanTypes(document);
     new MutationObserver((mutations) => {
       for (const mu of mutations) {
         if (mu.type === 'childList') {
+          if (mu.target.matches(STATS)) showStat(mu.target);
           for (const node of mu.addedNodes) {
             if (node.nodeType !== Node.ELEMENT_NODE) continue;
             scanStars(node);
             scanTypes(node);
+            scanStats(node);
           }
         } else if (mu.target.classList.contains('krr-masque')) {
           // Étoile déjà remplacée dont l'image change : on suit, même si ce n'est plus une étoile
@@ -1306,6 +1312,51 @@
     const names = (known ? [known] : Object.values(LONG_TYPES)).flatMap((n) => n.split('/'));
     const matches = names.filter((n) => n.startsWith(start));
     return matches.length === 1 ? matches[0] : short;
+  }
+
+  // ─── PV, PM et PP ──────────────────────────────────────────────────────────────────────────────
+
+  function scanStats(root) {
+    root.querySelectorAll(STATS).forEach(showStat);
+  }
+
+  // « PM 16 » et sa barre deviennent « PM   16 / 25 » au-dessus d'un trait. Le bouton du site reste
+  // en place, avec son clic et son infobulle ; son texte et l'ancienne barre sont seulement masqués.
+  function showStat(btn) {
+    if (btn.querySelector('.krr-stat-trait')) return;
+    const column = btn.closest('[class*="col-"]');
+    const barColumn = column && column.nextElementSibling;
+    // Deux morceaux dans la barre du site : ce qu'on a, puis ce qui manque
+    const parts = barColumn ? [...barColumn.querySelectorAll('.progress-bar')].map((p) => parseInt(p.textContent, 10)) : [];
+    const m = /^(\p{L}+)\s*(-?\d+)$/u.exec(squish(btn.textContent));
+    if (!m || parts.length !== 2 || parts.some(Number.isNaN)) return;
+    const value = Number(m[2]);
+    const max = parts[0] + parts[1];
+    const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
+
+    const original = el('span', 'krr-stat-origine');
+    original.append(...btn.childNodes);
+    const name = el('span', 'krr-stat-nom');
+    name.textContent = m[1];
+    const count = el('span', 'krr-stat-compte');
+    const current = el('b', '');
+    current.textContent = value;
+    count.append(current, ' / ' + max);
+    // Classes de Bootstrap : le trait prend les couleurs du thème du site
+    const line = el('span', 'krr-stat-trait progress');
+    const fill = el('span', 'progress-bar progress-bar-' + statLevel(ratio));
+    fill.style.width = Math.round(ratio * 100) + '%';
+    line.append(fill);
+    btn.append(original, name, count, line);
+    btn.classList.add('krr-stat');
+    column.classList.add('krr-stat-colonne');
+    barColumn.classList.add('krr-stat-barre');
+  }
+
+  // Vert au-dessus de 60 %, orange au-dessus de 30 %, rouge en dessous
+  function statLevel(ratio) {
+    if (ratio > 0.6) return 'success';
+    return ratio > 0.3 ? 'warning' : 'danger';
   }
 
   // ─── Réglages mémorisés ────────────────────────────────────────────────────────────────────────
@@ -1862,6 +1913,21 @@
     /* !important : au survol, le site passe tout le texte de la carte en blanc */
     .krr-employe.krr-rouge { background-color: #e5534b !important; border-color: #e5534b !important; color: #fff !important; }
     .krr-employe.krr-jaune { background-color: #f2c94c !important; border-color: #f2c94c !important; color: #272b30 !important; }
+  `;
+
+  const STAT_CSS = `
+    .krr-stat-barre, .krr-stat-origine { display: none; }
+    .krr-stat-colonne { float: none; clear: none; width: auto; overflow: hidden; }
+    .krr-stat-colonne > .btn-group-xs { display: block; }
+    .krr-stat.btn {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; float: none;
+      padding: 1px 0 6px; font-size: 12px; line-height: 18px; color: inherit;
+      background: none; border: 0; box-shadow: none; text-shadow: none;
+    }
+    .krr-stat.btn:hover, .krr-stat.btn:focus { background: rgba(127, 127, 127, .15); }
+    .krr-stat-compte > b { font-size: 14px; }
+    .krr-stat-trait.progress { flex: 0 0 100%; height: 5px; margin: 1px 0 0; }
+    .krr-stat-trait > .progress-bar { display: block; height: 100%; }
   `;
 
   // Les boutons reprennent les classes Bootstrap du site, donc son thème.

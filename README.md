@@ -1,6 +1,6 @@
 # 🛋️ Kraland Confort
 
-![Version](https://img.shields.io/badge/Version-1.12.1-blue)
+![Version](https://img.shields.io/badge/Version-1.13.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -10,7 +10,7 @@
 
 **Dans le rapport**, chaque entrée n’affiche plus que sa date et l’action : le texte, les effets et les longues listes de noms se déplient à la demande. Un onglet **Seulement moi** ne garde que ce qui concerne ton personnage, et tes changements de pièces peuvent être masqués. Rien n’est supprimé : tout se réaffiche d’un clic. Le rapport complet peut aussi être téléchargé en JSON.
 
-**Dans les groupes**, l’étoile des employés devient une étiquette **Employé**, le type des PNJ renommés s’affiche en entier sous leur nom, l’avatar des joueurs est agrandi et leur drapeau passe en fond de carte.
+**Dans les groupes**, l’étoile des employés devient une étiquette **Employé**, le type des PNJ renommés s’affiche en entier sous leur nom, l’avatar des joueurs est agrandi et leur drapeau passe en fond de carte. Tes **PV, PM et PP** s’affichent avec leur maximum.
 
 ---
 
@@ -72,6 +72,9 @@
 - 🏳️ **Drapeau en fond de carte** (hors rapport)  
   Dans les groupes, la carte d’un joueur reprend en fond, très estompé, le drapeau de son empire. Les cartes des PNJ ne changent pas.
 
+- 📊 **PV, PM et PP avec leur maximum** (hors rapport)  
+  Sur le plateau, les trois stats de ton personnage affichent leur valeur et leur maximum (« PM 16 / 25 ») au-dessus d’un trait : vert au-dessus de 60 %, orange au-dessus de 30 %, rouge en dessous. Un clic dessus fait la même chose qu’avant.
+
 - ❤️ **Barre de vie sans trait blanc** (hors rapport)  
   L’image de la barre de vie, sous le drapeau, commence par deux lignes blanches qui ressortent sur le thème sombre : elles sont masquées. La jauge ne change pas.
 
@@ -79,14 +82,14 @@
 
 ## 🎯 Objectif
 
-Kraland Confort ne touche qu’à l’affichage (le rapport, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar et le fond de carte des joueurs, et le trait blanc de la barre de vie). Il reste volontairement simple et passif :
+Kraland Confort ne touche qu’à l’affichage (le rapport, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar et le fond de carte des joueurs, le trait blanc de la barre de vie, et l’affichage des PV, PM et PP). Il reste volontairement simple et passif :
 
 - pas de requête réseau, sauf les images de drapeaux, prises sur le serveur d’images du site, et l’export quand tu le demandes : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
 - pas d’action en jeu ;
 - pas de texte supprimé : tout est replié ou masqué, rien n’est effacé ;
 - pas de données envoyées ailleurs : les réglages restent dans le `localStorage` du navigateur.
 
-Le script est actif sur tout `kraland.org`, mais ne modifie que les tableaux du rapport et, dans les cartes de groupe, les étoiles, le type des PNJ, les avatars, le fond et la barre de vie. Les filtres et les icônes n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré ; ailleurs, rien n’est masqué.
+Le script est actif sur tout `kraland.org`, mais ne modifie que les tableaux du rapport et, dans les cartes de groupe, les étoiles, le type des PNJ, les avatars, le fond et la barre de vie, ainsi que tes PV, PM et PP. Les filtres et les icônes n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré ; ailleurs, rien n’est masqué.
 
 ---
 

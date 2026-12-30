@@ -51,6 +51,13 @@ const typeRow = ([id, src, type, job]) => `<tr><td><a id="ty-${id}" class="list-
   + `<span class="mini"><sup>${type}</sup></span> <button type="button" class="btn btn-danger btn-xs xmini">PNJ</button></h4>`
   + `<p class="list-group-item-text">${job}</p></a></td></tr>`;
 
+// PV, PM et PP du personnage : [numéro du bouton, nom, valeur, ce qui manque]
+const statRow = ([n, name, value, missing]) => `<div class="col-sm-4"><div class="btn-group-xs"><a class="btn btn-default alert${n} mini" href="#"`
+  + ` data-original-title="Stat ${value}"><i class=""></i> ${name}&nbsp; ${value}</a></div></div><div class="col-sm-8"><div class="progress" style="height:10px">`
+  + `<div class="progress-bar progress-bar-success" style="width: 50%"><span class="sr-only">${value}</span></div>`
+  + `<div class="progress-bar progress-bar-warning" style="width: 50%"><span class="sr-only">${missing}</span></div></div></div>`;
+const STATS = [[141, 'PV', 30, 0], [142, 'PM', 16, 9], [143, 'PP', 72, 78]];
+
 const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</title><style>'
   + 'body { font: 14px sans-serif; } h4 { font-size: 18px; }'
   + '.btn { display: inline-block; padding: 6px 12px; font-size: 14px; line-height: 1.42857; border: 1px solid transparent; border-radius: 4px; }'
@@ -66,6 +73,7 @@ const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</t
   + siteCard('site-jaune', 'Pépin Lefort', '<span class="mini"><sup>[Ligue des Hérons]</sup></span> ', 'btn-secondary', 0)
   + '</div><table><tr><td id="ailleurs">Classement <img src="/2/star1.gif" alt="r"></td></tr></table>'
   + '<table id="avatars">' + AVATARS.map(avatarRow).join('') + '</table>'
+  + '<div id="stats" style="width:170px">' + STATS.map(statRow).join('') + '</div>'
   + '<table id="types">' + TYPES.map(typeRow).join('') + '</table>'
   + '<div id="vie" style="position:absolute; top:0; right:0; background:#ff00ff"><img style="display:block" src="/2/pdv1.png" width="20" height="8" alt=""></div></body></html>';
 
@@ -237,6 +245,29 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.deepEqual(await read(), expected);
     await page.evaluate((html) => { document.getElementById('types').innerHTML = html; }, TYPES.map(typeRow).join(''));
     assert.deepEqual(await read(), expected);
+  });
+
+  const stats = () => page.$$eval('#stats a', (links) => links.map((a) => {
+    const fill = a.querySelector('.krr-stat-trait > .progress-bar');
+    return [a.innerText.replace(/\s+/g, ' ').trim(), fill && fill.style.width, fill && fill.className.split('-').pop()];
+  }));
+
+  await test('PV, PM et PP : valeur, maximum et trait ; ancienne barre masquée, bouton du site gardé', async () => {
+    assert.deepEqual(await stats(), [['PV 30 / 30', '100%', 'success'], ['PM 16 / 25', '64%', 'success'], ['PP 72 / 150', '48%', 'warning']]);
+    assert.equal(await page.$$eval('#stats .progress:not(.krr-stat-trait)', (bars) => bars.filter((b) => b.offsetParent).length), 0);
+    const clicked = await page.evaluate(() => new Promise((resolve) => {
+      document.addEventListener('click', (e) => { e.preventDefault(); resolve(!!e.target.closest('a.alert142')); }, { once: true });
+      document.querySelector('#stats a.alert142 .krr-stat-trait').click();
+    }));
+    assert.equal(clicked, true);
+  });
+
+  await test('PV, PM et PP rechargés : valeurs suivies, 0 et bas en rouge ; format inconnu laissé tel quel', async () => {
+    await page.evaluate((html) => { document.getElementById('stats').innerHTML = html; },
+      [[141, 'PV', 0, 40], [142, 'PM', 6, 24], [143, 'PP', '?', 78]].map(statRow).join(''));
+    await page.waitForFunction(() => document.querySelector('#stats .krr-stat'));
+    assert.deepEqual(await stats(), [['PV 0 / 40', '0%', 'danger'], ['PM 6 / 30', '20%', 'danger'], ['PP ?', null, null]]);
+    assert.equal(await page.$$eval('#stats .progress:not(.krr-stat-trait)', (bars) => bars.filter((b) => b.offsetParent).length), 1);
   });
 
   await test('étiquette à la hauteur du bouton PNJ, et les clics passent à la carte', async () => {

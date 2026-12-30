@@ -2006,7 +2006,7 @@
     /* Avatar entier : 100 de large, hauteur selon l'image (le site impose 79 × 79 dans la balise) */
     .krr-carte-entete > .btn.alert100 { background: none; box-shadow: none; border-radius: 8px; }
     .krr-carte-entete > .btn.alert100 > div { width: 100px !important; height: auto !important; }
-    .krr-carte-entete > .btn.alert100 img { width: 100px; max-width: none; height: auto; border-radius: 8px; }
+    .krr-carte-entete > .btn.alert100 img { width: 100px; max-width: none; height: auto; padding: 0; border: 0; border-radius: 8px; }
     .krr-carte-nom { font-size: 17px; font-weight: bold; line-height: 1.2; text-align: center; }
     .krr-carte-entete > .btn.alert106 {
       padding: 0 4px; border: 0; background: none; box-shadow: none; text-shadow: none; color: inherit; white-space: normal;

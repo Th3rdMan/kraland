@@ -62,7 +62,7 @@ const STATS = [[141, 'PV', 30, 0], [142, 'PM', 16, 9], [143, 'PP', 72, 78]];
 const link = (n, inner, title, kind = 'default') => `<a class="btn btn-${kind} alert${n} mini" href="#" title="${title}">${inner}</a>`;
 const CARD = '<div id="col-left"><div class="list-group"><span class="list-group-item active"> Gaspard Tournesol '
   + '<span class="pull-right" id="slide-submenu"><i class="fa fa-times"></i></span></span><div class="panel panel-body"><div><div class="col-sm-4">'
-  + link(100, '<div style="width:79px;height:79px;"><img src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22260%22 height=%22455%22/%3E" alt=""></div>', 'Gestion du personnage') + '</div><div class="col-sm-8"><div class="row center">'
+  + link(100, '<div style="width:79px;height:79px;"><img src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22260%22 height=%22455%22/%3E" alt="" class="img-thumbnail"></div>', 'Gestion du personnage') + '</div><div class="col-sm-8"><div class="row center">'
   + link(107, '<i class="fa fa-star"></i>', '1 PA') + link(101, '<img src="/2/voc/1/14.png">', 'Artiste 6') + '</div><div class="row center">'
   + link(106, '<img src="/2/world/f3.png"> Ministre Informat...', 'Ministre de l\'Information')
   + '<div class="mini t"><i class="fa fa-coins"></i> 3738 Co</div></div></div></div><div class="btn-group-xs center">'
@@ -79,6 +79,7 @@ const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</t
   + '.btn-xs { padding: 1px 5px; font-size: 12px; line-height: 1.5; border-radius: 3px; }'
   + '.xmini { font-size: 10px; } .btn-warning { background: #f89406; color: #fff; }'
   + '#avatars a { display: block; width: 300px; box-sizing: border-box; height: 60px; padding: 10px 15px; border: 1px solid; background: #32383e; } .pull-left { float: left; }'
+  + '.img-thumbnail { box-sizing: border-box; padding: 4px; border: 1px solid; }'
   + 'a.ds_game:hover { background-color: #ab6361; } a.ds_game:hover * { color: #FFF; }'
   + '</style></head><body><div class="list-group" id="groupe">'
   + card('rouge', 'Diligence', '', 'btn-warning', 1)

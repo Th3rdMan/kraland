@@ -45,11 +45,13 @@
   // Balises qui commencent une nouvelle ligne dans le texte exporté
   const BLOCKS = new Set(['P', 'DIV', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'TABLE', 'TR']);
 
-  // Étoiles des employés dans les groupes : star0.gif jaune, star1.gif rouge (les deux seules du serveur d'images)
+  // Étoiles : star0.gif jaune, star1.gif rouge (les deux seules du serveur d'images). Dans les groupes,
+  // elles marquent les employés ; sur le matériel, la jaune un objet personnalisé et la rouge une œuvre d'art.
   const STAR_RE = /\/2\/star([01])\.gif$/;
   // Cartes du site (a.ds_game) ou redessinées par un autre script (.ki-cg-card)
   const STARS = 'a.ds_game img[src*="star"], .ki-cg-card img[src*="star"]';
   const STAR_COLORS = { 0: 'krr-jaune', 1: 'krr-rouge' };
+  const ITEM_LABELS = { 0: 'Perso', 1: 'Œuvre' };
 
   // Type abrégé d'un PNJ renommé : « Serveuse [Paysanne Eff.] »
   const NPC_TYPES = 'td > a.ds_game:has(button.xmini) > h4 .mini > sup';
@@ -1277,13 +1279,17 @@
       return;
     }
     const color = STAR_COLORS[m[1]];
+    // Sur le matériel, l'étoile suit la charge (« charge 1 ») ; chez les employés, elle est dans le titre
+    const item = img.parentElement.matches('.mention');
+    const text = item ? ITEM_LABELS[m[1]] : 'Employé';
     if (!label) {
-      label = el('span', 'krr-employe btn btn-xs xmini ' + color);
-      label.textContent = 'Employé';
+      label = el('span', 'krr-employe btn btn-xs xmini ' + color + (item ? ' krr-objet' : ''));
+      label.textContent = text;
       img.after(label);
     } else if (!label.classList.contains(color)) {
       label.classList.remove(...Object.values(STAR_COLORS));
       label.classList.add(color);
+      label.textContent = text;
     }
     if (!img.classList.contains('krr-masque')) img.classList.add('krr-masque');
   }
@@ -1969,6 +1975,8 @@
     /* !important : au survol, le site passe tout le texte de la carte en blanc */
     .krr-employe.krr-rouge { background-color: #e5534b !important; border-color: #e5534b !important; color: #fff !important; }
     .krr-employe.krr-jaune { background-color: #f2c94c !important; border-color: #f2c94c !important; color: #272b30 !important; }
+    /* Matériel : simple contour, pour ne pas confondre avec un employé */
+    .krr-employe.krr-objet { background: none !important; color: inherit !important; }
   `;
 
   const STAT_CSS = `

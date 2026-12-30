@@ -1,6 +1,6 @@
 # 🧹 Kraland – Rapport épuré
 
-![Version](https://img.shields.io/badge/Version-1.9.0-blue)
+![Version](https://img.shields.io/badge/Version-1.10.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -8,7 +8,7 @@
 
 **Rapport épuré** est un userscript pour [Kraland Interactif](http://www.kraland.org) qui nettoie le rapport privé, et retouche au passage un détail de l’interface.
 
-Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets et les longues listes de noms se déplient à la demande. Un onglet **Seulement moi** ne garde que ce qui concerne ton personnage, et tes changements de pièces peuvent être masqués. Rien n’est supprimé : tout se réaffiche d’un clic. Le rapport complet peut aussi être téléchargé en JSON. Dans les groupes, l’étoile des employés devient une étiquette **Employé**.
+Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets et les longues listes de noms se déplient à la demande. Un onglet **Seulement moi** ne garde que ce qui concerne ton personnage, et tes changements de pièces peuvent être masqués. Rien n’est supprimé : tout se réaffiche d’un clic. Le rapport complet peut aussi être téléchargé en JSON. Dans les groupes, l’étoile des employés devient une étiquette **Employé** et l’avatar des joueurs est agrandi.
 
 ---
 
@@ -61,18 +61,21 @@ Chaque entrée n’affiche plus que sa date et l’action : le texte, les effets
 - 🏷️ **Étiquette « Employé »** (hors rapport)  
   Dans les cartes des groupes, l’étoile jaune ou rouge des employés devient une étiquette **Employé** de la même couleur, à la taille du bouton **PNJ**. L’étoile est seulement masquée, et les groupes rechargés sans changer de page sont retouchés aussi.
 
+- 🖼️ **Avatars des joueurs en 50 × 50** (hors rapport)  
+  Dans les cartes des groupes, l’avatar des joueurs passe de 32 × 32 à 50 × 50, sans changer la hauteur de la carte. Les PNJ, les objets et les bâtiments gardent leur taille.
+
 ---
 
 ## 🎯 Objectif
 
-Rapport épuré ne touche qu’à l’affichage (le rapport, et l’étoile des employés dans les groupes). Il reste volontairement simple et passif :
+Rapport épuré ne touche qu’à l’affichage (le rapport, et dans les groupes l’étoile des employés et l’avatar des joueurs). Il reste volontairement simple et passif :
 
 - pas de requête réseau, sauf quand tu demandes l’export : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
 - pas d’action en jeu ;
 - pas de texte supprimé : tout est replié ou masqué, rien n’est effacé ;
 - pas de données envoyées ailleurs : les réglages restent dans le `localStorage` du navigateur.
 
-Le script est actif sur tout `kraland.org`, mais ne modifie que les tableaux du rapport et les étoiles des cartes de groupe. Les filtres et les icônes n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré ; ailleurs, rien n’est masqué.
+Le script est actif sur tout `kraland.org`, mais ne modifie que les tableaux du rapport et, dans les cartes de groupe, les étoiles et les avatars des joueurs. Les filtres et les icônes n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré ; ailleurs, rien n’est masqué.
 
 ---
 
@@ -177,7 +180,7 @@ Une seule source suffit : c’est le même script, et l’extension le met ensui
 
 ## 🧪 Tests
 
-Les tests tournent sur des pages reconstituées (`test/fixture-rapport.html` pour le rapport, une page de groupes pour l’étiquette « Employé » : structure relevée sur le site, noms et textes inventés) :
+Les tests tournent sur des pages reconstituées (`test/fixture-rapport.html` pour le rapport, une page de groupes pour l’étiquette « Employé » et les avatars : structure relevée sur le site, noms et textes inventés) :
 
 ```bash
 npm install

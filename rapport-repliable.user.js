@@ -3,8 +3,8 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.9.0
-// @description  Nettoie le rapport privé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON) et, dans les groupes, remplace l'étoile des employés par une étiquette « Employé ». Rien n'est supprimé.
+// @version      1.10.0
+// @description  Nettoie le rapport privé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON) et, dans les groupes, remplace l'étoile des employés par une étiquette « Employé » et agrandit l'avatar des joueurs. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
 // @match        http://kraland.org/*
@@ -1221,11 +1221,11 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  // ─── Étiquette « Employé » ─────────────────────────────────────────────────────────────────────
+  // ─── Groupes : étiquette « Employé » ─────────────────────────────────────────────────────────────────────
 
   // Étiquette « Employé » à la place de l'étoile, y compris quand les groupes se rechargent
   function startStars() {
-    addStyle(STAR_CSS);
+    addStyle(GROUP_CSS);
     scanStars(document);
     new MutationObserver((mutations) => {
       for (const mu of mutations) {
@@ -1759,7 +1759,13 @@
 
   // ─── Styles ────────────────────────────────────────────────────────────────────────────────────
 
-  const STAR_CSS = `
+  // Cartes des groupes. Tout en CSS pour les avatars : les groupes rechargés suivent d'eux-mêmes.
+  const GROUP_CSS = `
+    /* Avatar des joueurs en 50 × 50 au lieu de 32 × 32. Un PNJ a un bouton PNJ ou une image /2/npc/ ;
+       /2/mat/ et /2/map/ sont des objets et des bâtiments. La marge le centre dans la carte, haute de 60. */
+    td > a.ds_game:not(:has(button.xmini)) > img.pull-left[width="32"]:not([src*="/2/npc/"], [src*="/2/mat/"], [src*="/2/map/"]) {
+      width: 50px; height: 50px; margin-top: -5px; margin-bottom: -5px; object-fit: cover;
+    }
     .krr-masque { display: none !important; }
     .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }
     /* !important : au survol, le site passe tout le texte de la carte en blanc */

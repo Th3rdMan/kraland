@@ -1,4 +1,4 @@
-// Étiquette « Employé » à la place de l'étoile, sur une page de groupes fictive. Lancement : npm test
+// Étiquette « Employé » à la place de l'étoile et avatars des joueurs, sur une page de groupes fictive. Lancement : npm test
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -22,11 +22,25 @@ const siteCard = (id, name, extra, pnj, star) => `<a id="${id}" class="list-grou
   + `<h4 class="list-group-item-heading">${name} ${extra}<button type="button" class="btn ${pnj} btn-xs xmini">PNJ</button>`
   + ` <img src="/2/star${star}.gif" alt="r"></h4><p class="list-group-item-text">[Garde du Port]</p></a>`;
 
+// Cartes à avatar, dans un tableau comme sur le site : [id, image, bouton PNJ]
+const AVATARS = [
+  ['joueur', '/avatars/joueur.gif', false],
+  ['pnj', '/2/npc/1.jpg', true],
+  ['pnj-image-perso', '/avatars/pnj.gif', true],
+  ['pnj-sans-bouton', '/2/npc/1.jpg', false],
+  ['objet', '/2/mat/10/1000.gif', false],
+  ['batiment', '/2/map/1/4024.gif', false],
+];
+const avatarRow = ([id, src, pnj]) => `<tr><td><a id="av-${id}" class="list-group-item ds_game alert1" href="#">`
+  + `<img src="${src}" width="32" height="32" class="pull-left" alt="" style="margin-right:3px;"><h4 class="list-group-item-heading">Nom `
+  + `${pnj ? '<button type="button" class="btn btn-danger btn-xs xmini">PNJ</button>' : ''}</h4></a></td></tr>`;
+
 const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</title><style>'
   + 'body { font: 14px sans-serif; } h4 { font-size: 18px; }'
   + '.btn { display: inline-block; padding: 6px 12px; font-size: 14px; line-height: 1.42857; border: 1px solid transparent; border-radius: 4px; }'
   + '.btn-xs { padding: 1px 5px; font-size: 12px; line-height: 1.5; border-radius: 3px; }'
   + '.xmini { font-size: 10px; } .btn-warning { background: #f89406; color: #fff; }'
+  + '#avatars a { display: block; box-sizing: border-box; height: 60px; padding: 10px; border: 1px solid; } .pull-left { float: left; }'
   + 'a.ds_game:hover { background-color: #ab6361; } a.ds_game:hover * { color: #FFF; }'
   + '</style></head><body><div class="list-group" id="groupe">'
   + card('rouge', 'Diligence', '', 'btn-warning', 1)
@@ -34,7 +48,8 @@ const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</t
   + '</div><div class="list-group" id="groupe-site">'
   + siteCard('site-rouge', 'Fiacre', '', 'btn-warning', 1)
   + siteCard('site-jaune', 'Pépin Lefort', '<span class="mini"><sup>[Ligue des Hérons]</sup></span> ', 'btn-secondary', 0)
-  + '</div><table><tr><td id="ailleurs">Classement <img src="/2/star1.gif" alt="r"></td></tr></table></body></html>';
+  + '</div><table><tr><td id="ailleurs">Classement <img src="/2/star1.gif" alt="r"></td></tr></table>'
+  + '<table id="avatars">' + AVATARS.map(avatarRow).join('') + '</table></body></html>';
 
 const GIF = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64');
 
@@ -111,6 +126,19 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       etiquettes: td.querySelectorAll('.krr-employe').length,
     }));
     assert.deepEqual(out, { etoile: true, etiquettes: 0 });
+  });
+
+  await test('avatars : 50 × 50 pour les joueurs seulement, centrés, même après un rechargement du groupe', async () => {
+    const sizes = () => page.$$eval('#avatars a', (cards) => Object.fromEntries(cards.map((a) => {
+      const card = a.getBoundingClientRect();
+      const img = a.querySelector('img').getBoundingClientRect();
+      return [a.id.slice(3), [img.width, img.height, card.height, img.top >= card.top && img.bottom <= card.bottom]];
+    })));
+    const small = [32, 32, 60, true];
+    const expected = { joueur: [50, 50, 60, true], pnj: small, 'pnj-image-perso': small, 'pnj-sans-bouton': small, objet: small, batiment: small };
+    assert.deepEqual(await sizes(), expected);
+    await page.$eval('#avatars', (t) => { t.innerHTML = String(t.innerHTML); });
+    assert.deepEqual(await sizes(), expected);
   });
 
   await test('étiquette à la hauteur du bouton PNJ, et les clics passent à la carte', async () => {

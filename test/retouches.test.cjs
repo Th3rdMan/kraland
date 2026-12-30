@@ -1,0 +1,145 @@
+// Tests de retouches.user.js sur une page de groupes fictive. Lancement : npm test
+'use strict';
+
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const SCRIPT = path.join(__dirname, '..', 'retouches.user.js');
+
+// Cartes de groupe reprises de la structure du site, avec des noms inventés
+const card = (id, name, extra, pnj, star) => `<a id="${id}" class="list-group-item ds_game ki-cg-card" href="#" data-toggle="tooltip"`
+  + ` data-original-title="${name} (50/50 PV)"><div class="ki-cg-avatar"><img src="/2/npc/1.jpg" width="32" height="32" alt=""></div>`
+  + `<div class="ki-cg-body"><div class="ki-cg-header"><h4 class="ki-cg-name">${name} ${extra}`
+  + `<button type="button" class="btn ${pnj} btn-xs xmini">PNJ</button> <img src="/2/star${star}.gif" alt="r"></h4>`
+  + '<div class="ki-cg-actions"><a href="#" class="btn btn-default btn-xs"><i class="fa fa-id-card"></i></a></div></div>'
+  + '<div class="ki-qa-speak"><a href="#" class="btn btn-default btn-xs">Parler</a></div></div></a>';
+
+const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</title><style>'
+  + 'body { font: 14px sans-serif; } h4 { font-size: 18px; }'
+  + '.btn { display: inline-block; padding: 6px 12px; font-size: 14px; line-height: 1.42857; border: 1px solid transparent; border-radius: 4px; }'
+  + '.btn-xs { padding: 1px 5px; font-size: 12px; line-height: 1.5; border-radius: 3px; }'
+  + '.xmini { font-size: 10px; } .btn-warning { background: #f89406; color: #fff; }'
+  + '</style></head><body><div class="list-group" id="groupe">'
+  + card('rouge', 'Diligence', '', 'btn-warning', 1)
+  + card('jaune', 'Le Héron', '<span class="mini"><sup>[Ligue des Hérons]</sup></span> ', 'btn-secondary', 0)
+  + '</div><table><tr><td id="ailleurs">Classement <img src="/2/star1.gif" alt="r"></td></tr></table></body></html>';
+
+const GIF = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64');
+
+const results = [];
+async function test(name, fn) {
+  try {
+    await fn();
+    results.push(['ok', name]);
+  } catch (err) {
+    results.push(['ÉCHEC', name, err]);
+  }
+}
+
+// État d'une carte : étoile visible ?, étiquettes, couleur
+const state = (page, id) => page.$eval(`#${id} .ki-cg-name`, (h4) => {
+  const img = h4.querySelector('img[src*="star"]');
+  const labels = [...h4.querySelectorAll('.krt-employe')];
+  return {
+    etoile: getComputedStyle(img).display !== 'none',
+    etiquettes: labels.map((l) => l.textContent),
+    couleur: labels[0] ? ['krt-rouge', 'krt-jaune'].filter((c) => labels[0].classList.contains(c)) : [],
+    apresEtoile: !!labels[0] && img.nextElementSibling === labels[0],
+  };
+});
+
+(async () => {
+  const server = http.createServer((req, res) => {
+    if (/^\/2\/star[01]\.gif$/.test(req.url) || req.url === '/2/autre.gif') {
+      res.writeHead(200, { 'Content-Type': 'image/gif' });
+      res.end(GIF);
+      return;
+    }
+    if (req.url !== '/groupes') {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(PAGE);
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${server.address().port}/groupes`;
+
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e));
+  await page.goto(url);
+  await page.addScriptTag({ path: SCRIPT });
+
+  await test('étoile rouge : étiquette « Employé » rouge à sa place, étoile masquée mais gardée', async () => {
+    assert.deepEqual(await state(page, 'rouge'), { etoile: false, etiquettes: ['Employé'], couleur: ['krt-rouge'], apresEtoile: true });
+  });
+
+  await test('étoile jaune : étiquette « Employé » jaune', async () => {
+    assert.deepEqual(await state(page, 'jaune'), { etoile: false, etiquettes: ['Employé'], couleur: ['krt-jaune'], apresEtoile: true });
+  });
+
+  await test('une étoile hors des groupes reste telle quelle', async () => {
+    const out = await page.$eval('#ailleurs', (td) => ({
+      etoile: getComputedStyle(td.querySelector('img')).display !== 'none',
+      etiquettes: td.querySelectorAll('.krt-employe').length,
+    }));
+    assert.deepEqual(out, { etoile: true, etiquettes: 0 });
+  });
+
+  await test('étiquette à la hauteur du bouton PNJ, et les clics passent à la carte', async () => {
+    const box = await page.$eval('#rouge .ki-cg-name', (h4) => {
+      const pnj = h4.querySelector('button').getBoundingClientRect();
+      const label = h4.querySelector('.krt-employe');
+      const r = label.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { pnj: pnj.height, label: r.height, top: Math.round(r.top - pnj.top), clic: hit === label };
+    });
+    assert.equal(box.label, box.pnj);
+    assert.equal(box.top, 0);
+    assert.equal(box.clic, false);
+  });
+
+  await test('carte ajoutée plus tard : son étoile est remplacée aussi', async () => {
+    await page.evaluate((html) => document.getElementById('groupe').insertAdjacentHTML('beforeend', html),
+      card('tard', 'Gaspard Tournesol', '', 'btn-warning', 1));
+    await page.waitForFunction(() => document.querySelector('#tard .krt-employe'));
+    assert.deepEqual(await state(page, 'tard'), { etoile: false, etiquettes: ['Employé'], couleur: ['krt-rouge'], apresEtoile: true });
+  });
+
+  await test('étoile qui change de couleur, puis qui disparaît : l\'étiquette suit', async () => {
+    await page.$eval('#jaune img[src*="star"]', (img) => { img.src = '/2/star1.gif'; });
+    await page.waitForFunction(() => document.querySelector('#jaune .krt-rouge'));
+    assert.deepEqual((await state(page, 'jaune')).couleur, ['krt-rouge']);
+    await page.$eval('#jaune img[src*="star"]', (img) => { img.src = '/2/autre.gif'; });
+    await page.waitForFunction(() => !document.querySelector('#jaune .krt-employe'));
+    const shown = await page.$eval('#jaune img[src$="autre.gif"]', (img) => getComputedStyle(img).display !== 'none');
+    assert.equal(shown, true);
+  });
+
+  await test('script lancé deux fois : une seule étiquette par étoile', async () => {
+    await page.addScriptTag({ path: SCRIPT });
+    await page.waitForTimeout(50);
+    assert.deepEqual((await state(page, 'rouge')).etiquettes, ['Employé']);
+    assert.equal(await page.$$eval('#krt-style', (s) => s.length), 1);
+  });
+
+  await test('aucune erreur JavaScript', async () => {
+    assert.deepEqual(errors.map(String), []);
+  });
+
+  await browser.close();
+  server.close();
+
+  for (const [status, name, err] of results) {
+    console.log(`${status} - ${name}`);
+    if (err) console.log('   ' + String(err.stack || err).split('\n').slice(0, 6).join('\n   '));
+  }
+  const ok = results.filter((r) => r[0] === 'ok').length;
+  console.log(`${ok}/${results.length} réussis`);
+  process.exitCode = ok === results.length ? 0 : 1;
+})();

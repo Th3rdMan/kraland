@@ -169,9 +169,20 @@ Une seule source suffit : c’est le même script, et l’extension le met ensui
 
 ---
 
+## ✨ Autre script du dépôt : Kraland – Retouches
+
+Un second script, indépendant du rapport, pour de petites retouches de l’interface :
+
+- 🏷️ **Étiquette « Employé »**  
+  Dans les cartes des groupes, l’étoile jaune ou rouge des employés devient une étiquette **Employé** de la même couleur, à la taille du bouton **PNJ**. L’étoile est seulement masquée, et les groupes rechargés sans changer de page sont retouchés aussi.
+
+Pour l’installer, ouvre le [script](https://raw.githubusercontent.com/Th3rdMan/kraland/main/retouches.user.js) : l’extension propose de l’installer et le met ensuite à jour toute seule. Il s’installe à côté de **Rapport épuré**, sans le remplacer.
+
+---
+
 ## 🧪 Tests
 
-Les tests tournent sur une page reconstituée (`test/fixture-rapport.html` : structure relevée sur le site, noms et textes inventés) :
+Les tests tournent sur des pages reconstituées (`test/fixture-rapport.html` pour le rapport, une page de groupes pour les retouches : structure relevée sur le site, noms et textes inventés) :
 
 ```bash
 npm install

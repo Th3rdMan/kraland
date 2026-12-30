@@ -2009,9 +2009,10 @@
       border-image-outset: 4px 16px;
     }${flagCss('.krr-carte-entete', 'border-image-source')}
     /* Avatar entier : 100 de large, hauteur selon l'image (le site impose 79 × 79 dans la balise).
-       Sans fond : une image transparente laisse voir la carte et le drapeau. */
+       Sans fond : une image transparente laisse voir la carte et le drapeau.
+       Hauteur minimale : même avec une image très basse, le nom reste sous la bannière. */
     .krr-carte-entete > .btn.alert100 { background: none; box-shadow: none; border-radius: 8px; }
-    .krr-carte-entete > .btn.alert100 > div { width: 100px !important; height: auto !important; }
+    .krr-carte-entete > .btn.alert100 > div { width: 100px !important; height: auto !important; min-height: 80px; }
     .krr-carte-entete > .btn.alert100 img { width: 100px; max-width: none; height: auto; padding: 0; border: 0; border-radius: 8px; background: none; }
     .krr-carte-nom { font-size: 17px; font-weight: bold; line-height: 1.2; text-align: center; }
     .krr-carte-entete > .btn.alert106 {

@@ -287,6 +287,18 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.deepEqual(card, { nom: 'Gaspard Tournesol', fonction: 'Ministre de l\'Information', banniere: 'flag3', lignes: [1, 1], memeLargeur: true, classes: ['Artiste 6'], etoileDansLeCoin: true, avatar: [100, 175], fonds: Array(3).fill('rgba(0, 0, 0, 0)'), boutons: 14 });
   });
 
+  await test('carte de personnage : avatar très bas, le nom reste sous la bannière', async () => {
+    const gap = await page.$eval('#col-left .krr-carte-entete', (header) => {
+      const img = header.querySelector('.alert100 img');
+      img.style.height = '20px';
+      const banner = parseFloat(getComputedStyle(header, '::before').height);
+      const top = header.querySelector('.krr-carte-nom').getBoundingClientRect().top - header.getBoundingClientRect().top;
+      img.style.height = '';
+      return top - banner;
+    });
+    assert.ok(gap >= 0, `écart ${gap}`);
+  });
+
   await test('carte de personnage : rechargée, elle est redessinée ; bloc manquant, elle reste celle du site', async () => {
     const reload = (html) => page.evaluate((h) => { document.getElementById('col-left').outerHTML = h; }, html);
     await reload(CARD);

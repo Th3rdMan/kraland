@@ -3,8 +3,8 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.7.20
-// @description  Nettoie le rapport privé : texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON. Rien n'est supprimé, tout se réaffiche d'un clic.
+// @version      1.8.0
+// @description  Nettoie le rapport privé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON) et, dans les groupes, remplace l'étoile des employés par une étiquette « Employé ». Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
 // @match        http://kraland.org/*
@@ -30,6 +30,10 @@
   const PAGE_DELAY = 1000;
   const MAX_PAGES = 500;
   const BLOCKS = new Set(['P', 'DIV', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'TABLE', 'TR']);
+  // Étoiles des employés dans les groupes : star0.gif jaune, star1.gif rouge (les deux seules du serveur d'images)
+  const STAR_RE = /\/2\/star([01])\.gif$/;
+  const STARS = '.ki-cg-card img[src*="star"]';
+  const STAR_COLORS = { 0: 'krr-jaune', 1: 'krr-rouge' };
 
   // "X a dit : « ... »" : le texte commence au guillemet
   const QUOTE_RE = /:\s*«/;
@@ -296,6 +300,8 @@
     // Pièce verrouillée ou ouverte : « fermé le bureau », « ouvert la chambre »…
     ['lock', 'Pièce fermée', word('fermé(?=\\s+(la\\s+(pièce|chambre)|le\\s+(bureau|commerce))(?!\\p{L}))')],
     ['lock-open', 'Pièce ouverte', word('ouvert(?=\\s+(la\\s+(pièce|chambre)|le\\s+(bureau|commerce))(?!\\p{L}))')],
+    // « changé la serrure du bâtiment … Vous détenez désormais la seule clef »
+    ['key', 'Serrure changée', word('serrures?')],
     ['box-open', 'Ouverture d\'un colis', word('ouvert(?=\\s+(\\d+|une?)\\s)')],
     ['door-closed', 'Barricade', word('barricadée?s?|barricader')],
     // Coffre-fort : l'ouvrir, le fermer, y mettre ou en retirer un objet
@@ -422,6 +428,20 @@
 
   // En capture, pour que nos boutons ne déclenchent pas les actions de la ligne
   document.addEventListener('click', onClick, true);
+
+  // Hors rapport : étiquette « Employé » à la place de l'étoile, y compris quand les groupes se rechargent
+  scanStars(document);
+  new MutationObserver((mutations) => {
+    for (const mu of mutations) {
+      if (mu.type === 'attributes') {
+        // Étoile déjà remplacée dont l'image change : on suit, même si ce n'est plus une étoile
+        if (mu.target.classList.contains('krr-masque')) replaceStar(mu.target);
+        else scanStars(mu.target);
+      } else {
+        mu.addedNodes.forEach((n) => n.nodeType === 1 && scanStars(n));
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
 
   function scan() {
     for (const row of reportRows()) {
@@ -769,6 +789,31 @@
 
   function reportRows() {
     return [...document.querySelectorAll('table.table-condensed')].flatMap((t) => [...t.rows]);
+  }
+
+  function scanStars(root) {
+    if (root.matches && root.matches(STARS)) replaceStar(root);
+    if (root.querySelectorAll) root.querySelectorAll(STARS).forEach(replaceStar);
+  }
+
+  // L'étoile est masquée, pas supprimée ; l'étiquette prend sa place, à la taille du bouton PNJ.
+  function replaceStar(img) {
+    const m = img.src.match(STAR_RE);
+    let label = img.nextElementSibling;
+    if (!label || !label.classList.contains('krr-employe')) label = null;
+    if (!m) {
+      img.classList.remove('krr-masque');
+      if (label) label.remove();
+      return;
+    }
+    if (!label) {
+      label = el('span', 'krr-employe btn btn-xs xmini');
+      label.textContent = 'Employé';
+      img.after(label);
+    }
+    label.classList.remove('krr-jaune', 'krr-rouge');
+    label.classList.add(STAR_COLORS[m[1]]);
+    img.classList.add('krr-masque');
   }
 
   function isOwnUi(node) {
@@ -1595,6 +1640,11 @@
       td.krr-trajet::before { content: attr(data-krr-trajet); }
       tr[data-krr-trajet-masque] { display: none; }
       .krr-global { display: flex; flex-wrap: wrap; gap: .4em; margin: .4em 0; }
+      /* Étiquette « Employé » des groupes */
+      .krr-masque { display: none !important; }
+      .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }
+      .krr-employe.krr-rouge { background-color: #e5534b; border-color: #e5534b; color: #fff; }
+      .krr-employe.krr-jaune { background-color: #f2c94c; border-color: #f2c94c; color: #272b30; }
 
       /* Site sans Bootstrap */
       .krr-sans-theme .krr-btn, .krr-sans-theme .krr-all, .krr-sans-theme .krr-moves {

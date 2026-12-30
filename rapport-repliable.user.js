@@ -1324,7 +1324,7 @@
     root.querySelectorAll(CARD_AVATAR).forEach(drawCard);
   }
 
-  // Bannière au drapeau, avatar, nom, fonction, argent et vocations en haut, puis une section par
+  // Bannière au drapeau, avatar, nom, fonction, argent et classes en haut, puis une section par
   // bloc du site. Ses boutons sont déplacés tels quels : clics et infobulles sont conservés.
   // S'il manque un bloc essentiel, la carte du site reste comme elle est.
   function drawCard(avatar) {
@@ -1341,12 +1341,16 @@
     const job = top.querySelector('a.alert106');
     const coins = top.querySelector('.fa-coins');
     const star = top.querySelector('a.alert107');
+    const classes = top.querySelector('a.alert101')?.parentElement;
     const name = el('span', 'krr-carte-nom');
     name.textContent = nameNode.textContent.trim();
     nameNode.replaceWith(name);
     if (job) completeJob(job);
     header.prepend(avatar);
-    name.after(...[job, coins && coins.parentElement, star && star.parentElement].filter(Boolean));
+    name.after(...[job, coins && coins.parentElement, classes].filter(Boolean));
+    if (classes) classes.classList.add('krr-carte-classes');
+    // L'étoile n'est pas une classe : elle passe dans le coin, en face de la croix
+    if (star) header.prepend(star);
 
     header.classList.add('krr-carte-entete');
     top.classList.add('krr-carte-reste');
@@ -2007,13 +2011,23 @@
     .krr-carte-entete > .btn.alert106:hover { background: rgba(127, 127, 127, .15); }
     .krr-carte-entete > .mini { margin: 0; }
     .krr-carte-entete .fa-coins { color: #e0a030; }
-    .krr-carte-entete > .row { display: flex; justify-content: center; gap: 4px; margin: 2px 0 0 !important; }
-    .krr-carte-entete > .row > .btn { margin: 0 !important; }
-    .krr-carte-entete > #slide-submenu {
-      position: absolute; top: 8px; right: 8px; padding: 0 6px; border-radius: 4px; background: rgba(0, 0, 0, .55); color: #fff;
+    /* Icônes de classes : sans cadre de bouton, réunies dans un même bandeau */
+    .krr-carte-entete > .krr-carte-classes {
+      display: flex; justify-content: center; gap: 8px; margin: 4px 0 0 !important; padding: 5px 10px;
+      border-radius: 6px; background: rgba(127, 127, 127, .15);
     }
-    .krr-carte :is(.krr-carte-entete > .row, .krr-carte-etat)::before,
-    .krr-carte :is(.krr-carte-entete > .row, .krr-carte-etat)::after { display: none; }
+    .krr-carte-classes > .btn { margin: 0 !important; border: 0; background: none; box-shadow: none; }
+    .krr-carte-classes > .btn > img { display: block; border-radius: 4px; }
+    .krr-carte-classes > .btn:hover > img { outline: 2px solid rgba(255, 255, 255, .6); }
+    /* Dans les coins de la bannière : l'étoile et la croix */
+    .krr-carte-entete > :is(.btn.alert107, #slide-submenu) {
+      position: absolute; top: 8px; width: 24px; height: 24px; padding: 0 !important; border: 0; border-radius: 4px;
+      background: rgba(0, 0, 0, .55); box-shadow: none; color: #fff; font-size: 13px; line-height: 24px; text-align: center;
+    }
+    .krr-carte-entete > .btn.alert107 { left: 8px; }
+    .krr-carte-entete > #slide-submenu { right: 8px; }
+    .krr-carte :is(.krr-carte-classes, .krr-carte-etat)::before,
+    .krr-carte :is(.krr-carte-classes, .krr-carte-etat)::after { display: none; }
     /* Caractéristiques : une seule bande */
     .krr-carte .krr-carte-caracs { display: grid; grid-template-columns: repeat(6, 1fr); padding: 10px 8px; }
     .krr-carte-caracs > .btn {

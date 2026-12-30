@@ -73,7 +73,7 @@
   Dans les groupes, la carte d’un joueur reprend en fond, très estompé, le drapeau de son empire. Les cartes des PNJ ne changent pas.
 
 - 🎴 **Carte de personnage** (hors rapport)  
-  Sur les pages « Jouer », la carte de ton personnage est redessinée : le drapeau de ton empire en bannière, puis l’avatar, le nom, la fonction en entier, l’argent et les vocations ; les caractéristiques en une bande ; les actions en boutons de même taille. Ce sont toujours les boutons du site, avec leurs clics et leurs infobulles.
+  Sur les pages « Jouer », la carte de ton personnage est redessinée : le drapeau de ton empire en bannière, puis l’avatar, le nom, la fonction en entier, l’argent et les icônes de classes ; les caractéristiques en une bande ; les actions en boutons de même taille. Ce sont toujours les boutons du site, avec leurs clics et leurs infobulles.
 
 - 📊 **PV, PM et PP avec leur maximum** (hors rapport)  
   Sur le plateau, les trois stats de ton personnage affichent leur valeur et leur maximum (« PM 16 / 25 ») au-dessus d’un trait : vert au-dessus de 60 %, orange au-dessus de 30 %, rouge en dessous. Un clic dessus fait la même chose qu’avant.

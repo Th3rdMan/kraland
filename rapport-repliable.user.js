@@ -3,8 +3,8 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.11.0
-// @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, avatar des joueurs agrandi, leur drapeau en fond. Rien n'est supprimé.
+// @version      1.12.0
+// @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
 // @match        http://kraland.org/*
@@ -50,6 +50,9 @@
   // Cartes du site (a.ds_game) ou redessinées par un autre script (.ki-cg-card)
   const STARS = 'a.ds_game img[src*="star"], .ki-cg-card img[src*="star"]';
   const STAR_COLORS = { 0: 'krr-jaune', 1: 'krr-rouge' };
+
+  // Type abrégé d'un PNJ renommé : « Serveuse [Paysanne Eff.] »
+  const NPC_TYPES = 'td > a.ds_game:has(button.xmini) > h4 .mini > sup';
 
   // ─── Lecture du rapport ────────────────────────────────────────────────────────────────────────
 
@@ -115,7 +118,7 @@
   // Démarre le script. Appelé tout en bas du fichier, une fois les tables d'icônes définies.
   function start() {
     // Hors rapport, et avant lui : une erreur dans le rapport ne doit pas bloquer l'étiquette « Employé »
-    attempt(startStars);
+    attempt(startGroups);
 
     tabList = findTabs();
     tabs = tabList && tabList.onReport ? tabList : null;
@@ -1221,16 +1224,21 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  // ─── Groupes : étiquette « Employé » ─────────────────────────────────────────────────────────────────────
+  // ─── Groupes : étiquette « Employé », type des PNJ ─────────────────────────────────────────────────────────────────────
 
-  // Étiquette « Employé » à la place de l'étoile, y compris quand les groupes se rechargent
-  function startStars() {
+  // Retouche les cartes des groupes, y compris quand elles se rechargent
+  function startGroups() {
     addStyle(GROUP_CSS);
     scanStars(document);
+    scanTypes(document);
     new MutationObserver((mutations) => {
       for (const mu of mutations) {
         if (mu.type === 'childList') {
-          mu.addedNodes.forEach((n) => n.nodeType === Node.ELEMENT_NODE && scanStars(n));
+          for (const node of mu.addedNodes) {
+            if (node.nodeType !== Node.ELEMENT_NODE) continue;
+            scanStars(node);
+            scanTypes(node);
+          }
         } else if (mu.target.classList.contains('krr-masque')) {
           // Étoile déjà remplacée dont l'image change : on suit, même si ce n'est plus une étoile
           replaceStar(mu.target);
@@ -1268,6 +1276,36 @@
       label.classList.add(color);
     }
     if (!img.classList.contains('krr-masque')) img.classList.add('krr-masque');
+  }
+
+  function scanTypes(root) {
+    root.querySelectorAll(NPC_TYPES).forEach(moveType);
+  }
+
+  // PNJ renommé : son type, écrit en petit et abrégé après le nom, passe en toutes lettres
+  // sous le nom, à la place de la fonction (ou devant elle). L'original est masqué, pas supprimé.
+  function moveType(sup) {
+    const card = sup.closest('a.ds_game');
+    const line = card.querySelector('.list-group-item-text');
+    const m = /^\[(.+)\]$/.exec(sup.textContent.trim());
+    if (!line || !m || line.querySelector('.krr-type')) return;
+    const type = el('span', 'krr-type');
+    type.textContent = '[' + fullType(m[1], card) + ']';
+    line.prepend(type, ' ');
+    sup.classList.add('krr-type-court');
+  }
+
+  // « Paysanne Eff. » -> « Paysanne Effarouchée ». Le site coupe après 12 lettres : l'image du PNJ
+  // départage les noms qui commencent pareil. Si on ne trouve pas, on garde l'abréviation.
+  function fullType(short, card) {
+    if (!short.endsWith('.')) return short;
+    const start = short.slice(0, -1);
+    const image = card.querySelector('img.pull-left');
+    const id = image && /\/2\/npc\/(\d+)\./.exec(image.src);
+    const known = id && LONG_TYPES[id[1]];
+    const names = (known ? [known] : Object.values(LONG_TYPES)).flatMap((n) => n.split('/'));
+    const matches = names.filter((n) => n.startsWith(start));
+    return matches.length === 1 ? matches[0] : short;
   }
 
   // ─── Réglages mémorisés ────────────────────────────────────────────────────────────────────────
@@ -1701,6 +1739,37 @@
     ['drumstick-bite', 'Nourriture aux monstres', word('jetée?s?(?=\\s[^.!?]*aux?\\s+monstres?)')],
   ].map(([icon, title, re]) => ({ icon, title, re: new RegExp(re, 'giu') })); // « g » : pour matchAll
 
+  // ─── Types de PNJ ──────────────────────────────────────────────────────────────────────────────
+
+  // Noms de plus de 12 lettres, que le site abrège. Numéro de l'image du PNJ -> nom du bestiaire
+  // (Règles > Bestiaire : employés, créatures, employés de fonction, autres), masculin/féminin.
+  const LONG_TYPES = {
+    103: 'Homme de main/Femme de main', 111: 'Garde du Corps', 112: "Maître d'Armes/Maîtresse d'Armes",
+    124: 'Femme de chambre', 192: 'Robot de Compagnie', 194: 'Robot Ménager', 203: 'Soldat Déserteur',
+    206: 'Mille-Pattes Accro', 208: 'Champignonz Mutant', 212: 'Bishônen Assassin', 213: 'Bishônen Magicien',
+    214: 'Prince Bishônen', 218: 'Archange Vengeur', 219: 'Poing de la Grande Déesse', 223: 'Rejeton de Naar',
+    226: 'Chien du Désert', 227: 'Araignée du Désert', 228: 'Chameau Leclerc', 233: 'Gorille Géant',
+    234: 'Monstre des Forêts', 235: 'Canari Déchaîné', 236: 'Kanard Hostile', 237: 'Kanard Pittopatte',
+    238: 'Kanard Éco-Terroriste', 242: 'Tortue Blindée', 243: 'Requin Volant', 248: 'Guerrier Hologramme',
+    251: 'Cube de Logique Brute', 252: 'Pieuvre de Logique Brute', 254: 'Grand Calculateur',
+    256: 'Invocateur de Magmor', 257: 'Rejeton de Magmor', 258: 'Magmor le Polymorphe', 261: 'Poisson Bouffe-Tout',
+    263: 'Pieuvre des Profondeurs', 267: 'Capitaine Pirate', 271: 'Rapace Téméraire',
+    272: 'Bâtard du Géant des Montagnes', 273: 'Géant des Montagnes', 278: 'Ancalagon le Noir',
+    286: 'Dragon-Chenille', 287: 'Hyène Mutante', 288: 'Super-Guerrier', 292: 'Guerrier Fantôme',
+    296: 'Paysanne Effarouchée', 297: 'Voleur de Bétail', 301: 'Pingouin à Roulettes', 308: 'Nounours Polaire',
+    311: 'Sbleune Rouge', 313: 'Sbleune Jaune', 316: 'Araignée-Éboueuse', 317: 'Fourmi Géante',
+    318: 'Salamandre de la Mort', 321: 'Téteux Parasite', 323: 'Hélène Nipournicontre', 327: 'Vampire Mineur',
+    328: 'Vampire Majeur', 331: 'Primitif Elmérien', 332: 'Primitif Elmérien Guerrier', 333: 'Primitif Elmérien Mage',
+    336: "Élémental d'Eau", 337: "Élémental d'Air", 338: 'Élémental de Terre', 339: 'Élémental de Feu',
+    341: 'Bourgeois Décadent', 342: 'Esclave Rebelle', 343: 'Gréviste Casseur', 344: 'Commando Frigide',
+    345: 'Militant Carnivore', 346: 'Grammairien Vindicatif', 347: 'Poudré en Colère', 348: 'Paysan en Révolte',
+    349: 'Loubard Tatoué', 361: 'Extraterrestre', 362: 'Grand Extraterrestre', 375: 'Paramilitaire',
+    402: "Policier d'Élite", 502: "Soldat d'Élite", 506: 'Guerrière Slavone', 602: 'Galère Impériale',
+    603: 'Limousine Plaquée Or', 606: 'Palanquin sur Sbleune', 607: 'Avion Présidentiel', 804: 'Belle Prisonnière',
+    805: 'Zbych Trofimiuk', 806: "Fille d'Attente", 808: 'Le Guérisseur', 951: 'Shneider Phineras',
+    953: 'Lutin de Noël', 954: 'Écolière en Pleurs', 955: 'Sans-Chaussette',
+  };
+
   // ─── Dessins SVG ───────────────────────────────────────────────────────────────────────────────
 
   // Icônes absentes de Font Awesome 5.6.3, la version du site : SVG en ligne, à la couleur du texte.
@@ -1787,6 +1856,7 @@
       background: center / 106% auto no-repeat; opacity: .25;
     }${FLAG_CSS}
     .krr-masque { display: none !important; }
+    .krr-type-court { display: none; }
     .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }
     /* !important : au survol, le site passe tout le texte de la carte en blanc */
     .krr-employe.krr-rouge { background-color: #e5534b !important; border-color: #e5534b !important; color: #fff !important; }

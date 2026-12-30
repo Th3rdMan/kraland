@@ -1994,13 +1994,13 @@
     .krr-carte > .panel-body { padding: 0; margin: 0; border: 0; background: none; box-shadow: none; }
     .krr-carte > .panel-body > * { margin: 0; border: 0; border-top: 1px solid rgba(127, 127, 127, .25); border-radius: 0; }
     .krr-carte > .panel-body > :is(br, .krr-carte-reste) { display: none; }
-    /* En-tête : drapeau entier, puis tout est centré dessous. L'avatar n'en couvre que le bas,
+    /* En-tête : drapeau entier, puis tout est centré dessous. L'avatar passe devant, assez bas
        pour laisser voir l'emblème. Le drapeau est moins large que la carte : on découpe ses côtés unis
        (38 px sur 200) et eux seuls sont étirés ; le milieu, avec l'emblème, garde ses proportions.
        L'image déborde un peu de la bannière, qui en cache ainsi le bord sombre. */
     .krr-carte > .krr-carte-entete {
       display: flex; flex-direction: column; align-items: center; gap: 5px; isolation: isolate;
-      padding: 60px 14px 12px; border: 0; background: none; text-shadow: none; color: inherit;
+      padding: 30px 14px 12px; border: 0; background: none; text-shadow: none; color: inherit;
     }
     .krr-carte-entete::before {
       content: ""; position: absolute; inset: 0 0 auto; height: 76px; z-index: -1; clip-path: inset(0 round 5px 5px 0 0);

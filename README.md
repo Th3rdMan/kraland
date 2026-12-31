@@ -56,7 +56,10 @@
 
 - 🎨 **Thème du site**  
   Les boutons reprennent le style des boutons du site et suivent le thème choisi. À défaut, ils prennent un style neutre.  
-  En thème sombre, les lignes que le site colore en bleu, vert ou rouge foncé sont éclaircies pour rester lisibles.
+  En thème sombre, les lignes que le site colore en vert ou rouge foncé sont éclaircies pour rester lisibles.
+
+- 🔵 **Étiquette « Anim »**  
+  Les interventions de l’Animation, que le site écrit en bleu foncé, reprennent la couleur normale du texte et sont signalées par une étiquette **Anim** du même bleu.
 
 - 🔄 **Défilement infini**  
   Les entrées ajoutées en cours de route (par exemple par le script Eleven) sont traitées aussi, filtre compris.

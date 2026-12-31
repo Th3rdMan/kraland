@@ -2394,9 +2394,15 @@
   // Si le site ne stylise pas .btn, on leur donne un style neutre.
   const REPORT_CSS = `
     /* Lignes colorées par le site : ses teintes foncées, faites pour un fond clair, sont illisibles en thème sombre */
-    .krr-sombre .table-condensed tr.blue { color: #7db1ff; }
     .krr-sombre .table-condensed tr.green { color: #6fcf6f; }
     .krr-sombre .table-condensed tr.red { color: #f07b76; }
+    /* Ligne bleue : intervention de l'Animation. Le texte reprend la couleur normale, et une étiquette du même bleu
+       la signale. En CSS : elle n'entre ni dans les filtres, ni dans l'export. */
+    .table-condensed tr.blue[data-krr-moi] { color: inherit; }
+    tr.blue[data-krr-moi] > td:last-child::before {
+      content: 'Anim'; display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 3px;
+      background: #0000a0; color: #fff; font-size: 11px; line-height: 1.4;
+    }
     .krr-bar { display: inline-flex; gap: .3em; margin-left: .4em; vertical-align: baseline; white-space: nowrap; }
     .krr-bar .btn, .krr-global .btn { margin: 0; }
     .krr-global .krr-all .fa { margin-right: .4em; }

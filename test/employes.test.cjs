@@ -676,12 +676,12 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     const limit = (text) => '<p>CT : 12:00 + 0:00 (Confort)</p><div class="alert"><strong>Limite</strong> : ' + text + '</div><div class="alert">Vous pouvez dormir et récupérer 12h de CT.</div>';
     const full = 'vous ne pouvez plus gagner du CT en mangeant avant de dormir.';
     for (const [text, type, expected] of [
-      [full, 'Aucun', ['Faim', '5 / 5 h', '100%']],
-      [full, 'Gourmand 2', ['Faim', '6 / 6 h', '100%']],
-      ['vous pouvez encore gagner 3:30 de CT en mangeant avant de dormir.', 'Aucun', ['Faim', '1:30 / 5 h', '30%']],
-      ['vous pouvez encore gagner 5h de CT en mangeant avant de dormir.', 'Aucun', ['Faim', '0 / 5 h', '0%']],
+      [full, 'Aucun', ['Faim : 5 / 5 h.', '100%']],
+      [full, 'Gourmand 2', ['Faim : 6 / 6 h.', '100%']],
+      ['vous pouvez encore gagner 3:30 de CT en mangeant avant de dormir.', 'Aucun', ['Faim : 1:30 / 5 h.', '30%']],
+      ['vous pouvez encore gagner 5h de CT en mangeant avant de dormir.', 'Aucun', ['Faim : 0 / 5 h.', '0%']],
       // Plus que le maximum prévu : le maximum suit
-      ['vous pouvez encore gagner 6:00 de CT en mangeant avant de dormir.', 'Aucun', ['Faim', '0 / 6 h', '0%']],
+      ['vous pouvez encore gagner 6:00 de CT en mangeant avant de dormir.', 'Aucun', ['Faim : 0 / 6 h.', '0%']],
       ['bon appétit en mangeant.', 'Aucun', null],
       [null, 'Aucun', null],
     ]) {
@@ -696,9 +696,9 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       if (expected) await p2.waitForSelector('.krr-faim', { timeout: 3000 });
       else await p2.waitForTimeout(200);
       const out = await p2.evaluate(() => {
-        const bars = document.querySelectorAll('.krr-carte-etat .krr-faim');
-        const [name, count, line] = bars.length === 1 ? bars[0].children : [];
-        return name ? [name.textContent, count.textContent, line.firstChild.style.width] : null;
+        const bars = document.querySelectorAll('.c100 + .krr-faim');
+        const [icon, line] = bars.length === 1 ? bars[0].children : [];
+        return icon ? [bars[0].title.match(/^[^.]*\./)[0], line.firstChild.style.width] : null;
       });
       assert.deepEqual(out, expected, String(text));
     }

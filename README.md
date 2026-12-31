@@ -95,7 +95,7 @@
   Sur le plateau, les trois stats de ton personnage affichent leur valeur et leur maximum (« PM 16 / 25 ») au-dessus d’un trait : vert au-dessus de 60 %, orange au-dessus de 30 %, rouge en dessous. Les points du bâtiment où tu es (PdB) ont la même présentation. Un clic dessus fait la même chose qu’avant.
 
 - 🍗 **Barre de faim** (hors rapport)  
-  Sous les PV, PM et PP de ton personnage, « Faim 3 / 5 h » montre les heures de CT déjà gagnées en mangeant depuis ton dernier sommeil. Le maximum est de 5 heures, ou 6 pour le type Gourmand. Au survol : ce que tu peux encore gagner avant de dormir.
+  Sous l’horloge du CT de ton personnage, une petite barre montre les heures de CT déjà gagnées en mangeant depuis ton dernier sommeil. Le maximum est de 5 heures, ou 6 pour le type Gourmand. Au survol : le chiffre, et ce que tu peux encore gagner avant de dormir.
 
 - ❤️ **Barre de vie sans trait blanc** (hors rapport)  
   L’image de la barre de vie, sous le drapeau, commence par deux lignes blanches qui ressortent sur le thème sombre : elles sont masquées. La jauge ne change pas.

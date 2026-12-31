@@ -1415,11 +1415,11 @@
     attempt(() => addFood(card));
   }
 
-  // Barre de faim, sous PV, PM et PP : les heures de CT déjà gagnées en mangeant depuis le dernier sommeil.
+  // Petite barre de faim, sous l'horloge du CT : les heures de CT déjà gagnées en mangeant depuis le dernier sommeil.
   // Le site ne donne que ce qu'il reste à gagner, dans la fenêtre du bouton Dormir : on la lit sans l'ouvrir.
   // Si sa phrase n'est pas comprise, pas de barre.
   async function addFood(card) {
-    const place = card.querySelector('.krr-carte-etat > :last-child');
+    const place = card.querySelector('.krr-carte-etat .c100').parentElement;
     const type = card.querySelector('a.alert102');
     const gourmand = !!type && /^Gourmand(?!\p{L})/u.test(type.dataset.originalTitle || type.title);
     const page = await readWindow(SLEEP_WINDOW);
@@ -1428,9 +1428,10 @@
     const max = Math.max((gourmand ? FOOD_MAX_GOURMAND : FOOD_MAX) * 60, left);
     const eaten = max - left;
     const hours = (minutes) => Math.floor(minutes / 60) + (minutes % 60 ? ':' + String(minutes % 60).padStart(2, '0') : '');
-    const box = el('div', 'btn krr-stat krr-faim');
-    box.title = left ? 'Vous pouvez encore gagner ' + hours(left) + ' h de CT en mangeant avant de dormir' : 'Vous ne pouvez plus gagner de CT en mangeant avant de dormir';
-    box.append(...statParts('Faim', hours(eaten), hours(max) + ' h', eaten / max));
+    const box = el('div', 'krr-faim');
+    box.title = 'Faim : ' + hours(eaten) + ' / ' + hours(max) + ' h. ' + (left ? 'Vous pouvez encore gagner ' + hours(left) + ' h de CT en mangeant avant de dormir' : 'Vous ne pouvez plus gagner de CT en mangeant avant de dormir');
+    box.append(el('i', 'fa fa-drumstick-bite'), statLine(eaten / max));
+    place.classList.add('krr-carte-horloge');
     place.append(box);
   }
 
@@ -1711,12 +1712,16 @@
     const current = el('b', '');
     current.textContent = value;
     count.append(current, ' / ' + max);
-    // Classes de Bootstrap : le trait prend les couleurs du thème du site
+    return [name, count, statLine(ratio)];
+  }
+
+  // Classes de Bootstrap : le trait prend les couleurs du thème du site
+  function statLine(ratio) {
     const line = el('span', 'krr-stat-trait progress');
     const fill = el('span', 'progress-bar progress-bar-' + statLevel(ratio));
     fill.style.width = Math.round(ratio * 100) + '%';
     line.append(fill);
-    return [name, count, line];
+    return line;
   }
 
   // Vert au-dessus de 60 %, orange au-dessus de 30 %, rouge en dessous
@@ -2306,7 +2311,6 @@
       background: none; border: 0; box-shadow: none; text-shadow: none;
     }
     .krr-stat.btn:hover, .krr-stat.btn:focus { background: rgba(127, 127, 127, .15); }
-    .krr-stat.krr-faim, .krr-stat.krr-faim:hover { background: none; cursor: help; }
     .krr-stat-compte > b { font-size: 14px; }
     .krr-stat-trait.progress { flex: 0 0 100%; height: 5px; margin: 1px 0 0; }
     .krr-stat-trait > .progress-bar { display: block; height: 100%; }
@@ -2390,6 +2394,11 @@
     .krr-carte .c100 { margin: 0; background-color: rgba(127, 127, 127, .3); }
     .krr-carte .c100::after { background-color: var(--krr-carte-fond); }
     .krr-carte .c100 > span { color: inherit; }
+    /* Faim : une icône et un trait fin, de la largeur de l'horloge */
+    .krr-carte-etat > .krr-carte-horloge { display: flex; flex-direction: column; align-items: stretch; gap: 7px; }
+    .krr-faim { display: flex; align-items: center; gap: 5px; padding: 0 4px; cursor: help; }
+    .krr-faim > i { font-size: 10px; opacity: .65; }
+    .krr-faim > .krr-stat-trait.progress { flex: 1; height: 4px; margin: 0; }
     /* Actions : quatre par ligne, toutes de la même taille */
     .krr-carte .krr-carte-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 12px 14px; }
     .krr-carte-actions > hr { display: none; }

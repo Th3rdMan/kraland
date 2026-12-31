@@ -105,6 +105,11 @@ const ITEMS_PAGE = PAGE.replace(/<body>[^]*/, '<body><style>h3 { margin: 0; } * 
   + itemPanel('Divers', [['Tableau « Zoé Martel, ou l\'effet du matin »', 1, 'Artiste : Gaspard Tournesol · Qualité 100%'], ['Clef Villa', null, 'Port Brume [4,6]']])
   + '</div></div></body></html>');
 
+// Menu « Jouer » du site, puis une page avec ou sans carte de personnage
+const MENU = '<div class="navbar"><ul><li class="dropdown active"><a href="/jouer" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false">Jouer <span class="caret"></span></a><ul class="dropdown-menu">'
+  + [['plateau', 'Plateau'], ['materiel', 'Matériel'], ['perso', 'Personnage'], ['bat', 'Bâtiments'], ['pnj', 'Employés']].map(([p, n]) => `<li><a href="/jouer/${p}">${n}</a></li>`).join('') + '</ul></li></ul></div>';
+const menuPage = (body) => `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>${MENU}${body}</body></html>`;
+
 const GIF = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64');
 
 const results = [];
@@ -145,6 +150,11 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     if (req.url === '/jouer/materiel' || req.url === '/jouer/autre') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(ITEMS_PAGE);
+      return;
+    }
+    if (req.url === '/jouer/perso' || req.url === '/forum') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(menuPage(req.url === '/forum' ? '' : CARD));
       return;
     }
     if (req.url !== '/groupes') {
@@ -244,6 +254,45 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     const stars = await p2.$$eval('.krr-objet', (n) => n.length);
     await p2.close();
     assert.deepEqual([count, stars], [0, 2]);
+  });
+
+  const readMenu = (p) => p.evaluate(() => {
+    const play = document.querySelector('.navbar li > a');
+    return {
+      jouer: play.getAttribute('data-toggle') || new URL(play.href).pathname,
+      menu: getComputedStyle(document.querySelector('.dropdown-menu')).display !== 'none',
+      boutons: [...document.querySelectorAll('.krr-pages > a')].map((a) => [a.textContent, a.pathname, a.getAttribute('aria-current')]),
+      sousLaCarte: !!document.querySelector('.krr-carte + .krr-pages'),
+    };
+  });
+  const pageButtons = {
+    jouer: '/jouer/plateau', menu: false, sousLaCarte: true,
+    boutons: [['Matériel', '/jouer/materiel', null], ['Personnage', '/jouer/perso', 'page'], ['Bâtiments', '/jouer/bat', null], ['Employés', '/jouer/pnj', null]],
+  };
+
+  await test('menu « Jouer » : lien vers le Plateau, autres pages en boutons sous la carte, une seule fois après un rechargement', async () => {
+    const p2 = await browser.newPage();
+    await p2.goto(url.replace('/groupes', '/jouer/perso'));
+    await p2.addScriptTag({ path: SCRIPT });
+    assert.deepEqual(await readMenu(p2), pageButtons);
+    // Carte seule rechargée, puis toute la colonne
+    for (const html of [CARD.replace('<div id="col-left">', '').replace(/<\/div>$/, ''), CARD]) {
+      await p2.evaluate(([h, all]) => {
+        document.querySelector(all ? '#col-left' : '#col-left > .list-group').outerHTML = h;
+      }, [html, html === CARD]);
+      await p2.waitForFunction(() => document.querySelector('.krr-carte + .krr-pages'));
+      assert.deepEqual(await readMenu(p2), pageButtons);
+    }
+    await p2.close();
+  });
+
+  await test('menu « Jouer » : celui du site reste sur les pages sans carte de personnage', async () => {
+    const p2 = await browser.newPage();
+    await p2.goto(url.replace('/groupes', '/forum'));
+    await p2.addScriptTag({ path: SCRIPT });
+    const out = await readMenu(p2);
+    await p2.close();
+    assert.deepEqual(out, { jouer: 'dropdown', menu: true, boutons: [], sousLaCarte: false });
   });
 
   await test('une étoile hors des groupes reste telle quelle', async () => {

@@ -1,6 +1,6 @@
 # 🛋️ Kraland Confort
 
-![Version](https://img.shields.io/badge/Version-1.21.2-blue)
+![Version](https://img.shields.io/badge/Version-1.21.3-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -95,7 +95,7 @@
   Sur le plateau, les trois stats de ton personnage affichent leur valeur et leur maximum (« PM 16 / 25 ») au-dessus d’un trait : vert au-dessus de 60 %, orange au-dessus de 30 %, rouge en dessous. Les points du bâtiment où tu es (PdB) ont la même présentation. Un clic dessus fait la même chose qu’avant.
 
 - 🍗 **Barre de faim** (hors rapport)  
-  Sous l’horloge du CT de ton personnage, une petite barre montre les heures de CT déjà gagnées en mangeant depuis ton dernier sommeil. Le maximum est de 5 heures, ou 6 pour le type Gourmand. Au survol : le chiffre, et ce que tu peux encore gagner avant de dormir.
+  Sous l’horloge du CT de ton personnage, une petite barre montre les heures de CT déjà gagnées en mangeant depuis ton dernier sommeil. Le maximum est de 5 heures, ou 6 pour le type Gourmand. L’icône est verte quand la barre est pleine, rouge quand elle est vide, orange entre les deux. Au survol : le chiffre, et ce que tu peux encore gagner avant de dormir.
 
 - ❤️ **Barre de vie sans trait blanc** (hors rapport)  
   L’image de la barre de vie, sous le drapeau, commence par deux lignes blanches qui ressortent sur le thème sombre : elles sont masquées. La jauge ne change pas.

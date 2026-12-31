@@ -1,6 +1,6 @@
 # 🛋️ Kraland Confort
 
-![Version](https://img.shields.io/badge/Version-1.20.1-blue)
+![Version](https://img.shields.io/badge/Version-1.21.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -89,7 +89,7 @@
   Le cadre du bâtiment où tu es porte son type en titre (« Hôtel »), et dessous son nom seul, en entier même quand le site le coupe.
 
 - 🛒 **Commerces compacts** (hors rapport)  
-  Dans un bâtiment, chaque article du commerce tient sur une ligne : image, nom, stock dans une étiquette (rouge à zéro) et prix côte à côte. Un clic sur le titre d’une catégorie (Nourriture, Repas…) la replie, et le choix est mémorisé. Les clics sur les articles et leurs infobulles restent ceux du site.
+  Dans un bâtiment, chaque article du commerce tient sur une ligne : image, nom, stock dans une étiquette qui se remplit de vert selon la quantité (rouge à zéro) et prix côte à côte. Un clic sur le titre d’une catégorie (Nourriture, Repas…) la replie, et le choix est mémorisé. Les clics sur les articles et leurs infobulles restent ceux du site.
 
 - 📊 **PV, PM et PP avec leur maximum** (hors rapport)  
   Sur le plateau, les trois stats de ton personnage affichent leur valeur et leur maximum (« PM 16 / 25 ») au-dessus d’un trait : vert au-dessus de 60 %, orange au-dessus de 30 %, rouge en dessous. Les points du bâtiment où tu es (PdB) ont la même présentation. Un clic dessus fait la même chose qu’avant.

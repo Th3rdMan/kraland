@@ -588,6 +588,21 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.equal(await page.$$eval('#stats .progress:not(.krr-stat-trait)', (bars) => bars.filter((b) => b.offsetParent).length), 1);
   });
 
+  await test('points de bâtiment : même présentation que les PV, bouton de la maison gardé devant', async () => {
+    const row = (value, max) => `<div class="row"><div class="col-sm-4" style="padding-right:0px"><div class="btn-group-xs t"><a class="btn btn-default alert40" href="#" title="Bâtiment">M</a> <a class="btn btn-default alert41" href="#" title="PdB">PdB ${value}/${max}</a></div></div>`
+      + `<div class="col-sm-8" style="padding-left:0px"><div class="progress t"><div class="progress-bar"><span class="sr-only">${value}</span></div> <div class="progress-bar"><span class="sr-only">${max - value}</span></div></div></div></div>`;
+    await page.evaluate((html) => document.body.insertAdjacentHTML('beforeend', '<div id="pdb" style="width:380px">' + html + '</div>'), row(250, 250) + row(100, 250));
+    await page.waitForFunction(() => document.querySelectorAll('#pdb .krr-stat').length === 2);
+    const out = await page.$$eval('#pdb > .row', (rows) => rows.map((r) => {
+      const [home, stat] = ['.alert40', '.alert41'].map((s) => r.querySelector(s).getBoundingClientRect());
+      const fill = r.querySelector('.krr-stat-trait > .progress-bar');
+      return [r.querySelector('.alert41').innerText.replace(/\s+/g, ' ').trim(), fill.style.width, fill.className.split('-').pop(),
+        home.width > 0 && home.right <= stat.left && home.top < stat.bottom && stat.width > 280, !r.querySelector('.col-sm-8').offsetHeight];
+    }));
+    await page.evaluate(() => document.getElementById('pdb').remove());
+    assert.deepEqual(out, [['PdB 250 / 250', '100%', 'success', true, true], ['PdB 100 / 250', '40%', 'warning', true, true]]);
+  });
+
   await test('étiquette à la hauteur du bouton PNJ, et les clics passent à la carte', async () => {
     const box = await page.$eval('#rouge .ki-cg-name', (h4) => {
       const pnj = h4.querySelector('button').getBoundingClientRect();

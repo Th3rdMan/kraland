@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.18.3
+// @version      1.18.4
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -80,8 +80,8 @@
   const WRONG_NAME = 'Employés';
   // Page « Jouer » légère où le site affiche le vrai nom
   const NAME_PAGE = '/jouer/bat';
-  // Boutons PV, PM et PP du personnage, dans la colonne de gauche du plateau
-  const STATS = 'a.btn.alert141, a.btn.alert142, a.btn.alert143';
+  // Boutons PV, PM et PP du personnage, dans la colonne de gauche du plateau, et PdB du bâtiment où il est
+  const STATS = 'a.btn.alert141, a.btn.alert142, a.btn.alert143, a.btn.alert41';
 
   // ─── Lecture du rapport ────────────────────────────────────────────────────────────────────────
 
@@ -1586,16 +1586,17 @@
 
   // « PM 16 » et sa barre deviennent « PM   16 / 25 » au-dessus d'un trait. Le bouton du site reste
   // en place, avec son clic et son infobulle ; son texte et l'ancienne barre sont seulement masqués.
+  // Pour les points de bâtiment, le maximum est déjà dans le texte : « PdB 250/250 ».
   function showStat(btn) {
     if (btn.querySelector('.krr-stat-trait')) return;
     const column = btn.closest('[class*="col-"]');
     const barColumn = column && column.nextElementSibling;
     // Deux morceaux dans la barre du site : ce qu'on a, puis ce qui manque
     const parts = barColumn ? [...barColumn.querySelectorAll('.progress-bar')].map((p) => parseInt(p.textContent, 10)) : [];
-    const m = /^(\p{L}+)\s*(-?\d+)$/u.exec(squish(btn.textContent));
+    const m = /^(\p{L}+)\s*(-?\d+)(?:\s*\/\s*(\d+))?$/u.exec(squish(btn.textContent));
     if (!m || parts.length !== 2 || parts.some(Number.isNaN)) return;
     const value = Number(m[2]);
-    const max = parts[0] + parts[1];
+    const max = m[3] ? Number(m[3]) : parts[0] + parts[1];
     const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
 
     const original = el('span', 'krr-stat-origine');
@@ -2194,6 +2195,10 @@
     .krr-stat-barre, .krr-stat-origine { display: none; }
     .krr-stat-colonne { float: none; clear: none; width: auto; overflow: hidden; }
     .krr-stat-colonne > .btn-group-xs { display: block; }
+    /* Points de bâtiment : le bouton de la maison reste devant, sur toute la largeur du cadre */
+    .krr-stat-colonne:has(.alert41) { padding-right: 15px !important; }
+    .krr-stat-colonne > .btn-group-xs:has(> .alert41) { display: flex; align-items: center; gap: 10px; }
+    .krr-stat.alert41 { flex: 1; }
     .krr-stat.btn {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; float: none;
       padding: 1px 0 6px; font-size: 12px; line-height: 18px; color: inherit;

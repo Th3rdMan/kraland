@@ -110,6 +110,16 @@ const MENU = '<div class="navbar"><ul><li class="dropdown active"><a href="/joue
   + [['plateau', 'Plateau'], ['materiel', 'Matériel'], ['perso', 'Personnage'], ['bat', 'Bâtiments'], ['pnj', 'Employés']].map(([p, n]) => `<li><a href="/jouer/${p}">${n}</a></li>`).join('') + '</ul></li></ul></div>';
 const menuPage = (body) => `<!DOCTYPE html><html><head><meta charset="utf-8"><style>nav { position: absolute; bottom: 0; width: 100%; } #col-left { position: relative; width: 270px; } .list-group { margin-bottom: 20px; }</style></head><body>${MENU}${body}</body></html>`;
 
+// Commerce d'un bâtiment, structure relevée sur le site : [nom, prix, second prix, icône, nom personnalisé]
+const shopRow = ([name, price, second, icon, note]) => `<a class="list-group-item ds_game alert5" href="#" title="Article"><span class="mention pull-right">${price}${second ? `<br><span class="xmini">${second}</span>` : ''}</span>`
+  + ` <img src="/2/mat/11/1111.gif" width="32" height="32" class="pull-left" alt="" style="margin-right:3px;"> <h4 class="list-group-item-heading nomargin">${name}</h4> <p class="list-group-item-text">${icon ? `<i class="far fa-${icon}"></i> ` : ''}${note || ''}</p></a>`;
+const aisle = (name) => `<div class="list-group-item ds_forum"><h4 class="list-group-item-heading nomargin">${name}</h4></div>`;
+const shopPanel = (icon, body) => `<div class="panel panel-default"><div class="panel-heading"><h3 class="panel-title"><i class="fa fa-${icon}"></i> Titre</h3></div><div class="panel-body">${body}</div></div>`;
+const SHOP_BODY = shopRow(['Caisse', '', '', '', '100 Co']) + aisle('Nourriture') + shopRow(['Légume (102/200)', '18/8', '18/12', 'square']) + shopRow(['Tarte (0/40)', '20/16', '14/9', 'minus-square'])
+  + aisle('Repas') + shopRow(['Salade (79/80)', '17/10', '14/9', 'minus-square', 'Salade du port']) + shopRow(['Billet', '50', '', 'square']);
+const SHOP_PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>* { box-sizing: border-box; } body { font-family: Arial, sans-serif; } .pull-right { float: right !important; } .list-group-item { display: block; padding: 10px 15px; }</style></head><body><div id="col-right" style="width:405px">'
+  + shopPanel('hand-holding-usd', SHOP_BODY) + shopPanel('home', SHOP_BODY) + '</div></body></html>';
+
 const GIF = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64');
 
 const results = [];
@@ -150,6 +160,11 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     if (req.url === '/jouer/materiel' || req.url === '/jouer/autre') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(ITEMS_PAGE);
+      return;
+    }
+    if (req.url === '/jouer/commerce') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(SHOP_PAGE);
       return;
     }
     if (req.url === '/jouer/perso' || req.url === '/forum') {
@@ -254,6 +269,83 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     const stars = await p2.$$eval('.krr-objet', (n) => n.length);
     await p2.close();
     assert.deepEqual([count, stars], [0, 2]);
+  });
+
+  await test('commerce : une ligne par article, stock et prix alignés, seulement dans le commerce', async () => {
+    const p2 = await browser.newPage();
+    await p2.goto(url.replace('/groupes', '/jouer/commerce'));
+    await p2.addScriptTag({ path: SCRIPT });
+    for (const [width, tallest] of [[405, 40], [290, 60]]) {
+      await p2.$eval('#col-right', (c, w) => { c.style.width = w + 'px'; }, width);
+      const out = await p2.$$eval('.krr-article', (list, max) => list.map((a) => {
+        const stock = a.querySelector('.krr-stock');
+        const [row, name, price] = [a, a.querySelector('h4'), a.querySelector('.mention')].map((n) => n.getBoundingClientRect());
+        const note = a.querySelector('p');
+        const icon = a.querySelector('i');
+        return [
+          a.querySelector('h4').textContent.trim(), stock && stock.textContent, !!stock && stock.classList.contains('krr-stock-zero'),
+          note.offsetHeight ? note.textContent.trim() : null, !!icon && getComputedStyle(icon).display !== 'none',
+          row.height <= max && price.right <= row.right && (!stock || (name.right <= stock.getBoundingClientRect().left && stock.getBoundingClientRect().right <= price.left)),
+        ];
+      }), tallest);
+      assert.deepEqual(out, [
+        ['Caisse', null, false, '100 Co', false, true], ['Légume', '102 / 200', false, null, false, true],
+        ['Tarte', '0 / 40', true, null, true, true], ['Salade', '79 / 80', false, 'Salade du port', true, true], ['Billet', null, false, null, false, true],
+      ], `largeur ${width}`);
+    }
+    assert.equal(await p2.$$eval('.krr-commerce', (n) => n.length), 1);
+    await p2.close();
+  });
+
+  await test('commerce : catégorie repliée au clic ou au clavier, choix gardé après rechargement', async () => {
+    const context = await browser.newContext();
+    const p2 = await context.newPage();
+    const open = async () => {
+      await p2.goto(url.replace('/groupes', '/jouer/commerce'));
+      await p2.addScriptTag({ path: SCRIPT });
+    };
+    const read = () => p2.evaluate(() => [
+      [...document.querySelectorAll('.krr-article')].filter((a) => a.offsetHeight).map((a) => a.querySelector('h4').textContent.trim()),
+      [...document.querySelectorAll('.krr-rayon')].map((r) => r.querySelector('.krr-rayon-nombre').textContent + r.getAttribute('aria-expanded')),
+    ]);
+    const folded = [['Caisse', 'Salade', 'Billet'], ['(2)false', '(2)true']];
+    const all = [['Caisse', 'Légume', 'Tarte', 'Salade', 'Billet'], ['(2)true', '(2)true']];
+    await open();
+    assert.deepEqual(await read(), all);
+    await p2.click('.krr-rayon');
+    assert.deepEqual(await read(), folded);
+    await open();
+    assert.deepEqual(await read(), folded);
+    // Commerce rechargé par le site, sans changer de page
+    await p2.evaluate((html) => { document.querySelector('.krr-commerce').innerHTML = html; }, SHOP_BODY);
+    await p2.waitForFunction(() => document.querySelectorAll('.krr-rayon').length === 2);
+    assert.deepEqual(await read(), folded);
+    await p2.focus('.krr-rayon');
+    await p2.keyboard.press('Enter');
+    assert.deepEqual(await read(), all);
+    await context.close();
+  });
+
+  await test('page Employés : nom du personnage remis sur la carte, sauf si l\'avatar a changé', async () => {
+    const context = await browser.newContext();
+    const p2 = await context.newPage();
+    const open = async (change) => {
+      await p2.goto(url.replace('/groupes', '/jouer/perso'));
+      await p2.evaluate(change);
+      await p2.addScriptTag({ path: SCRIPT });
+      return p2.$eval('.krr-carte-nom', (n) => n.textContent);
+    };
+    const rename = () => {
+      const header = document.querySelector('#col-left .list-group-item.active');
+      [...header.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()).textContent = ' Employés ';
+    };
+    assert.equal(await open(rename), 'Employés');
+    const name = await open(() => {});
+    assert.notEqual(name, 'Employés');
+    assert.equal(await open(rename), name);
+    await p2.evaluate(() => localStorage.setItem('krr-nom', JSON.stringify({ nom: 'Autre', avatar: 'http://x/autre.gif' })));
+    assert.equal(await open(rename), 'Employés');
+    await context.close();
   });
 
   const readMenu = (p) => p.evaluate(() => {

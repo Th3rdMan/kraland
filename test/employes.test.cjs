@@ -606,7 +606,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
   await test('bâtiment : type en titre, nom seul et en entier ; sans nom ou sans réponse, rien de perdu', async () => {
     const panel = (name) => `<div class="panel panel-default"><div class="panel-heading"><h3 class="panel-title"><i class="fa fa-home"></i> Bâtiment</h3></div><div class="panel-body"><a class="list-group-item ds_game alert201" href="#" title="${name}"><h4>${name}</h4><p>Proprio : Zoé Martel</p></a>`
       + '<div class="row"><div class="col-sm-4"><div class="btn-group-xs"><a class="btn btn-default alert41" href="#">PdB 5/5</a></div></div><div class="col-sm-8"></div></div></div></div>'
-      + '<scr' + 'ipt>window.essai = function () { updateAjax( \'ajax-order\', \'2-1-200501-1\', \'123\' ); }; // ".alert41"</scr' + 'ipt>';
+      + '<scr' + 'ipt>window.essai = [".alert41", function () { updateAjax( \'ajax-order\', \'2-1-200501-1\', \'123\' ); }];</scr' + 'ipt>';
     const context = await browser.newContext();
     const p2 = await context.newPage();
     let answer = 'Hôtel « Chez Zoé, Hector et Gaspard »';

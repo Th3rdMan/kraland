@@ -75,6 +75,8 @@
   // Cadre du bâtiment où l'on est, reconnu à son bouton PdB : « Hôtel « Chez Zoé » », parfois coupé par « (...) »
   const BUILDINGS = '.panel:not(.krr-batiment):has(> .panel-body a.btn.alert41)';
   const BUILDING_RE = /^([^«]+?)\s*«\s*(.+?)\s*»$/;
+  // Script du site qui ouvre la fenêtre du bouton PdB : les deux morceaux de son adresse
+  const WINDOW_RE = /"\.alert41"[^]*?updateAjax\(\s*'[^']*',\s*'([\d-]+)',\s*'(\d+)'/;
   const CUT_RE = /\s*\(?(\.{3}|…)\)?$/;
   // Commerce d'un bâtiment, reconnu à l'icône de son titre : contenu, et lignes pas encore mises en forme
   const SHOPS = '.panel > .panel-heading:has(.fa-hand-holding-usd) + .panel-body';
@@ -1536,8 +1538,7 @@
       if (saved.batiment === key && saved.nom) show(saved.nom);
     } catch (_) {} // stockage bloqué : tant pis
     try {
-      const script = [...document.scripts].find((s) => s.textContent.includes('".alert41"'));
-      const m = script && /updateAjax\(\s*'[^']*',\s*'([\d-]+)',\s*'(\d+)'/.exec(script.textContent);
+      const m = [...document.scripts].map((s) => WINDOW_RE.exec(s.textContent)).find(Boolean);
       if (!m) return;
       const response = await fetch('ajx/' + m[1] + '-' + Date.now() + '/' + m[2]);
       if (!response.ok) return;

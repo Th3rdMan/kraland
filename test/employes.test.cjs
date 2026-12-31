@@ -326,25 +326,29 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await context.close();
   });
 
-  await test('page Employés : nom du personnage remis sur la carte, sauf si l\'avatar a changé', async () => {
+  await test('page Employés : nom remis quel que soit le personnage, même sans l\'avoir vu avant', async () => {
     const context = await browser.newContext();
     const p2 = await context.newPage();
-    const open = async (change) => {
-      await p2.goto(url.replace('/groupes', '/jouer/perso'));
-      await p2.evaluate(change);
+    // Le site répond avec le personnage en cours ; null : la page ne répond pas
+    let current = 'Gaspard Tournesol';
+    const withName = (html, name) => html.replace(/(list-group-item active[^>]*>\s*)[^<]+/, (_, start) => start + name + ' ');
+    await context.route('**/jouer/bat', (route) => (current
+      ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: menuPage(withName(CARD, current)) })
+      : route.abort()));
+    await context.route('**/jouer/pnj', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: menuPage(withName(CARD, 'Employés')) }));
+    const open = async (expected) => {
+      await p2.goto(url.replace('/groupes', '/jouer/pnj'));
       await p2.addScriptTag({ path: SCRIPT });
-      return p2.$eval('.krr-carte-nom', (n) => n.textContent);
+      await p2.waitForFunction((n) => document.querySelector('.krr-carte-nom').textContent === n, expected, { timeout: 3000 });
     };
-    const rename = () => {
-      const header = document.querySelector('#col-left .list-group-item.active');
-      [...header.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()).textContent = ' Employés ';
-    };
-    assert.equal(await open(rename), 'Employés');
-    const name = await open(() => {});
-    assert.notEqual(name, 'Employés');
-    assert.equal(await open(rename), name);
-    await p2.evaluate(() => localStorage.setItem('krr-nom', JSON.stringify({ nom: 'Autre', avatar: 'http://x/autre.gif' })));
-    assert.equal(await open(rename), 'Employés');
+    await open('Gaspard Tournesol');
+    // Autre personnage, avec le même avatar
+    current = 'Zoé Martel';
+    await open('Zoé Martel');
+    current = null;
+    await open('Zoé Martel');
+    await p2.evaluate(() => localStorage.clear());
+    await open('Employés');
     await context.close();
   });
 

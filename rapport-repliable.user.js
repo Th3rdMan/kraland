@@ -1481,6 +1481,9 @@
       const rows = shop.querySelectorAll(SHOP_ROWS);
       if (!rows.length) return;
       shop.classList.add('krr-commerce');
+      // Le prix prend la couleur des noms, donc du thème
+      const name = shop.querySelector('a.list-group-item > h4');
+      if (name) shop.style.setProperty('--krr-commerce-texte', getComputedStyle(name).color);
       rows.forEach((row) => (row.matches('a') ? drawArticle(row) : drawAisle(row)));
       foldAisles(shop);
     });
@@ -2311,7 +2314,7 @@
   `;
 
   const SHOP_CSS = `
-    .krr-commerce.panel-body { padding: 4px 6px 6px; }
+    .krr-commerce.panel-body { padding: 4px 6px 6px; container-type: inline-size; }
     /* Une ligne : image, nom (et nom personnalisé dessous), stock, prix */
     .krr-commerce > .krr-article {
       display: grid; grid-template-columns: 30px minmax(0, 1fr) auto minmax(84px, auto); column-gap: 10px;
@@ -2338,12 +2341,19 @@
     .krr-stock-zero { background: #c9413a; color: #fff; }
     /* Les deux prix côte à côte, chacun dans sa colonne */
     .krr-article > .mention {
-      grid-area: 1 / 4 / span 2 / 5; float: none !important; font-size: 14px; text-align: right; white-space: nowrap;
+      grid-area: 1 / 4 / span 2 / 5; float: none !important; color: var(--krr-commerce-texte); font-size: 14px; text-align: right; white-space: nowrap;
     }
     .krr-article > .mention > br { display: none; }
     .krr-article > .mention > .xmini { display: inline-block; min-width: 36px; margin-left: 6px; font-size: 12px; opacity: .65; }
     .krr-article > .mention:not(:has(.xmini)) { padding-right: 42px; }
     .krr-article:not(:has(.krr-stock)) > .mention:empty { display: none; }
+    /* Colonne étroite : le second prix repasse sous le premier, pour laisser la place au nom */
+    @container (max-width: 340px) {
+      .krr-commerce > .krr-article { grid-template-columns: 28px minmax(0, 1fr) auto auto; column-gap: 6px; padding: 3px 4px; }
+      .krr-article > .mention { line-height: 1.2; }
+      .krr-article > .mention > .xmini { display: block; min-width: 0; margin: 0; }
+      .krr-article > .mention:not(:has(.xmini)) { padding-right: 0; }
+    }
     /* Titre de catégorie */
     .krr-commerce > .krr-rayon {
       display: flex; align-items: center; gap: 6px; margin: 6px 0 0; padding: 7px 8px 5px; cursor: pointer; user-select: none;

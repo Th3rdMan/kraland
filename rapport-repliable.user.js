@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.21.3
+// @version      1.21.4
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -1276,6 +1276,8 @@
   function startBoard() {
     addStyle(GROUP_CSS + STAT_CSS + CARD_CSS + PAGES_CSS + ITEMS_CSS + SHOP_CSS);
     attempt(() => scanCards(document));
+    // Carte présente mais pas redessinée : pas de boutons dessous, donc le menu du site reste
+    if (!document.querySelector(CARD_AVATAR)) attempt(directPlay);
     attempt(() => scanStats(document));
     attempt(scanItems);
     attempt(scanShops);
@@ -1487,14 +1489,12 @@
   }
 
   // Menu « Jouer » : ses pages, sauf celle où l'on est, passent en boutons sous la carte, dans l'ordre du menu
-  // (Plateau d'abord), et « Jouer » mène droit au Plateau.
-  // Appelé seulement quand la carte est dessinée : sur les autres pages (forum, règles…), le menu du site reste.
+  // (Plateau d'abord).
   function addPageButtons(card) {
     const column = card.parentElement;
     const board = document.querySelector(PLAY_MENU);
     if (!board || column.querySelector(':scope > .krr-pages')) return;
     const menu = board.closest('.dropdown-menu');
-    const play = menu.parentElement.querySelector(':scope > a');
     // Pas de balise <nav> : le site les place toutes en bas de leur bloc
     const nav = el('div', 'krr-pages');
     nav.setAttribute('role', 'navigation');
@@ -1512,6 +1512,14 @@
       nav.append(btn);
     });
     card.after(nav);
+    directPlay();
+  }
+
+  // « Jouer » mène droit au Plateau, sans menu déroulant, sur tout le site (forum, règles… compris)
+  function directPlay() {
+    const board = document.querySelector(PLAY_MENU);
+    if (!board) return;
+    const play = board.closest('.dropdown-menu').parentElement.querySelector(':scope > a');
     play.href = board.href;
     play.removeAttribute('data-toggle');
     play.removeAttribute('aria-expanded');

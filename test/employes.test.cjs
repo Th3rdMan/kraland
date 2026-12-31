@@ -455,13 +455,19 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.close();
   });
 
-  await test('menu « Jouer » : celui du site reste sur les pages sans carte de personnage', async () => {
+  await test('menu « Jouer » : lien direct vers le Plateau aussi sur les pages sans carte ; carte non redessinée, le menu du site reste', async () => {
     const p2 = await browser.newPage();
     await p2.goto(url.replace('/groupes', '/forum'));
     await p2.addScriptTag({ path: SCRIPT });
-    const out = await readMenu(p2);
+    const forum = await readMenu(p2);
+    // Sans l'horloge, la carte garde l'affichage du site, donc sans boutons dessous
+    await p2.goto(url.replace('/groupes', '/jouer/perso'));
+    await p2.evaluate(() => document.querySelector('.c100').remove());
+    await p2.addScriptTag({ path: SCRIPT });
+    const unknown = await readMenu(p2);
     await p2.close();
-    assert.deepEqual(out, { jouer: 'dropdown', menu: true, boutons: [], sousLaCarte: false });
+    assert.deepEqual(forum, { jouer: '/jouer/plateau', menu: false, boutons: [], sousLaCarte: false });
+    assert.deepEqual(unknown, { jouer: 'dropdown', menu: true, boutons: [], sousLaCarte: false });
   });
 
   await test('une étoile hors des groupes reste telle quelle', async () => {

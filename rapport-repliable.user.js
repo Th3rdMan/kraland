@@ -2389,17 +2389,16 @@
     .krr-carte .krr-carte-etat { display: flex; align-items: center; gap: 14px; padding: 10px 14px !important; }
     .krr-carte-etat > * { float: none; width: auto; padding: 0; }
     /* Les barres sur 3/5 de la largeur, l'horloge centrée dans le reste */
-    .krr-carte-etat > :first-child { margin: 0 auto; }
-    .krr-carte-etat > :last-child { flex: 0 0 60%; min-width: 0; }
+    .krr-carte-etat > :first-child { flex: none; margin: 0 auto; }
+    .krr-carte-etat > :last-child { flex: 0 1 60%; min-width: 0; }
     .krr-carte-etat .row { margin: 0; }
     .krr-carte-etat .krr-stat-colonne { padding: 0; }
-    /* Le cercle du site se règle par sa taille de texte : 66 px au lieu de 80. L'heure garde ses 16 px. */
-    .krr-carte .c100 { margin: 0; font-size: 66px; background-color: rgba(127, 127, 127, .3); }
-    /* Tour de 8 px : l'anneau (.bar, .fill) s'épaissit vers l'intérieur, et le disque du centre (::after) rétrécit d'autant.
-       En pixels entiers (8 + 50 + 8 = 66) : un tour arrondi par le navigateur laisserait dépasser le fond gris d'un côté. */
-    .krr-carte .c100 :is(.bar, .fill) { width: 50px; height: 50px; border-width: 8px; }
-    .krr-carte .c100::after { top: 8px; left: 8px; width: 50px; height: 50px; background-color: var(--krr-carte-fond); }
-    .krr-carte .c100 > span { width: 66px; font-size: 16px; line-height: 66px; color: inherit; }
+    .krr-carte .c100 { margin: 0; background-color: rgba(127, 127, 127, .3); }
+    /* Le cercle du site (80 px), en pixels entiers : 6 + 68 + 6. Son tour de 6,4 px, arrondi par le navigateur,
+       laissait dépasser le fond gris d'un côté. */
+    .krr-carte .c100 :is(.bar, .fill) { width: 68px; height: 68px; border-width: 6px; }
+    .krr-carte .c100::after { top: 6px; left: 6px; width: 68px; height: 68px; background-color: var(--krr-carte-fond); }
+    .krr-carte .c100 > span { color: inherit; }
     /* Faim : une icône et un trait fin, de la largeur de l'horloge */
     .krr-carte-etat > .krr-carte-horloge { display: flex; flex-direction: column; align-items: stretch; gap: 7px; }
     .krr-faim { display: flex; align-items: center; gap: 5px; padding: 0 4px; cursor: help; }

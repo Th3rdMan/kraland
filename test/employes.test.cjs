@@ -294,8 +294,8 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       ], `largeur ${width}`);
     }
     assert.equal(await p2.$$eval('.krr-commerce', (n) => n.length), 1);
-    // Fond rempli selon le stock ; rien sans stock
-    assert.deepEqual(await p2.$$eval('.krr-article', (list) => list.map((a) => getComputedStyle(a).backgroundSize.split(' ')[0])), ['0%', '51%', '0%', '99%', '0%']);
+    // Étiquette remplie selon le stock
+    assert.deepEqual(await p2.$$eval('.krr-stock:not(.krr-stock-zero)', (list) => list.map((n) => getComputedStyle(n).backgroundSize)), ['51% 100%', '99% 100%']);
     await p2.close();
   });
 

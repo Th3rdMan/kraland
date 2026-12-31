@@ -89,7 +89,7 @@
   Le cadre du bâtiment où tu es porte son type en titre (« Hôtel »), et dessous son nom seul, en entier même quand le site le coupe.
 
 - 🛒 **Commerces compacts** (hors rapport)  
-  Dans un bâtiment, chaque article du commerce tient sur une ligne : image, nom, stock dans une étiquette (rouge à zéro) et prix côte à côte. Le fond vert pâle de la ligne se remplit selon le stock. Un clic sur le titre d’une catégorie (Nourriture, Repas…) la replie, et le choix est mémorisé. Les clics sur les articles et leurs infobulles restent ceux du site.
+  Dans un bâtiment, chaque article du commerce tient sur une ligne : image, nom, stock dans une étiquette qui se remplit de vert selon la quantité (rouge à zéro) et prix côte à côte. Un clic sur le titre d’une catégorie (Nourriture, Repas…) la replie, et le choix est mémorisé. Les clics sur les articles et leurs infobulles restent ceux du site.
 
 - 📊 **PV, PM et PP avec leur maximum** (hors rapport)  
   Sur le plateau, les trois stats de ton personnage affichent leur valeur et leur maximum (« PM 16 / 25 ») au-dessus d’un trait : vert au-dessus de 60 %, orange au-dessus de 30 %, rouge en dessous. Les points du bâtiment où tu es (PdB) ont la même présentation. Un clic dessus fait la même chose qu’avant.

@@ -1620,8 +1620,8 @@
       const stock = el('span', 'krr-stock' + (Number(m[1]) === 0 ? ' krr-stock-zero' : ''));
       stock.textContent = m[1] + ' / ' + m[2];
       name.after(' ', stock);
-      // Part du stock, dessinée en fond de ligne
-      row.style.setProperty('--krr-stock', (Number(m[2]) ? Math.min(100, Math.round(100 * m[1] / m[2])) : 0) + '%');
+      // Part du stock, dessinée en fond de l'étiquette
+      stock.style.setProperty('--krr-stock', (Number(m[2]) ? Math.min(100, Math.round(100 * m[1] / m[2])) : 0) + '%');
     }
     // Le petit carré + ou − passe à côté du nom ; dessous, il ne reste que le nom personnalisé
     const note = row.querySelector(':scope > p');
@@ -2474,10 +2474,9 @@
     .krr-commerce > .krr-article {
       display: grid; grid-template-columns: 30px minmax(0, 1fr) auto minmax(84px, auto); column-gap: 10px;
       align-items: center; align-content: center;
-      min-height: 34px; margin: 0; padding: 3px 8px; border: 0; border-radius: 4px; box-shadow: none;
-      background: linear-gradient(rgba(130, 205, 130, .17), rgba(130, 205, 130, .17)) no-repeat 0 1px / var(--krr-stock, 0%) calc(100% - 2px);
+      min-height: 34px; margin: 0; padding: 3px 8px; border: 0; border-radius: 4px; background: none; box-shadow: none;
     }
-    .krr-commerce > .krr-article:hover { background-color: rgba(127, 127, 127, .15); }
+    .krr-commerce > .krr-article:hover { background: rgba(127, 127, 127, .15); }
     .krr-commerce > .krr-article-cache { display: none; }
     .krr-commerce > .krr-article::before, .krr-commerce > .krr-article::after { display: none; }
     .krr-article > img {
@@ -2491,8 +2490,9 @@
     .krr-article-note > h4 { grid-row: 1; }
     .krr-article-note > p { display: block; grid-area: 2 / 2; margin: 0; font-size: 11.5px; line-height: 1.2; opacity: .65; }
     .krr-stock {
-      grid-area: 1 / 3 / span 2 / 4; padding: 0 7px; border-radius: 9px; background: rgba(127, 127, 127, .22);
-      font-size: 11.5px; line-height: 18px; white-space: nowrap;
+      grid-area: 1 / 3 / span 2 / 4; min-width: 64px; padding: 0 7px; border-radius: 9px;
+      background: linear-gradient(rgba(110, 195, 110, .42), rgba(110, 195, 110, .42)) no-repeat 0 0 / var(--krr-stock) 100% rgba(127, 127, 127, .22);
+      font-size: 11.5px; line-height: 18px; text-align: center; white-space: nowrap;
     }
     .krr-stock-zero { background: #c9413a; color: #fff; }
     /* Les deux prix côte à côte, chacun dans sa colonne */
@@ -2506,6 +2506,7 @@
     /* Colonne étroite : le second prix repasse sous le premier, pour laisser la place au nom */
     @container (max-width: 340px) {
       .krr-commerce > .krr-article { grid-template-columns: 28px minmax(0, 1fr) auto auto; column-gap: 6px; padding: 3px 4px; }
+      .krr-stock { min-width: 0; }
       .krr-article > .mention { line-height: 1.2; }
       .krr-article > .mention > .xmini { display: block; min-width: 0; margin: 0; }
       .krr-article > .mention:not(:has(.xmini)) { padding-right: 0; }

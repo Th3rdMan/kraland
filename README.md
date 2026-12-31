@@ -1,6 +1,6 @@
 # 🛋️ Kraland Confort
 
-![Version](https://img.shields.io/badge/Version-1.19.0-blue)
+![Version](https://img.shields.io/badge/Version-1.19.1-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  

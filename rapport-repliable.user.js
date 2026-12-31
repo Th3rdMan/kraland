@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.19.0
+// @version      1.19.1
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -2413,7 +2413,7 @@
     .krr-commerce > .krr-article::before, .krr-commerce > .krr-article::after { display: none; }
     .krr-article > img {
       grid-area: 1 / 1 / span 2 / 2; float: none !important; width: 28px; height: 28px; margin: 0 !important;
-      border-radius: 4px; background: rgba(0, 0, 0, .25);
+      border-radius: 4px; background: none;
     }
     .krr-article > h4 { grid-area: 1 / 2 / span 2 / 3; margin: 0; font-size: 14px; line-height: 1.2; }
     .krr-article > h4 > i { font-size: 11px; opacity: .55; margin-left: 3px; }

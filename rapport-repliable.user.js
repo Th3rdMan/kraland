@@ -94,6 +94,8 @@
   const DATE_RE = /^(\d{1,2})\/(\d{1,2})\s*\((\d{1,2})[:h](\d{2})\)/;
   // Liste entre parenthèses repliée à partir de 6 éléments (spectateurs d'un spectacle...)
   const LONG_LIST_MIN = 6;
+  // Action d'un membre de l'Animation : « [HRP] Shinji vous a converti… ». Noms à compléter ici, séparés par |.
+  const STAFF_RE = /^\s*\[HRP\]\s+(Shinji)(?![\p{L}-])/u;
   // Au-delà de 40 caractères c'est une phrase, pas un nom
   const LIST_ITEM_MAX = 40;
   const SECOND_PERSON_RE = word('vous|votre|vos');
@@ -483,6 +485,8 @@
       row.dataset.krrMoi = concernsMe(cell);
       // Une ligne repliée a du texte ou des détails : ce n'est pas qu'un changement de pièce
       row.toggleAttribute('data-krr-deplacement', row.dataset.krr !== '1' && isMove(squish(cell.textContent)));
+      // Le site met en bleu les autres interventions de l'Animation
+      row.toggleAttribute('data-krr-anim', row.classList.contains('blue') || STAFF_RE.test(cell.textContent));
       setIcon(row, cell);
       movePercent(row);
       splitDate(row.cells[0]);
@@ -2396,10 +2400,9 @@
     /* Lignes colorées par le site : ses teintes foncées, faites pour un fond clair, sont illisibles en thème sombre */
     .krr-sombre .table-condensed tr.green { color: #6fcf6f; }
     .krr-sombre .table-condensed tr.red { color: #f07b76; }
-    /* Ligne bleue : intervention de l'Animation. Le texte reprend la couleur normale, et une étiquette du même bleu
-       la signale. En CSS : elle n'entre ni dans les filtres, ni dans l'export. */
-    .table-condensed tr.blue[data-krr-moi] { color: inherit; }
-    tr.blue[data-krr-moi] > td:last-child::before {
+    /* Intervention de l'Animation : une étiquette, du bleu que le site donne à ces lignes, remplace la couleur du texte. En CSS : elle n'entre ni dans les filtres, ni dans l'export. */
+    .table-condensed tr[data-krr-anim] { color: inherit; }
+    tr[data-krr-anim] > td:last-child::before {
       content: 'Anim'; display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 3px;
       background: #0000a0; color: #fff; font-size: 11px; line-height: 1.4;
     }

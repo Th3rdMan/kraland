@@ -1490,6 +1490,29 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.deepEqual(await colors('#333'), [`blue rgb(51, 51, 51) ${anim}`, 'green rgb(0, 128, 0)', 'red rgb(160, 0, 0)']);
   });
 
+  await test('étiquette « Anim » : actions de [HRP] Shinji, pas celles qui le citent ni celles des autres', async () => {
+    const cases = [
+      ['[HRP] Shinji vous a converti au culte de la Lune.', true],
+      ['[HRP] Shinji a dit : « Bonjour »', true],
+      ['[HRP] Shinjiro a quitté votre organisation.', false],
+      ['[HRP] Zoé Martel a quitté votre organisation.', false],
+      ['Vous avez salué [HRP] Shinji.', false],
+      ['Shinji vous a salué.', false],
+    ];
+    const p2 = await openPage((texts) => {
+      const model = document.getElementById('r-courte');
+      texts.forEach((text, n) => {
+        const row = model.cloneNode(true);
+        row.id = 'r-anim-' + n;
+        row.cells[row.cells.length - 1].textContent = text;
+        model.after(row);
+      });
+    }, cases.map(([text]) => text));
+    const out = await p2.evaluate((n) => Array.from({ length: n }, (_, i) => getComputedStyle(document.getElementById('r-anim-' + i).lastElementChild, '::before').content !== 'none'), cases.length);
+    await p2.close();
+    assert.deepEqual(out, cases.map(([, expected]) => expected));
+  });
+
   await test('barre du haut sur une seule ligne, même à 600 px de large', async () => {
     const size = page.viewportSize();
     await page.setViewportSize({ width: 600, height: size.height });

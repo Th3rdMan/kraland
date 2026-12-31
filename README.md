@@ -59,7 +59,7 @@
   En thème sombre, les lignes que le site colore en vert ou rouge foncé sont éclaircies pour rester lisibles.
 
 - 🔵 **Étiquette « Anim »**  
-  Les interventions de l’Animation, que le site écrit en bleu foncé, reprennent la couleur normale du texte et sont signalées par une étiquette **Anim** du même bleu.
+  Les interventions de l’Animation, que le site écrit en bleu foncé, reprennent la couleur normale du texte et sont signalées par une étiquette **Anim** du même bleu. Les actions de « [HRP] Shinji », membre de l’équipe, la reçoivent aussi.
 
 - 🔄 **Défilement infini**  
   Les entrées ajoutées en cours de route (par exemple par le script Eleven) sont traitées aussi, filtre compris.

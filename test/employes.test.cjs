@@ -347,6 +347,13 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await open('Zoé Martel');
     current = null;
     await open('Zoé Martel');
+    // La page Personnage a le même défaut
+    current = 'Hector Lune';
+    await context.route('**/jouer/pnj', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: menuPage(withName(CARD, 'Personnage')) }));
+    await open('Hector Lune');
+    current = null;
+    await context.unroute('**/jouer/pnj');
+    await context.route('**/jouer/pnj', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: menuPage(withName(CARD, 'Employés')) }));
     await p2.evaluate(() => localStorage.clear());
     await open('Employés');
     await context.close();
@@ -659,6 +666,42 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     answer = null;
     await open('Hôtel « La Lune (...) »', ['Hôtel', 'La Lune (...)']);
     await open('Hôtel « Chez Zoé, Hec (...) »', ['Hôtel', 'Chez Zoé, Hector et Gaspard']);
+    await context.close();
+  });
+
+  await test('barre de faim : heures déjà gagnées en mangeant, 6 au plus pour un Gourmand ; phrase inconnue ou pas de réponse, pas de barre', async () => {
+    const script = '<scr' + 'ipt>window.essai = [".alert11", function () { updateAjax( \'ajax-order\', \'2-1-100101-1\', \'456\' ); }];</scr' + 'ipt>';
+    const context = await browser.newContext();
+    const p2 = await context.newPage();
+    const limit = (text) => '<p>CT : 12:00 + 0:00 (Confort)</p><div class="alert"><strong>Limite</strong> : ' + text + '</div><div class="alert">Vous pouvez dormir et récupérer 12h de CT.</div>';
+    const full = 'vous ne pouvez plus gagner du CT en mangeant avant de dormir.';
+    for (const [text, type, expected] of [
+      [full, 'Aucun', ['Faim', '5 / 5 h', '100%']],
+      [full, 'Gourmand 2', ['Faim', '6 / 6 h', '100%']],
+      ['vous pouvez encore gagner 3:30 de CT en mangeant avant de dormir.', 'Aucun', ['Faim', '1:30 / 5 h', '30%']],
+      ['vous pouvez encore gagner 5h de CT en mangeant avant de dormir.', 'Aucun', ['Faim', '0 / 5 h', '0%']],
+      // Plus que le maximum prévu : le maximum suit
+      ['vous pouvez encore gagner 6:00 de CT en mangeant avant de dormir.', 'Aucun', ['Faim', '0 / 6 h', '0%']],
+      ['bon appétit en mangeant.', 'Aucun', null],
+      [null, 'Aucun', null],
+    ]) {
+      const body = menuPage(CARD.replace('alert101 mini', 'alert102 mini').replace('Artiste 6', type) + script);
+      await context.unrouteAll();
+      await context.route('**/jouer/perso', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body }));
+      await context.route('**/ajx/2-1-100101-1-*/456', (route) => (text ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: limit(text) }) : route.abort()));
+      await p2.goto(url.replace('/groupes', '/jouer/perso'));
+      const asked = p2.waitForEvent(text ? 'requestfinished' : 'requestfailed', (r) => r.url().includes('/ajx/'));
+      await p2.addScriptTag({ path: SCRIPT });
+      await asked;
+      if (expected) await p2.waitForSelector('.krr-faim', { timeout: 3000 });
+      else await p2.waitForTimeout(200);
+      const out = await p2.evaluate(() => {
+        const bars = document.querySelectorAll('.krr-carte-etat .krr-faim');
+        const [name, count, line] = bars.length === 1 ? bars[0].children : [];
+        return name ? [name.textContent, count.textContent, line.firstChild.style.width] : null;
+      });
+      assert.deepEqual(out, expected, String(text));
+    }
     await context.close();
   });
 

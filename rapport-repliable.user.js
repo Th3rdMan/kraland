@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.19.2
+// @version      1.20.0
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -75,16 +75,21 @@
   // Cadre du bâtiment où l'on est, reconnu à son bouton PdB : « Hôtel « Chez Zoé » », parfois coupé par « (...) »
   const BUILDINGS = '.panel:not(.krr-batiment):has(> .panel-body a.btn.alert41)';
   const BUILDING_RE = /^([^«]+?)\s*«\s*(.+?)\s*»$/;
-  // Script du site qui ouvre la fenêtre du bouton PdB : les deux morceaux de son adresse
-  const WINDOW_RE = /"\.alert41"[^]*?updateAjax\(\s*'[^']*',\s*'([\d-]+)',\s*'(\d+)'/;
+  // Script du site qui ouvre la fenêtre d'un bouton (PdB, Dormir) : les deux morceaux de son adresse
+  const windowRe = (button) => new RegExp('"\\.' + button + '"[^]*?updateAjax\\(\\s*\'[^\']*\',\\s*\'([\\d-]+)\',\\s*\'(\\d+)\'');
+  const BUILDING_WINDOW = windowRe('alert41');
+  const SLEEP_WINDOW = windowRe('alert11');
+  // Heures de CT que la nourriture peut donner entre deux sommeils : 5, ou 6 pour le type Gourmand (règles du site)
+  const FOOD_MAX = 5;
+  const FOOD_MAX_GOURMAND = 6;
   const CUT_RE = /\s*\(?(\.{3}|…)\)?$/;
   // Commerce d'un bâtiment, reconnu à l'icône de son titre : contenu, et lignes pas encore mises en forme
   const SHOPS = '.panel > .panel-heading:has(.fa-hand-holding-usd) + .panel-body';
   const SHOP_ROWS = ':scope > .list-group-item:not(.krr-rayon, .krr-article)';
   // « Légume (102/200) » : le stock, à la fin du nom
   const STOCK_RE = /\s*\((\d+)\s*\/\s*(\d+)\)\s*$/;
-  // Titre que le site affiche sur la page Employés, à la place du nom du personnage
-  const WRONG_NAME = 'Employés';
+  // Titres que le site affiche sur les pages Employés et Personnage, à la place du nom du personnage
+  const WRONG_NAMES = ['Employés', 'Personnage'];
   // Page « Jouer » légère où le site affiche le vrai nom
   const NAME_PAGE = '/jouer/bat';
   // Boutons PV, PM et PP du personnage, dans la colonne de gauche du plateau, et PdB du bâtiment où il est
@@ -1388,7 +1393,7 @@
     const classes = top.querySelector('a.alert101')?.parentElement;
     const name = el('span', 'krr-carte-nom');
     name.textContent = nameNode.textContent.trim();
-    if (name.textContent === WRONG_NAME) fixName(name, avatar);
+    if (WRONG_NAMES.includes(name.textContent)) fixName(name, avatar);
     nameNode.replaceWith(name);
     if (job) completeJob(job);
     header.prepend(avatar);
@@ -1407,6 +1412,45 @@
     card.style.setProperty('--krr-carte-fond', getComputedStyle(panel).backgroundColor);
     card.classList.add('krr-carte');
     attempt(() => addPageButtons(card));
+    attempt(() => addFood(card));
+  }
+
+  // Barre de faim, sous PV, PM et PP : les heures de CT déjà gagnées en mangeant depuis le dernier sommeil.
+  // Le site ne donne que ce qu'il reste à gagner, dans la fenêtre du bouton Dormir : on la lit sans l'ouvrir.
+  // Si sa phrase n'est pas comprise, pas de barre.
+  async function addFood(card) {
+    const place = card.querySelector('.krr-carte-etat > :last-child');
+    const type = card.querySelector('a.alert102');
+    const gourmand = !!type && /^Gourmand(?!\p{L})/u.test(type.dataset.originalTitle || type.title);
+    const page = await readWindow(SLEEP_WINDOW);
+    const left = page && foodLeft(page);
+    if (left === null || !place.isConnected) return;
+    const max = Math.max((gourmand ? FOOD_MAX_GOURMAND : FOOD_MAX) * 60, left);
+    const eaten = max - left;
+    const hours = (minutes) => Math.floor(minutes / 60) + (minutes % 60 ? ':' + String(minutes % 60).padStart(2, '0') : '');
+    const box = el('div', 'btn krr-stat krr-faim');
+    box.title = left ? 'Vous pouvez encore gagner ' + hours(left) + ' h de CT en mangeant avant de dormir' : 'Vous ne pouvez plus gagner de CT en mangeant avant de dormir';
+    box.append(...statParts('Faim', hours(eaten), hours(max) + ' h', eaten / max));
+    place.append(box);
+  }
+
+  // « Limite : vous ne pouvez plus gagner du CT en mangeant avant de dormir. » -> 0. Sinon, la durée écrite, en minutes.
+  function foodLeft(page) {
+    const text = [...page.querySelectorAll('.alert')].map((n) => squish(n.textContent)).find((t) => /^Limite.*mang/i.test(t));
+    if (!text) return null;
+    if (/ne pouvez plus/i.test(text)) return 0;
+    const m = /(\d+)(?:\s*[:h]\s*(\d{2}))?/.exec(text);
+    return m ? Number(m[1]) * 60 + Number(m[2] || 0) : null;
+  }
+
+  // Contenu d'une fenêtre du site, demandé comme lui, sans l'ouvrir
+  async function readWindow(re) {
+    const m = [...document.scripts].map((s) => re.exec(s.textContent)).find(Boolean);
+    if (!m) return null;
+    try {
+      const response = await fetch('ajx/' + m[1] + '-' + Date.now() + '/' + m[2]);
+      return response.ok ? new DOMParser().parseFromString(await response.text(), 'text/html') : null;
+    } catch (_) { return null; } // réseau indisponible
   }
 
   // Le nom, écrit directement dans l'en-tête de la carte du site
@@ -1414,7 +1458,7 @@
     return [...header.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
   }
 
-  // Sur la page Employés, le site écrit « Employés » à la place du nom, qui n'est nulle part dans la page.
+  // Sur les pages Employés et Personnage, le site écrit leur titre à la place du nom, qui n'est nulle part dans la page.
   // On le lit donc à chaque fois sur une autre page « Jouer » : il est juste quel que soit le personnage.
   // En attendant la réponse, on affiche le dernier nom lu avec ce même avatar.
   async function fixName(label, avatar) {
@@ -1432,7 +1476,7 @@
       const header = link && link.closest('.list-group').querySelector(':scope > .list-group-item.active');
       const node = header && cardNameNode(header);
       const name = node ? node.textContent.trim() : '';
-      if (!name || name === WRONG_NAME) return;
+      if (!name || WRONG_NAMES.includes(name)) return;
       label.textContent = name;
       localStorage.setItem(NAME_KEY, JSON.stringify({ nom: name, avatar: src }));
     } catch (_) {} // réseau ou stockage indisponible : on garde ce qui est affiché
@@ -1538,11 +1582,8 @@
       if (saved.batiment === key && saved.nom) show(saved.nom);
     } catch (_) {} // stockage bloqué : tant pis
     try {
-      const m = [...document.scripts].map((s) => WINDOW_RE.exec(s.textContent)).find(Boolean);
-      if (!m) return;
-      const response = await fetch('ajx/' + m[1] + '-' + Date.now() + '/' + m[2]);
-      if (!response.ok) return;
-      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const page = await readWindow(BUILDING_WINDOW);
+      if (!page) return;
       const full = BUILDING_RE.exec(squish(page.querySelector('h3')?.textContent || ''));
       if (!full || !full[2].startsWith(start)) return;
       show(full[2]);
@@ -1656,8 +1697,16 @@
 
     const original = el('span', 'krr-stat-origine');
     original.append(...btn.childNodes);
+    btn.append(original, ...statParts(m[1], value, max, ratio));
+    btn.classList.add('krr-stat');
+    column.classList.add('krr-stat-colonne');
+    barColumn.classList.add('krr-stat-barre');
+  }
+
+  // Le nom, « valeur / maximum » et le trait
+  function statParts(label, value, max, ratio) {
     const name = el('span', 'krr-stat-nom');
-    name.textContent = m[1];
+    name.textContent = label;
     const count = el('span', 'krr-stat-compte');
     const current = el('b', '');
     current.textContent = value;
@@ -1667,10 +1716,7 @@
     const fill = el('span', 'progress-bar progress-bar-' + statLevel(ratio));
     fill.style.width = Math.round(ratio * 100) + '%';
     line.append(fill);
-    btn.append(original, name, count, line);
-    btn.classList.add('krr-stat');
-    column.classList.add('krr-stat-colonne');
-    barColumn.classList.add('krr-stat-barre');
+    return [name, count, line];
   }
 
   // Vert au-dessus de 60 %, orange au-dessus de 30 %, rouge en dessous
@@ -2260,6 +2306,7 @@
       background: none; border: 0; box-shadow: none; text-shadow: none;
     }
     .krr-stat.btn:hover, .krr-stat.btn:focus { background: rgba(127, 127, 127, .15); }
+    .krr-stat.krr-faim, .krr-stat.krr-faim:hover { background: none; cursor: help; }
     .krr-stat-compte > b { font-size: 14px; }
     .krr-stat-trait.progress { flex: 0 0 100%; height: 5px; margin: 1px 0 0; }
     .krr-stat-trait > .progress-bar { display: block; height: 100%; }

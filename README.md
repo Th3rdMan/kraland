@@ -1,6 +1,6 @@
 # 🛋️ Kraland Confort
 
-![Version](https://img.shields.io/badge/Version-1.19.2-blue)
+![Version](https://img.shields.io/badge/Version-1.20.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -94,6 +94,9 @@
 - 📊 **PV, PM et PP avec leur maximum** (hors rapport)  
   Sur le plateau, les trois stats de ton personnage affichent leur valeur et leur maximum (« PM 16 / 25 ») au-dessus d’un trait : vert au-dessus de 60 %, orange au-dessus de 30 %, rouge en dessous. Les points du bâtiment où tu es (PdB) ont la même présentation. Un clic dessus fait la même chose qu’avant.
 
+- 🍗 **Barre de faim** (hors rapport)  
+  Sous les PV, PM et PP de ton personnage, « Faim 3 / 5 h » montre les heures de CT déjà gagnées en mangeant depuis ton dernier sommeil. Le maximum est de 5 heures, ou 6 pour le type Gourmand. Au survol : ce que tu peux encore gagner avant de dormir.
+
 - ❤️ **Barre de vie sans trait blanc** (hors rapport)  
   L’image de la barre de vie, sous le drapeau, commence par deux lignes blanches qui ressortent sur le thème sombre : elles sont masquées. La jauge ne change pas.
 
@@ -103,7 +106,7 @@
 
 Kraland Confort ne touche qu’à l’affichage (le rapport, le menu « Jouer », la page Matériel, le cadre du bâtiment, les commerces, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar et le fond de carte des joueurs, le trait blanc de la barre de vie, et la carte de ton personnage). Il reste volontairement simple et passif :
 
-- pas de requête réseau, sauf les images de drapeaux, prises sur le serveur d’images du site, la page Bâtiments, lue une fois à chaque ouverture de la page Employés pour y trouver ton nom, la fenêtre du bâtiment où tu es, lue sans l’ouvrir quand son nom est coupé, et l’export quand tu le demandes : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
+- pas de requête réseau, sauf les images de drapeaux, prises sur le serveur d’images du site, la page Bâtiments, lue une fois à chaque ouverture des pages Employés et Personnage pour y trouver ton nom, la fenêtre « Dormir », lue sans l’ouvrir à chaque page « Jouer » pour la barre de faim, la fenêtre du bâtiment où tu es, lue sans l’ouvrir quand son nom est coupé, et l’export quand tu le demandes : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
 - pas d’action en jeu ;
 - pas de texte supprimé : tout est replié ou masqué, rien n’est effacé ;
 - pas de données envoyées ailleurs : les réglages, et le nom et l’avatar de ton personnage, restent dans le `localStorage` du navigateur.

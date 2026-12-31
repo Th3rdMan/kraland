@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.16.0
+// @version      1.16.1
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage et page Matériel redessinées, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -2109,12 +2109,14 @@
   const ITEMS_CSS = `
     .krr-materiel {
       background: var(--krr-materiel-fond); border: 1px solid rgba(0, 0, 0, .4); border-radius: 6px; overflow: hidden;
+      margin-bottom: 20px;
     }
     .krr-materiel > .panel { margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
     .krr-materiel > .panel + .panel { border-top: 1px solid rgba(127, 127, 127, .25); }
-    .krr-materiel > .panel > .panel-heading { padding: 9px 14px 4px; border: 0; background: none; }
+    /* Titre aéré dessus comme dessous quand la catégorie est repliée ; ouverte, ses objets remontent un peu */
+    .krr-materiel > .panel > .panel-heading { padding: 10px 14px; border: 0; background: none; }
     .krr-materiel > .panel > .panel-heading > .panel-title { font-size: 12px; line-height: 16px; opacity: .75; }
-    .krr-materiel > .panel > .panel-body { margin: 0; padding: 0 6px 6px; border: 0; background: none; box-shadow: none; }
+    .krr-materiel > .panel > .panel-body { margin: -6px 0 0; padding: 0 6px 6px; border: 0; background: none; box-shadow: none; }
     /* Une ligne : image, nom (et note dessous), charge et étoile */
     .krr-materiel .krr-ligne.ds_game {
       display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; align-content: center;

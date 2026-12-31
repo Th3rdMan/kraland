@@ -99,7 +99,7 @@ const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</t
 const itemLink = ([name, star, note]) => `<a class="list-group-item ds_game alert9" href="#" title="Objet"><span class="mention pull-right">charge 1${star === null ? '' : ` <img src="/2/star${star}.gif" alt="r">`}</span>`
   + ` <img src="/2/mat/10/1000.gif" width="32" height="32" class="pull-left" alt="" style="margin-right:3px;"> <h4 class="list-group-item-heading nomargin">${name}</h4> <p class="list-group-item-text">${note || '&nbsp;'}</p></a>`;
 const itemPanel = (title, items) => `<div class="panel panel-default"><div class="panel-heading"><h3 class="panel-title">${title}</h3></div><div class="panel-body">${items.map(itemLink).join('')}</div></div>`;
-const ITEMS_PAGE = PAGE.replace(/<body>[^]*/, '<body><style>* { box-sizing: border-box; } .panel { margin-bottom: 20px; background: #2e3338; } .panel-body { padding: 15px; } .pull-right { float: right !important; } .list-group-item { display: block; padding: 10px 15px; }</style>'
+const ITEMS_PAGE = PAGE.replace(/<body>[^]*/, '<body><style>h3 { margin: 0; } * { box-sizing: border-box; } .panel { margin-bottom: 20px; background: #2e3338; } .panel-body { padding: 15px; } .pull-right { float: right !important; } .list-group-item { display: block; padding: 10px 15px; }</style>'
   + '<div id="col-right" style="width:405px"><div class="dashboard">'
   + itemPanel('Outils', [['Truelle', null], ['Vêtement « Habit de Gaspard »', 0]])
   + itemPanel('Divers', [['Tableau « Zoé Martel, ou l\'effet du matin »', 1, 'Artiste : Gaspard Tournesol · Qualité 100%'], ['Clef Villa', null, 'Port Brume [4,6]']])
@@ -220,6 +220,15 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.deepEqual(out, [row(gray, 0), row('rgb(242, 201, 76)', 0), { ...row('rgb(229, 83, 75)', 1), hauteur: out[2].hauteur }, row(gray, 1)]);
     assert.equal(await p2.$eval('#col-right h4 >> nth=1', (h) => h.textContent), 'Vêtement «\u00a0Habit de Gaspard\u00a0»');
     assert.equal(await p2.$eval('.dashboard', (d) => getComputedStyle(d).backgroundColor), 'rgb(46, 51, 56)');
+    // Catégorie repliée : autant d'air sous son titre qu'au-dessus
+    const air = await p2.$eval('.dashboard > .panel:last-child', (panel) => {
+      const body = panel.querySelector('.panel-body');
+      body.style.display = 'none';
+      const [p, t] = [panel, panel.querySelector('.panel-title')].map((n) => n.getBoundingClientRect());
+      body.style.display = '';
+      return [t.top - p.top, p.bottom - t.bottom].map(Math.round);
+    });
+    assert.ok(air[1] >= 10 && Math.abs(air[0] - air[1]) <= 1, `air : ${air}`);
     // Catégorie rechargée ou ajoutée après coup
     await p2.evaluate((html) => document.querySelector('.dashboard').insertAdjacentHTML('beforeend', html), itemPanel('Livres', [['Manuel', null]]));
     await p2.waitForFunction(() => document.querySelectorAll('.krr-ligne').length === 5);

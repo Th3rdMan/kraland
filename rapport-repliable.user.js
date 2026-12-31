@@ -2320,13 +2320,16 @@
     /* Caractéristiques : une seule bande */
     .krr-carte .krr-carte-caracs { display: grid; grid-template-columns: repeat(6, 1fr); padding: 10px 8px; }
     .krr-carte-caracs > .btn {
-      float: none; padding: 0; border: 0; border-radius: 0; box-shadow: none; text-shadow: none; line-height: 1.35;
+      float: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-shadow: none;
+      color: inherit; line-height: 1.35;
     }
-    /* Seules les valeurs normales perdent leur couleur : le site met en vert une caractéristique boostée, en rouge un malus */
-    .krr-carte-caracs > .btn-default { background: none; }
-    .krr-carte-caracs > .btn-default:not(.green, .red) { color: inherit; }
+    /* Caractéristique boostée ou en malus : le vert ou le rouge du site passe sur le chiffre seul */
+    .krr-carte-caracs > :is(.btn-success, .green) > strong { color: #2e8b2e; }
+    .krr-carte-caracs > :is(.btn-danger, .red) > strong { color: #c9302c; }
+    .krr-sombre .krr-carte-caracs > :is(.btn-success, .green) > strong { color: #6fcf6f; }
+    .krr-sombre .krr-carte-caracs > :is(.btn-danger, .red) > strong { color: #f07b76; }
     .krr-carte-caracs > .btn ~ .btn { border-left: 1px solid rgba(127, 127, 127, .25); }
-    .krr-carte-caracs > .btn-default:hover { background: rgba(127, 127, 127, .15); }
+    .krr-carte-caracs > .btn:hover { background: rgba(127, 127, 127, .15); }
     .krr-carte-caracs strong { font-size: 16px; }
     .krr-carte .panel-default { background: none; box-shadow: none; }
     .krr-carte .panel-default > .panel-heading { padding: 9px 14px; border: 0; background: none; }

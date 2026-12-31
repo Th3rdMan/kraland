@@ -396,7 +396,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     }
   });
 
-  await test('carte : une caractéristique boostée ou en malus garde la couleur du site', async () => {
+  await test('carte : chiffre vert pour une caractéristique boostée, rouge pour un malus, sans cadre', async () => {
     const p2 = await browser.newPage();
     await p2.goto(url.replace('/groupes', '/jouer/perso'));
     // Le thème du site, réduit à ce qui compte ici
@@ -410,11 +410,12 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     const out = await p2.evaluate(() => [121, 122, 123, 124].map((n) => {
       const a = document.querySelector('.krr-carte-caracs > a.alert' + n);
       const style = getComputedStyle(a);
-      return [style.backgroundColor, style.color === getComputedStyle(a.parentElement).color ? 'normal' : style.color];
+      const normal = getComputedStyle(a.parentElement).color;
+      return [style.backgroundColor, ...[a, a.querySelector('strong')].map((n) => getComputedStyle(n).color).map((c) => (c === normal ? 'normal' : c))];
     }));
     await p2.close();
     const none = 'rgba(0, 0, 0, 0)';
-    assert.deepEqual(out, [['rgb(0, 128, 0)', 'rgb(255, 255, 255)'], ['rgb(200, 0, 0)', 'rgb(255, 255, 255)'], [none, 'rgb(0, 128, 0)'], [none, 'normal']]);
+    assert.deepEqual(out, [[none, 'normal', 'rgb(46, 139, 46)'], [none, 'normal', 'rgb(201, 48, 44)'], [none, 'normal', 'rgb(46, 139, 46)'], [none, 'normal', 'normal']]);
   });
 
   await test('menu « Jouer » : boutons de la largeur de la carte, et noms dans leur bouton, carte large ou étroite', async () => {

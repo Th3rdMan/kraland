@@ -3,8 +3,8 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.16.1
-// @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage et page Matériel redessinées, PV, PM et PP avec leur maximum. Rien n'est supprimé.
+// @version      1.17.0
+// @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage et page Matériel redessinées, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
 // @match        http://kraland.org/*
@@ -57,6 +57,14 @@
 
   // Avatar du personnage, dans la colonne de gauche des pages « Jouer »
   const CARD_AVATAR = '#col-left > .list-group a.alert100';
+  // Menu « Jouer » du site, et l'icône et la couleur de chaque page (fin de l'adresse : jouer/materiel)
+  const PLAY_MENU = '.navbar li.dropdown > .dropdown-menu a[href$="jouer/plateau"]';
+  const PAGE_ICONS = {
+    materiel: ['suitcase', '#e0a030'],
+    perso: ['user', '#5bc0de'],
+    bat: ['home', '#62c462'],
+    pnj: ['users', '#ee5f5b'],
+  };
   // Page Matériel, et ses objets pas encore mis en forme
   const ITEMS_PAGE = /^\/jouer\/materiel(\/|$)/;
   const ITEMS = '#col-right .dashboard > .panel a.ds_game:not(.krr-ligne)';
@@ -1237,7 +1245,7 @@
 
   // Retouche les pages du jeu (cartes des groupes, carte de personnage, PV, PM et PP, matériel), y compris quand elles se rechargent
   function startBoard() {
-    addStyle(GROUP_CSS + STAT_CSS + CARD_CSS + ITEMS_CSS);
+    addStyle(GROUP_CSS + STAT_CSS + CARD_CSS + PAGES_CSS + ITEMS_CSS);
     attempt(() => scanCards(document));
     attempt(() => scanStats(document));
     attempt(scanItems);
@@ -1369,6 +1377,37 @@
     // Le centre de l'horloge doit être opaque : il prend la couleur du panneau, donc du thème
     card.style.setProperty('--krr-carte-fond', getComputedStyle(panel).backgroundColor);
     card.classList.add('krr-carte');
+    attempt(() => addPageButtons(card));
+  }
+
+  // Menu « Jouer » : ses pages passent en boutons sous la carte, et « Jouer » mène droit au Plateau.
+  // Appelé seulement quand la carte est dessinée : sur les autres pages (forum, règles…), le menu du site reste.
+  function addPageButtons(card) {
+    const column = card.parentElement;
+    const board = document.querySelector(PLAY_MENU);
+    if (!board || column.querySelector(':scope > .krr-pages')) return;
+    const menu = board.closest('.dropdown-menu');
+    const play = menu.parentElement.querySelector(':scope > a');
+    // Pas de balise <nav> : le site les place toutes en bas de leur bloc
+    const nav = el('div', 'krr-pages');
+    nav.setAttribute('role', 'navigation');
+    nav.setAttribute('aria-label', 'Pages « Jouer »');
+    nav.style.setProperty('--krr-pages-fond', card.style.getPropertyValue('--krr-carte-fond'));
+    menu.querySelectorAll('a[href]').forEach((link) => {
+      if (link === board) return;
+      const [icon, color] = PAGE_ICONS[link.pathname.split('/').pop()] || ['link', '#999'];
+      const btn = el('a', 'krr-page');
+      btn.href = link.href;
+      btn.style.setProperty('--krr-page-couleur', color);
+      if (link.pathname === location.pathname) btn.setAttribute('aria-current', 'page');
+      btn.append(el('i', 'fa fa-' + icon), link.textContent.trim());
+      nav.append(btn);
+    });
+    card.after(nav);
+    play.href = board.href;
+    play.removeAttribute('data-toggle');
+    play.removeAttribute('aria-expanded');
+    play.parentElement.classList.add('krr-jouer');
   }
 
   // « Ministre Informat... » -> le nom entier, que le site donne dans l'infobulle
@@ -2104,6 +2143,28 @@
     .krr-carte-actions > :not(.btn) { grid-column: 1 / -1; }
     .krr-carte-actions > .btn { padding: 6px 1px 5px; font-size: 11px; line-height: 1.3; white-space: normal; }
     .krr-carte-actions > .btn > i { display: block; margin-bottom: 3px; font-size: 16px; }
+  `;
+
+  // Boutons des pages « Jouer », sous la carte
+  const PAGES_CSS = `
+    .krr-jouer > .dropdown-menu, .krr-jouer > a > .caret { display: none !important; }
+    /* Toujours la largeur de la carte. Un nom long (« Personnage ») élargit un peu son bouton au lieu d'en sortir. */
+    .krr-pages {
+      container-type: inline-size; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min-content, 1fr);
+      gap: 4px; margin: -10px 0 20px;
+    }
+    .krr-page {
+      padding: 9px 4px 7px; border: 1px solid rgba(0, 0, 0, .4); border-bottom: 3px solid var(--krr-page-couleur); border-radius: 6px;
+      background: linear-gradient(rgba(255, 255, 255, .13), rgba(255, 255, 255, 0)) var(--krr-pages-fond);
+      color: inherit; font-size: 11px; line-height: 1.3; text-align: center;
+    }
+    /* Carte étroite (220 px dans une fenêtre moyenne) */
+    @container (max-width: 260px) { .krr-page { padding-left: 1px; padding-right: 1px; font-size: 10px; } }
+    .krr-page > i { display: block; margin-bottom: 5px; font-size: 19px; color: var(--krr-page-couleur); }
+    .krr-page:hover, .krr-page:focus { color: inherit; text-decoration: none; filter: brightness(1.2); }
+    .krr-page[aria-current] {
+      background: linear-gradient(color-mix(in srgb, var(--krr-page-couleur) 45%, transparent), transparent) var(--krr-pages-fond);
+    }
   `;
 
   const ITEMS_CSS = `

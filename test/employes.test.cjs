@@ -676,15 +676,15 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     const script = '<scr' + 'ipt>window.essai = [".alert11", function () { updateAjax( \'ajax-order\', \'2-1-100101-1\', \'456\' ); }];</scr' + 'ipt>';
     const context = await browser.newContext();
     const p2 = await context.newPage();
-    const limit = (text) => '<p>CT : 12:00 + 0:00 (Confort)</p><div class="alert"><strong>Limite</strong> : ' + text + '</div><div class="alert">Vous pouvez dormir et récupérer 12h de CT.</div>';
-    const full = 'vous ne pouvez plus gagner du CT en mangeant avant de dormir.';
+    const limit = (text) => '<p>CT : 12:00 + 0:00 (Confort)</p><div class="alert">' + text + '</div><div class="alert">Vous pouvez dormir et récupérer 12h de CT.</div>';
+    const full = '<strong>Limite</strong> : vous ne pouvez plus gagner du CT en mangeant avant de dormir.';
     for (const [text, type, expected] of [
       [full, 'Aucun', ['Faim : 5 / 5 h.', '100%']],
       [full, 'Gourmand 2', ['Faim : 6 / 6 h.', '100%']],
-      ['vous pouvez encore gagner 3:30 de CT en mangeant avant de dormir.', 'Aucun', ['Faim : 1:30 / 5 h.', '30%']],
-      ['vous pouvez encore gagner 5h de CT en mangeant avant de dormir.', 'Aucun', ['Faim : 0 / 5 h.', '0%']],
+      ['<strong>Attention !</strong> vous pouvez encore gagner 03:30 en mangeant avant de dormir.', 'Aucun', ['Faim : 1:30 / 5 h.', '30%']],
+      ['<strong>Attention !</strong> vous pouvez encore gagner 05:00 en mangeant avant de dormir.', 'Aucun', ['Faim : 0 / 5 h.', '0%']],
       // Plus que le maximum prévu : le maximum suit
-      ['vous pouvez encore gagner 6:00 de CT en mangeant avant de dormir.', 'Aucun', ['Faim : 0 / 6 h.', '0%']],
+      ['<strong>Attention !</strong> vous pouvez encore gagner 06:00 en mangeant avant de dormir.', 'Aucun', ['Faim : 0 / 6 h.', '0%']],
       ['bon appétit en mangeant.', 'Aucun', null],
       [null, 'Aucun', null],
     ]) {

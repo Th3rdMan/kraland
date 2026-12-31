@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.19.1
+// @version      1.19.2
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -1452,10 +1452,10 @@
     nav.setAttribute('role', 'navigation');
     nav.setAttribute('aria-label', 'Pages « Jouer »');
     nav.style.setProperty('--krr-pages-fond', card.style.getPropertyValue('--krr-carte-fond'));
-    // /jouer tout court affiche le Plateau
-    const here = /^\/jouer\/?$/.test(location.pathname) ? board.pathname : location.pathname;
+    // /jouer tout court affiche le Plateau. Une page peut aussi avoir une suite : /jouer/plateau/200002-8647-…
+    const here = (/^\/jouer\/?$/.test(location.pathname) ? board.pathname : location.pathname) + '/';
     menu.querySelectorAll('a[href]').forEach((link) => {
-      if (link.pathname === here) return;
+      if (here.startsWith(link.pathname + '/')) return;
       const [icon, color] = PAGE_ICONS[link.pathname.split('/').pop()] || ['link', '#999'];
       const btn = el('a', 'krr-page');
       btn.href = link.href;
@@ -2320,11 +2320,13 @@
     /* Caractéristiques : une seule bande */
     .krr-carte .krr-carte-caracs { display: grid; grid-template-columns: repeat(6, 1fr); padding: 10px 8px; }
     .krr-carte-caracs > .btn {
-      float: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-shadow: none;
-      color: inherit; line-height: 1.35;
+      float: none; padding: 0; border: 0; border-radius: 0; box-shadow: none; text-shadow: none; line-height: 1.35;
     }
+    /* Seules les valeurs normales perdent leur couleur : le site met en vert une caractéristique boostée, en rouge un malus */
+    .krr-carte-caracs > .btn-default { background: none; }
+    .krr-carte-caracs > .btn-default:not(.green, .red) { color: inherit; }
     .krr-carte-caracs > .btn ~ .btn { border-left: 1px solid rgba(127, 127, 127, .25); }
-    .krr-carte-caracs > .btn:hover { background: rgba(127, 127, 127, .15); }
+    .krr-carte-caracs > .btn-default:hover { background: rgba(127, 127, 127, .15); }
     .krr-carte-caracs strong { font-size: 16px; }
     .krr-carte .panel-default { background: none; box-shadow: none; }
     .krr-carte .panel-default > .panel-heading { padding: 9px 14px; border: 0; background: none; }

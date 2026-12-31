@@ -289,6 +289,32 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.close();
   });
 
+  await test('menu « Jouer » : boutons de la largeur de la carte, et noms dans leur bouton, carte large ou étroite', async () => {
+    const p2 = await browser.newPage();
+    await p2.goto(url.replace('/groupes', '/jouer/perso'));
+    await p2.addStyleTag({ content: '* { box-sizing: border-box; } body { font-family: Arial, sans-serif; }' });
+    await p2.addScriptTag({ path: SCRIPT });
+    for (const width of [220, 270, 350, 750]) {
+      const out = await p2.evaluate((w) => {
+        document.querySelector('#col-left').style.width = w + 'px';
+        const nav = document.querySelector('.krr-pages');
+        const buttons = [...nav.children];
+        return {
+          largeur: nav.offsetWidth,
+          dernier: Math.round(buttons.at(-1).getBoundingClientRect().right - nav.getBoundingClientRect().left),
+          debordent: buttons.filter((a) => {
+            const range = document.createRange();
+            range.selectNodeContents(a);
+            const [text, box] = [range, a].map((x) => x.getBoundingClientRect());
+            return text.left < box.left + 1 || text.right > box.right - 1;
+          }).map((a) => a.textContent),
+        };
+      }, width);
+      assert.deepEqual(out, { largeur: width, dernier: width, debordent: [] });
+    }
+    await p2.close();
+  });
+
   await test('menu « Jouer » : celui du site reste sur les pages sans carte de personnage', async () => {
     const p2 = await browser.newPage();
     await p2.goto(url.replace('/groupes', '/forum'));

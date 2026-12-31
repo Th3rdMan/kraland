@@ -2148,12 +2148,18 @@
   // Boutons des pages « Jouer », sous la carte
   const PAGES_CSS = `
     .krr-jouer > .dropdown-menu, .krr-jouer > a > .caret { display: none !important; }
-    .krr-pages { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: -10px 0 20px; }
+    /* Toujours la largeur de la carte. Un nom long (« Personnage ») élargit un peu son bouton au lieu d'en sortir. */
+    .krr-pages {
+      container-type: inline-size; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min-content, 1fr);
+      gap: 4px; margin: -10px 0 20px;
+    }
     .krr-page {
-      padding: 9px 1px 7px; border: 1px solid rgba(0, 0, 0, .4); border-bottom: 3px solid var(--krr-page-couleur); border-radius: 6px;
+      padding: 9px 4px 7px; border: 1px solid rgba(0, 0, 0, .4); border-bottom: 3px solid var(--krr-page-couleur); border-radius: 6px;
       background: linear-gradient(rgba(255, 255, 255, .13), rgba(255, 255, 255, 0)) var(--krr-pages-fond);
       color: inherit; font-size: 11px; line-height: 1.3; text-align: center;
     }
+    /* Carte étroite (220 px dans une fenêtre moyenne) */
+    @container (max-width: 260px) { .krr-page { padding-left: 1px; padding-right: 1px; font-size: 10px; } }
     .krr-page > i { display: block; margin-bottom: 5px; font-size: 19px; color: var(--krr-page-couleur); }
     .krr-page:hover, .krr-page:focus { color: inherit; text-decoration: none; filter: brightness(1.2); }
     .krr-page[aria-current] {

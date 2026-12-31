@@ -2388,9 +2388,9 @@
     /* Horloge, PV, PM et PP */
     .krr-carte .krr-carte-etat { display: flex; align-items: center; gap: 14px; padding: 10px 14px !important; }
     .krr-carte-etat > * { float: none; width: auto; padding: 0; }
-    /* Les barres sur 3/5 de la largeur, l'horloge centrée dans le reste */
+    /* Les barres sur un peu plus de la moitié de la largeur, l'horloge centrée dans le reste */
     .krr-carte-etat > :first-child { flex: none; margin: 0 auto; }
-    .krr-carte-etat > :last-child { flex: 0 1 60%; min-width: 0; }
+    .krr-carte-etat > :last-child { flex: 0 1 52%; min-width: 0; }
     .krr-carte-etat .row { margin: 0; }
     .krr-carte-etat .krr-stat-colonne { padding: 0; }
     .krr-carte .c100 { margin: 0; background-color: rgba(127, 127, 127, .3); }

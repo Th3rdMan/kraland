@@ -1,6 +1,6 @@
 # 🛋️ Kraland Confort
 
-![Version](https://img.shields.io/badge/Version-1.18.4-blue)
+![Version](https://img.shields.io/badge/Version-1.19.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -85,6 +85,9 @@
 - 🎒 **Page Matériel** (hors rapport)  
   Chaque colonne devient une seule carte, avec un objet par ligne : l’image dans un petit cadre, le nom, puis la charge. Le cadre d’un objet personnalisé prend la couleur de son étoile. L’inventaire tient ainsi sur bien moins de hauteur, sans rien masquer ; l’ordre des objets, les clics et le repli des catégories restent ceux du site.
 
+- 🏨 **Nom du bâtiment en entier** (hors rapport)  
+  Le cadre du bâtiment où tu es porte son type en titre (« Hôtel »), et dessous son nom seul, en entier même quand le site le coupe.
+
 - 🛒 **Commerces compacts** (hors rapport)  
   Dans un bâtiment, chaque article du commerce tient sur une ligne : image, nom, stock dans une étiquette (rouge à zéro) et prix côte à côte. Un clic sur le titre d’une catégorie (Nourriture, Repas…) la replie, et le choix est mémorisé. Les clics sur les articles et leurs infobulles restent ceux du site.
 
@@ -98,9 +101,9 @@
 
 ## 🎯 Objectif
 
-Kraland Confort ne touche qu’à l’affichage (le rapport, le menu « Jouer », la page Matériel, les commerces, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar et le fond de carte des joueurs, le trait blanc de la barre de vie, et la carte de ton personnage). Il reste volontairement simple et passif :
+Kraland Confort ne touche qu’à l’affichage (le rapport, le menu « Jouer », la page Matériel, le cadre du bâtiment, les commerces, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar et le fond de carte des joueurs, le trait blanc de la barre de vie, et la carte de ton personnage). Il reste volontairement simple et passif :
 
-- pas de requête réseau, sauf les images de drapeaux, prises sur le serveur d’images du site, la page Bâtiments, lue une fois à chaque ouverture de la page Employés pour y trouver ton nom, et l’export quand tu le demandes : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
+- pas de requête réseau, sauf les images de drapeaux, prises sur le serveur d’images du site, la page Bâtiments, lue une fois à chaque ouverture de la page Employés pour y trouver ton nom, la fenêtre du bâtiment où tu es, lue sans l’ouvrir quand son nom est coupé, et l’export quand tu le demandes : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
 - pas d’action en jeu ;
 - pas de texte supprimé : tout est replié ou masqué, rien n’est effacé ;
 - pas de données envoyées ailleurs : les réglages, et le nom et l’avatar de ton personnage, restent dans le `localStorage` du navigateur.

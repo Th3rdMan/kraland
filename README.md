@@ -1,6 +1,6 @@
 # 🛋️ Kraland Confort
 
-![Version](https://img.shields.io/badge/Version-1.18.0-blue)
+![Version](https://img.shields.io/badge/Version-1.18.1-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -73,7 +73,7 @@
   Dans les groupes, la carte d’un joueur reprend en fond, très estompé, le drapeau de son empire. Les cartes des PNJ ne changent pas.
 
 - 🎴 **Carte de personnage** (hors rapport)  
-  Sur les pages « Jouer », la carte de ton personnage est redessinée : le drapeau de ton empire, en entier, en bannière, puis l’avatar en entier (100 pixels de large), le nom, la fonction en entier, l’argent et les icônes de classes ; les caractéristiques en une bande ; les actions en boutons de même taille. Ce sont toujours les boutons du site, avec leurs clics et leurs infobulles. Sur la page Employés, où le site affiche « Employés » à la place de ton nom, le script remet ton nom, retenu depuis une autre page « Jouer ».
+  Sur les pages « Jouer », la carte de ton personnage est redessinée : le drapeau de ton empire, en entier, en bannière, puis l’avatar en entier (100 pixels de large), le nom, la fonction en entier, l’argent et les icônes de classes ; les caractéristiques en une bande ; les actions en boutons de même taille. Ce sont toujours les boutons du site, avec leurs clics et leurs infobulles. Sur la page Employés, où le site affiche « Employés » à la place de ton nom, le script remet le nom du personnage en cours, quel qu’il soit, en le lisant sur la page Bâtiments.
 
 - 🧭 **Menu « Jouer » en boutons** (hors rapport)  
   Sur les pages « Jouer », les pages Matériel, Personnage, Bâtiments et Employés passent en boutons sous la carte de ton personnage, celle en cours étant mise en valeur, et un clic sur « Jouer » mène droit au Plateau. Ailleurs (forum, règles…), le menu du site ne change pas.
@@ -96,7 +96,7 @@
 
 Kraland Confort ne touche qu’à l’affichage (le rapport, le menu « Jouer », la page Matériel, les commerces, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar et le fond de carte des joueurs, le trait blanc de la barre de vie, et la carte de ton personnage). Il reste volontairement simple et passif :
 
-- pas de requête réseau, sauf les images de drapeaux, prises sur le serveur d’images du site, et l’export quand tu le demandes : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
+- pas de requête réseau, sauf les images de drapeaux, prises sur le serveur d’images du site, la page Bâtiments, lue une fois à chaque ouverture de la page Employés pour y trouver ton nom, et l’export quand tu le demandes : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
 - pas d’action en jeu ;
 - pas de texte supprimé : tout est replié ou masqué, rien n’est effacé ;
 - pas de données envoyées ailleurs : les réglages, et le nom et l’avatar de ton personnage, restent dans le `localStorage` du navigateur.

@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.18.0
+// @version      1.18.1
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -77,6 +77,8 @@
   const STOCK_RE = /\s*\((\d+)\s*\/\s*(\d+)\)\s*$/;
   // Titre que le site affiche sur la page Employés, à la place du nom du personnage
   const WRONG_NAME = 'Employés';
+  // Page « Jouer » légère où le site affiche le vrai nom
+  const NAME_PAGE = '/jouer/bat';
   // Boutons PV, PM et PP du personnage, dans la colonne de gauche du plateau
   const STATS = 'a.btn.alert141, a.btn.alert142, a.btn.alert143';
 
@@ -1362,7 +1364,7 @@
     const top = [...panel.children].find((block) => block.contains(avatar));
     const force = panel.querySelector('a.alert121');
     const clock = panel.querySelector('.c100');
-    const nameNode = [...header.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+    const nameNode = cardNameNode(header);
     if (!top || !force || !clock || !nameNode) return;
 
     const job = top.querySelector('a.alert106');
@@ -1370,7 +1372,8 @@
     const star = top.querySelector('a.alert107');
     const classes = top.querySelector('a.alert101')?.parentElement;
     const name = el('span', 'krr-carte-nom');
-    name.textContent = cardName(nameNode.textContent.trim(), avatar);
+    name.textContent = nameNode.textContent.trim();
+    if (name.textContent === WRONG_NAME) fixName(name, avatar);
     nameNode.replaceWith(name);
     if (job) completeJob(job);
     header.prepend(avatar);
@@ -1391,21 +1394,33 @@
     attempt(() => addPageButtons(card));
   }
 
-  // Sur la page Employés, le site écrit « Employés » à la place du nom. On remet celui lu sur une autre
-  // page, s'il va avec le même avatar : après un changement de personnage, mieux vaut pas de nom qu'un faux.
-  function cardName(shown, avatar) {
+  // Le nom, écrit directement dans l'en-tête de la carte du site
+  function cardNameNode(header) {
+    return [...header.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+  }
+
+  // Sur la page Employés, le site écrit « Employés » à la place du nom, qui n'est nulle part dans la page.
+  // On le lit donc à chaque fois sur une autre page « Jouer » : il est juste quel que soit le personnage.
+  // En attendant la réponse, on affiche le dernier nom lu avec ce même avatar.
+  async function fixName(label, avatar) {
     const image = avatar.querySelector('img');
     const src = image ? image.src : '';
     try {
-      if (shown !== WRONG_NAME) {
-        localStorage.setItem(NAME_KEY, JSON.stringify({ nom: shown, avatar: src }));
-        return shown;
-      }
       const saved = JSON.parse(localStorage.getItem(NAME_KEY) || '{}');
-      return src && saved.avatar === src && saved.nom ? saved.nom : shown;
-    } catch (_) {
-      return shown; // stockage bloqué : tant pis
-    }
+      if (src && saved.avatar === src && saved.nom) label.textContent = saved.nom;
+    } catch (_) {} // stockage bloqué : tant pis
+    try {
+      const response = await fetch(NAME_PAGE);
+      if (!response.ok) return;
+      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const link = page.querySelector(CARD_AVATAR);
+      const header = link && link.closest('.list-group').querySelector(':scope > .list-group-item.active');
+      const node = header && cardNameNode(header);
+      const name = node ? node.textContent.trim() : '';
+      if (!name || name === WRONG_NAME) return;
+      label.textContent = name;
+      localStorage.setItem(NAME_KEY, JSON.stringify({ nom: name, avatar: src }));
+    } catch (_) {} // réseau ou stockage indisponible : on garde ce qui est affiché
   }
 
   // Menu « Jouer » : ses pages passent en boutons sous la carte, et « Jouer » mène droit au Plateau.

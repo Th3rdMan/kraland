@@ -108,7 +108,7 @@ const ITEMS_PAGE = PAGE.replace(/<body>[^]*/, '<body><style>h3 { margin: 0; } * 
 // Menu « Jouer » du site, puis une page avec ou sans carte de personnage
 const MENU = '<div class="navbar"><ul><li class="dropdown active"><a href="/jouer" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false">Jouer <span class="caret"></span></a><ul class="dropdown-menu">'
   + [['plateau', 'Plateau'], ['materiel', 'Matériel'], ['perso', 'Personnage'], ['bat', 'Bâtiments'], ['pnj', 'Employés']].map(([p, n]) => `<li><a href="/jouer/${p}">${n}</a></li>`).join('') + '</ul></li></ul></div>';
-const menuPage = (body) => `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>${MENU}${body}</body></html>`;
+const menuPage = (body) => `<!DOCTYPE html><html><head><meta charset="utf-8"><style>nav { position: absolute; bottom: 0; width: 100%; } #col-left { position: relative; width: 270px; } .list-group { margin-bottom: 20px; }</style></head><body>${MENU}${body}</body></html>`;
 
 const GIF = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64');
 
@@ -262,7 +262,10 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       jouer: play.getAttribute('data-toggle') || new URL(play.href).pathname,
       menu: getComputedStyle(document.querySelector('.dropdown-menu')).display !== 'none',
       boutons: [...document.querySelectorAll('.krr-pages > a')].map((a) => [a.textContent, a.pathname, a.getAttribute('aria-current')]),
-      sousLaCarte: !!document.querySelector('.krr-carte + .krr-pages'),
+      sousLaCarte: [...document.querySelectorAll('.krr-carte + .krr-pages')].some((n) => {
+        const [card, box] = [n.previousElementSibling, n].map((e) => e.getBoundingClientRect());
+        return box.top >= card.bottom && box.width === card.width;
+      }),
     };
   });
   const pageButtons = {

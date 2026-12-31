@@ -1388,7 +1388,10 @@
     if (!board || column.querySelector(':scope > .krr-pages')) return;
     const menu = board.closest('.dropdown-menu');
     const play = menu.parentElement.querySelector(':scope > a');
-    const nav = el('nav', 'krr-pages');
+    // Pas de balise <nav> : le site les place toutes en bas de leur bloc
+    const nav = el('div', 'krr-pages');
+    nav.setAttribute('role', 'navigation');
+    nav.setAttribute('aria-label', 'Pages « Jouer »');
     nav.style.setProperty('--krr-pages-fond', card.style.getPropertyValue('--krr-carte-fond'));
     menu.querySelectorAll('a[href]').forEach((link) => {
       if (link === board) return;

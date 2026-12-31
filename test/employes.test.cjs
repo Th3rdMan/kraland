@@ -95,6 +95,16 @@ const PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Groupes</t
   + '<table id="types">' + TYPES.map(typeRow).join('') + '</table>'
   + '<div id="vie" style="position:absolute; top:0; right:0; background:#ff00ff"><img style="display:block" src="/2/pdv1.png" width="20" height="8" alt=""></div></body></html>';
 
+// Page Matériel, structure relevée sur le site : [nom, étoile, note sous le nom]
+const itemLink = ([name, star, note]) => `<a class="list-group-item ds_game alert9" href="#" title="Objet"><span class="mention pull-right">charge 1${star === null ? '' : ` <img src="/2/star${star}.gif" alt="r">`}</span>`
+  + ` <img src="/2/mat/10/1000.gif" width="32" height="32" class="pull-left" alt="" style="margin-right:3px;"> <h4 class="list-group-item-heading nomargin">${name}</h4> <p class="list-group-item-text">${note || '&nbsp;'}</p></a>`;
+const itemPanel = (title, items) => `<div class="panel panel-default"><div class="panel-heading"><h3 class="panel-title">${title}</h3></div><div class="panel-body">${items.map(itemLink).join('')}</div></div>`;
+const ITEMS_PAGE = PAGE.replace(/<body>[^]*/, '<body><style>* { box-sizing: border-box; } .panel { margin-bottom: 20px; background: #2e3338; } .panel-body { padding: 15px; } .pull-right { float: right !important; } .list-group-item { display: block; padding: 10px 15px; }</style>'
+  + '<div id="col-right" style="width:405px"><div class="dashboard">'
+  + itemPanel('Outils', [['Truelle', null], ['Vêtement « Habit de Gaspard »', 0]])
+  + itemPanel('Divers', [['Tableau « Zoé Martel, ou l\'effet du matin »', 1, 'Artiste : Gaspard Tournesol · Qualité 100%'], ['Clef Villa', null, 'Port Brume [4,6]']])
+  + '</div></div></body></html>');
+
 const GIF = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64');
 
 const results = [];
@@ -130,6 +140,11 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       // Même découpe que l'image du site : 2 lignes blanches, puis la jauge
       res.writeHead(200, { 'Content-Type': 'image/svg+xml' });
       res.end('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="8"><path fill="#fff" d="M0 0h20v2H0z"/><path fill="#333" d="M0 2h20v6H0z"/></svg>');
+      return;
+    }
+    if (req.url === '/jouer/materiel' || req.url === '/jouer/autre') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(ITEMS_PAGE);
       return;
     }
     if (req.url !== '/groupes') {
@@ -182,6 +197,44 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       return [m.innerText.trim(), !!label.querySelector('.fa-star'), css.backgroundColor, css.borderTopColor, css.color, getComputedStyle(m.querySelector('img')).display];
     }));
     assert.deepEqual(out, ['rgb(242, 201, 76)', 'rgb(229, 83, 75)'].map((c) => ['charge 1', true, 'rgba(0, 0, 0, 0)', c, c, 'none']));
+  });
+
+  await test('page Matériel : lignes alignées, note de l\'œuvre sur une ligne, cadre de la couleur de l\'étoile', async () => {
+    const p2 = await browser.newPage();
+    await p2.goto(url.replace('/groupes', '/jouer/materiel'));
+    await p2.addScriptTag({ path: SCRIPT });
+    const read = () => p2.$$eval('#col-right a.ds_game', (list) => list.map((a) => {
+      const box = (sel) => a.querySelector(sel).getBoundingClientRect();
+      const img = getComputedStyle(a.querySelector('img.pull-left')).borderTopColor;
+      const note = a.querySelector('p');
+      return {
+        hauteur: a.offsetHeight, cadre: img, note: note.offsetHeight ? Math.round(note.offsetHeight / 15.6) : 0,
+        ordre: box('img.pull-left').right < box('h4').left && box('h4').right <= box('.mention').left,
+        dedans: box('.mention').right <= a.getBoundingClientRect().right,
+      };
+    }));
+    const gray = 'rgba(127, 127, 127, 0.25)';
+    const row = (cadre, note) => ({ hauteur: 48, cadre, note, ordre: true, dedans: true });
+    const out = await read();
+    assert.ok(out[2].hauteur < 70, `tableau : ${out[2].hauteur}`);
+    assert.deepEqual(out, [row(gray, 0), row('rgb(242, 201, 76)', 0), { ...row('rgb(229, 83, 75)', 1), hauteur: out[2].hauteur }, row(gray, 1)]);
+    assert.equal(await p2.$eval('#col-right h4 >> nth=1', (h) => h.textContent), 'Vêtement «\u00a0Habit de Gaspard\u00a0»');
+    assert.equal(await p2.$eval('.dashboard', (d) => getComputedStyle(d).backgroundColor), 'rgb(46, 51, 56)');
+    // Catégorie rechargée ou ajoutée après coup
+    await p2.evaluate((html) => document.querySelector('.dashboard').insertAdjacentHTML('beforeend', html), itemPanel('Livres', [['Manuel', null]]));
+    await p2.waitForFunction(() => document.querySelectorAll('.krr-ligne').length === 5);
+    assert.deepEqual((await read())[4], row(gray, 0));
+    await p2.close();
+  });
+
+  await test('mise en page du matériel : seulement sur la page Matériel', async () => {
+    const p2 = await browser.newPage();
+    await p2.goto(url.replace('/groupes', '/jouer/autre'));
+    await p2.addScriptTag({ path: SCRIPT });
+    const count = await p2.$$eval('.krr-ligne, .krr-materiel', (n) => n.length);
+    const stars = await p2.$$eval('.krr-objet', (n) => n.length);
+    await p2.close();
+    assert.deepEqual([count, stars], [0, 2]);
   });
 
   await test('une étoile hors des groupes reste telle quelle', async () => {

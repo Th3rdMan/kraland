@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.19.1
+// @version      1.19.2
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -1452,10 +1452,10 @@
     nav.setAttribute('role', 'navigation');
     nav.setAttribute('aria-label', 'Pages « Jouer »');
     nav.style.setProperty('--krr-pages-fond', card.style.getPropertyValue('--krr-carte-fond'));
-    // /jouer tout court affiche le Plateau
-    const here = /^\/jouer\/?$/.test(location.pathname) ? board.pathname : location.pathname;
+    // /jouer tout court affiche le Plateau. Une page peut aussi avoir une suite : /jouer/plateau/200002-8647-…
+    const here = (/^\/jouer\/?$/.test(location.pathname) ? board.pathname : location.pathname) + '/';
     menu.querySelectorAll('a[href]').forEach((link) => {
-      if (link.pathname === here) return;
+      if (here.startsWith(link.pathname + '/')) return;
       const [icon, color] = PAGE_ICONS[link.pathname.split('/').pop()] || ['link', '#999'];
       const btn = el('a', 'krr-page');
       btn.href = link.href;
@@ -2323,6 +2323,11 @@
       float: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-shadow: none;
       color: inherit; line-height: 1.35;
     }
+    /* Caractéristique boostée ou en malus : le vert ou le rouge du site passe sur le chiffre seul */
+    .krr-carte-caracs > :is(.btn-success, .green) > strong { color: #2e8b2e; }
+    .krr-carte-caracs > :is(.btn-danger, .red) > strong { color: #c9302c; }
+    .krr-sombre .krr-carte-caracs > :is(.btn-success, .green) > strong { color: #6fcf6f; }
+    .krr-sombre .krr-carte-caracs > :is(.btn-danger, .red) > strong { color: #f07b76; }
     .krr-carte-caracs > .btn ~ .btn { border-left: 1px solid rgba(127, 127, 127, .25); }
     .krr-carte-caracs > .btn:hover { background: rgba(127, 127, 127, .15); }
     .krr-carte-caracs strong { font-size: 16px; }

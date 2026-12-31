@@ -167,7 +167,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       res.end(SHOP_PAGE);
       return;
     }
-    if (req.url === '/jouer/perso' || req.url === '/jouer/plateau' || req.url === '/forum') {
+    if (req.url === '/jouer/perso' || req.url.startsWith('/jouer/plateau') || req.url === '/forum') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(menuPage(req.url === '/forum' ? '' : CARD));
       return;
@@ -385,13 +385,37 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.close();
   });
 
-  await test('menu « Jouer » : sur le Plateau, les quatre autres pages', async () => {
+  await test('menu « Jouer » : sur le Plateau, même avec une suite dans l’adresse, les quatre autres pages', async () => {
+    for (const path of ['/jouer/plateau', '/jouer/plateau/200002-1234-41-5678']) {
+      const p2 = await browser.newPage();
+      await p2.goto(url.replace('/groupes', path));
+      await p2.addScriptTag({ path: SCRIPT });
+      const { boutons } = await readMenu(p2);
+      await p2.close();
+      assert.deepEqual(boutons.map(([name]) => name), ['Matériel', 'Personnage', 'Bâtiments', 'Employés'], path);
+    }
+  });
+
+  await test('carte : chiffre vert pour une caractéristique boostée, rouge pour un malus, sans cadre', async () => {
     const p2 = await browser.newPage();
-    await p2.goto(url.replace('/groupes', '/jouer/plateau'));
+    await p2.goto(url.replace('/groupes', '/jouer/perso'));
+    // Le thème du site, réduit à ce qui compte ici
+    await p2.addStyleTag({ content: `.btn-default { color: #111; background: #eee; } .btn-success { color: #fff; background: rgb(0, 128, 0); }
+      .btn-danger { color: #fff; background: rgb(200, 0, 0); } .green { color: rgb(0, 128, 0); }` });
+    await p2.evaluate(() => {
+      const set = (n, cls) => { const a = document.querySelector('a.alert' + n); a.classList.remove('btn-default'); a.classList.add('btn', ...cls); };
+      set(121, ['btn-success']); set(122, ['btn-danger']); set(123, ['btn-default', 'green']); set(124, ['btn-default']);
+    });
     await p2.addScriptTag({ path: SCRIPT });
-    const { boutons } = await readMenu(p2);
+    const out = await p2.evaluate(() => [121, 122, 123, 124].map((n) => {
+      const a = document.querySelector('.krr-carte-caracs > a.alert' + n);
+      const style = getComputedStyle(a);
+      const normal = getComputedStyle(a.parentElement).color;
+      return [style.backgroundColor, ...[a, a.querySelector('strong')].map((n) => getComputedStyle(n).color).map((c) => (c === normal ? 'normal' : c))];
+    }));
     await p2.close();
-    assert.deepEqual(boutons.map(([name]) => name), ['Matériel', 'Personnage', 'Bâtiments', 'Employés']);
+    const none = 'rgba(0, 0, 0, 0)';
+    assert.deepEqual(out, [[none, 'normal', 'rgb(46, 139, 46)'], [none, 'normal', 'rgb(201, 48, 44)'], [none, 'normal', 'rgb(46, 139, 46)'], [none, 'normal', 'normal']]);
   });
 
   await test('menu « Jouer » : boutons de la largeur de la carte, et noms dans leur bouton, carte large ou étroite', async () => {

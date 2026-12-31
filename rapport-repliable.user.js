@@ -3,8 +3,8 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.15.1
-// @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage redessinée, PV, PM et PP avec leur maximum. Rien n'est supprimé.
+// @version      1.16.0
+// @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage et page Matériel redessinées, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
 // @match        http://kraland.org/*
@@ -57,6 +57,9 @@
 
   // Avatar du personnage, dans la colonne de gauche des pages « Jouer »
   const CARD_AVATAR = '#col-left > .list-group a.alert100';
+  // Page Matériel, et ses objets pas encore mis en forme
+  const ITEMS_PAGE = /^\/jouer\/materiel(\/|$)/;
+  const ITEMS = '#col-right .dashboard > .panel a.ds_game:not(.krr-ligne)';
   // Boutons PV, PM et PP du personnage, dans la colonne de gauche du plateau
   const STATS = 'a.btn.alert141, a.btn.alert142, a.btn.alert143';
 
@@ -1232,11 +1235,12 @@
 
   // ─── Groupes : étiquette « Employé », type des PNJ ─────────────────────────────────────────────────────────────────────
 
-  // Retouche le plateau (cartes des groupes, carte de personnage, PV, PM et PP), y compris quand il se recharge
+  // Retouche les pages du jeu (cartes des groupes, carte de personnage, PV, PM et PP, matériel), y compris quand elles se rechargent
   function startBoard() {
-    addStyle(GROUP_CSS + STAT_CSS + CARD_CSS);
+    addStyle(GROUP_CSS + STAT_CSS + CARD_CSS + ITEMS_CSS);
     attempt(() => scanCards(document));
     attempt(() => scanStats(document));
+    attempt(scanItems);
     scanStars(document);
     scanTypes(document);
     new MutationObserver((mutations) => {
@@ -1258,6 +1262,7 @@
           scanStars(mu.target);
         }
       }
+      attempt(scanItems);
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'class'] });
   }
 
@@ -1371,6 +1376,33 @@
     const full = job.dataset.originalTitle || job.title;
     const node = [...job.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim().endsWith('...'));
     if (full && node) node.textContent = ' ' + full;
+  }
+
+  // ─── Matériel ──────────────────────────────────────────────────────────────────────────────────
+
+  // Page Matériel : chaque colonne devient une seule carte, avec un objet par ligne. Tout est fait en CSS
+  // sur les éléments du site ; ici, on pose seulement les classes et on retouche les espaces des noms.
+  function scanItems() {
+    if (!ITEMS_PAGE.test(location.pathname)) return;
+    document.querySelectorAll(ITEMS).forEach((item) => {
+      const name = item.querySelector(':scope > h4');
+      if (!name) return;
+      const board = item.closest('.dashboard');
+      if (!board.classList.contains('krr-materiel')) {
+        // La colonne prend la couleur des panneaux, donc du thème
+        board.style.setProperty('--krr-materiel-fond', getComputedStyle(item.closest('.panel')).backgroundColor);
+        board.classList.add('krr-materiel');
+      }
+      // Les guillemets ne restent jamais seuls en bout de ligne
+      for (const node of name.childNodes) {
+        if (node.nodeType !== Node.TEXT_NODE) continue;
+        const text = node.textContent.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»');
+        if (text !== node.textContent) node.textContent = text;
+      }
+      const note = item.querySelector(':scope > p');
+      if (note && note.textContent.trim()) item.classList.add('krr-ligne-note');
+      item.classList.add('krr-ligne');
+    });
   }
 
   // ─── PV, PM et PP ──────────────────────────────────────────────────────────────────────────────
@@ -2072,6 +2104,39 @@
     .krr-carte-actions > :not(.btn) { grid-column: 1 / -1; }
     .krr-carte-actions > .btn { padding: 6px 1px 5px; font-size: 11px; line-height: 1.3; white-space: normal; }
     .krr-carte-actions > .btn > i { display: block; margin-bottom: 3px; font-size: 16px; }
+  `;
+
+  const ITEMS_CSS = `
+    .krr-materiel {
+      background: var(--krr-materiel-fond); border: 1px solid rgba(0, 0, 0, .4); border-radius: 6px; overflow: hidden;
+    }
+    .krr-materiel > .panel { margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+    .krr-materiel > .panel + .panel { border-top: 1px solid rgba(127, 127, 127, .25); }
+    .krr-materiel > .panel > .panel-heading { padding: 9px 14px 4px; border: 0; background: none; }
+    .krr-materiel > .panel > .panel-heading > .panel-title { font-size: 12px; line-height: 16px; opacity: .75; }
+    .krr-materiel > .panel > .panel-body { margin: 0; padding: 0 6px 6px; border: 0; background: none; box-shadow: none; }
+    /* Une ligne : image, nom (et note dessous), charge et étoile */
+    .krr-materiel .krr-ligne.ds_game {
+      display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; align-content: center;
+      min-height: 48px; margin: 0; padding: 4px 8px; border: 0; border-radius: 4px; background: none; box-shadow: none;
+    }
+    .krr-materiel .krr-ligne.ds_game:hover { background: rgba(127, 127, 127, .15); }
+    .krr-materiel .krr-ligne::before, .krr-materiel .krr-ligne::after { display: none; }
+    /* !important : le site pose ses marges dans la balise, et ses flottants avec !important */
+    .krr-ligne > img {
+      grid-area: 1 / 1 / span 2 / 2; float: none !important; box-sizing: content-box; margin: 0 !important; padding: 3px;
+      border: 1px solid rgba(127, 127, 127, .25); border-radius: 5px; background: rgba(0, 0, 0, .25);
+    }
+    .krr-ligne:has(.krr-jaune) > img { border-color: #f2c94c; }
+    .krr-ligne:has(.krr-rouge) > img { border-color: #e5534b; }
+    .krr-ligne > h4 { grid-area: 1 / 2 / span 2 / 3; margin: 0; font-size: 15px; line-height: 1.25; text-wrap: balance; }
+    .krr-ligne > p { display: none; }
+    .krr-ligne-note > h4 { grid-row: 1; }
+    .krr-ligne-note > p { display: block; grid-area: 2 / 2; margin: 0; font-size: 12px; line-height: 1.3; opacity: .75; }
+    .krr-ligne > .mention { grid-area: 1 / 3 / span 2 / 4; float: none !important; white-space: nowrap; }
+    /* Objet à étoile : sa note (artiste, qualité) passe sous la charge, pour tenir sur une ligne */
+    .krr-ligne-note:has(.krr-objet) > .mention { grid-row: 1; }
+    .krr-ligne-note:has(.krr-objet) > p { grid-column: 2 / 4; }
   `;
 
   // Les boutons reprennent les classes Bootstrap du site, donc son thème.

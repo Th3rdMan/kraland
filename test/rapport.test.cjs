@@ -889,6 +889,9 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Un incendie ravage la ville Bourg-Lune mais l\'extincteur du bâtiment vous sauve des flammes.', 'fire'],
       ['Zoé Martel a tenté sans succès de vous convertir au culte de la Lune :', 'praying-hands'],
       ['Zoé Martel a entamé une discussion théologique avec vous.', 'praying-hands'],
+      ['[HRP] Zoé Martel vous a converti au culte de la Lune.', 'praying-hands'],
+      ['Vous avez progressé dans votre politique : Démagogue niveau 1.', 'chart-line'],
+      ['Vous avez réinitialisé votre politique.', 'undo'],
       ['Hector Lune a transformé Hôtel « Chez Zoé » en dispensaire médical (pour 24 heures), soignant les occupants :', 'medkit'],
       ['Zoé Martel vous a convaincu de lui payer 1 Vin au prix de 20 MØ.', 'wine-glass-alt'],
       ['Vous avez convaincu Zoé Martel de vous payer 1 Repas de Luxe au prix de 40 Co (-2 Co d\'impôts sur la vente).', 'utensils'],
@@ -1467,6 +1470,20 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(next.length, 1);
     assert.equal(open, true);
     assert.equal(bar.length, 1);
+  });
+
+  await test('lignes colorées par le site : éclaircies en thème sombre seulement', async () => {
+    const colors = async (text) => {
+      const p2 = await openPage((color) => {
+        document.head.insertAdjacentHTML('beforeend', '<style>body { color: ' + color + '; } .blue { color: #0000A0; } .red { color: #A00000; } .green { color: #008000; }</style>');
+        ['r-dormir', 'r-public', 'r-tournee'].forEach((id, n) => { document.getElementById(id).className = ['blue', 'green', 'red'][n]; });
+      }, text);
+      const out = await p2.$$eval('#r-dormir, #r-public, #r-tournee', (rows) => rows.map((r) => r.className + ' ' + getComputedStyle(r).color).sort());
+      await p2.close();
+      return out;
+    };
+    assert.deepEqual(await colors('#c8c8c8'), ['blue rgb(125, 177, 255)', 'green rgb(111, 207, 111)', 'red rgb(240, 123, 118)']);
+    assert.deepEqual(await colors('#333'), ['blue rgb(0, 0, 160)', 'green rgb(0, 128, 0)', 'red rgb(160, 0, 0)']);
   });
 
   await test('barre du haut sur une seule ligne, même à 600 px de large', async () => {

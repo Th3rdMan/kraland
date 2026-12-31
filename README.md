@@ -1,6 +1,6 @@
 # 🛋️ Kraland Confort
 
-![Version](https://img.shields.io/badge/Version-1.18.2-blue)
+![Version](https://img.shields.io/badge/Version-1.18.3-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -55,7 +55,8 @@
   Tous les boutons tiennent sur une ligne, même dans une fenêtre étroite.
 
 - 🎨 **Thème du site**  
-  Les boutons reprennent le style des boutons du site et suivent le thème choisi. À défaut, ils prennent un style neutre.
+  Les boutons reprennent le style des boutons du site et suivent le thème choisi. À défaut, ils prennent un style neutre.  
+  En thème sombre, les lignes que le site colore en bleu, vert ou rouge foncé sont éclaircies pour rester lisibles.
 
 - 🔄 **Défilement infini**  
   Les entrées ajoutées en cours de route (par exemple par le script Eleven) sont traitées aussi, filtre compris.

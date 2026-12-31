@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.20.1
+// @version      1.21.0
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -1620,6 +1620,8 @@
       const stock = el('span', 'krr-stock' + (Number(m[1]) === 0 ? ' krr-stock-zero' : ''));
       stock.textContent = m[1] + ' / ' + m[2];
       name.after(' ', stock);
+      // Part du stock, dessinée en fond de ligne
+      row.style.setProperty('--krr-stock', (Number(m[2]) ? Math.min(100, Math.round(100 * m[1] / m[2])) : 0) + '%');
     }
     // Le petit carré + ou − passe à côté du nom ; dessous, il ne reste que le nom personnalisé
     const note = row.querySelector(':scope > p');
@@ -2472,9 +2474,10 @@
     .krr-commerce > .krr-article {
       display: grid; grid-template-columns: 30px minmax(0, 1fr) auto minmax(84px, auto); column-gap: 10px;
       align-items: center; align-content: center;
-      min-height: 34px; margin: 0; padding: 3px 8px; border: 0; border-radius: 4px; background: none; box-shadow: none;
+      min-height: 34px; margin: 0; padding: 3px 8px; border: 0; border-radius: 4px; box-shadow: none;
+      background: linear-gradient(rgba(130, 205, 130, .17), rgba(130, 205, 130, .17)) no-repeat 0 0 / var(--krr-stock, 0%) 100%;
     }
-    .krr-commerce > .krr-article:hover { background: rgba(127, 127, 127, .15); }
+    .krr-commerce > .krr-article:hover { background-color: rgba(127, 127, 127, .15); }
     .krr-commerce > .krr-article-cache { display: none; }
     .krr-commerce > .krr-article::before, .krr-commerce > .krr-article::after { display: none; }
     .krr-article > img {

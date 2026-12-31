@@ -2391,10 +2391,10 @@
     .krr-carte-etat > :last-child { flex: 1; min-width: 0; }
     .krr-carte-etat .row { margin: 0; }
     .krr-carte-etat .krr-stat-colonne { padding: 0; }
-    /* Le cercle du site se règle par sa taille de texte : 66 px au lieu de 80 */
+    /* Le cercle du site se règle par sa taille de texte : 66 px au lieu de 80. L'heure garde ses 16 px. */
     .krr-carte .c100 { margin: 0; font-size: 66px; background-color: rgba(127, 127, 127, .3); }
     .krr-carte .c100::after { background-color: var(--krr-carte-fond); }
-    .krr-carte .c100 > span { color: inherit; }
+    .krr-carte .c100 > span { width: 66px; font-size: 16px; line-height: 66px; color: inherit; }
     /* Faim : une icône et un trait fin, de la largeur de l'horloge */
     .krr-carte-etat > .krr-carte-horloge { display: flex; flex-direction: column; align-items: stretch; gap: 7px; }
     .krr-faim { display: flex; align-items: center; gap: 5px; padding: 0 4px; cursor: help; }

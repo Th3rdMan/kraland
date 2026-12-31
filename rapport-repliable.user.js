@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.18.4
+// @version      1.19.0
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -31,6 +31,7 @@
   const MOVES_KEY = 'krr-sans-deplacements';
   const CLOSED_AISLES_KEY = 'krr-rayons-fermes';
   const NAME_KEY = 'krr-nom';
+  const BUILDING_KEY = 'krr-batiment';
 
   // Ce qui se replie : icône (Font Awesome, chargé par le site), nom du bouton, et pluriel pour la barre du haut
   const KINDS = {
@@ -71,6 +72,12 @@
   // Page Matériel, et ses objets pas encore mis en forme
   const ITEMS_PAGE = /^\/jouer\/materiel(\/|$)/;
   const ITEMS = '#col-right .dashboard > .panel a.ds_game:not(.krr-ligne)';
+  // Cadre du bâtiment où l'on est, reconnu à son bouton PdB : « Hôtel « Chez Zoé » », parfois coupé par « (...) »
+  const BUILDINGS = '.panel:not(.krr-batiment):has(> .panel-body a.btn.alert41)';
+  const BUILDING_RE = /^([^«]+?)\s*«\s*(.+?)\s*»$/;
+  // Script du site qui ouvre la fenêtre du bouton PdB : les deux morceaux de son adresse
+  const WINDOW_RE = /"\.alert41"[^]*?updateAjax\(\s*'[^']*',\s*'([\d-]+)',\s*'(\d+)'/;
+  const CUT_RE = /\s*\(?(\.{3}|…)\)?$/;
   // Commerce d'un bâtiment, reconnu à l'icône de son titre : contenu, et lignes pas encore mises en forme
   const SHOPS = '.panel > .panel-heading:has(.fa-hand-holding-usd) + .panel-body';
   const SHOP_ROWS = ':scope > .list-group-item:not(.krr-rayon, .krr-article)';
@@ -1267,6 +1274,7 @@
     attempt(() => scanStats(document));
     attempt(scanItems);
     attempt(scanShops);
+    attempt(scanBuildings);
     scanStars(document);
     scanTypes(document);
     new MutationObserver((mutations) => {
@@ -1290,6 +1298,7 @@
       }
       attempt(scanItems);
       attempt(scanShops);
+      attempt(scanBuildings);
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'class'] });
   }
 
@@ -1493,6 +1502,52 @@
       if (note && note.textContent.trim()) item.classList.add('krr-ligne-note');
       item.classList.add('krr-ligne');
     });
+  }
+
+  // ─── Bâtiment ──────────────────────────────────────────────────────────────────────────────────
+
+  // Le type du bâtiment passe en titre du cadre, à la place de « Bâtiment » ; dessous, son nom seul.
+  // Un bâtiment sans nom personnalisé (« Hôtel de Ville ») reste comme il est.
+  function scanBuildings() {
+    document.querySelectorAll(BUILDINGS).forEach((panel) => {
+      const card = panel.querySelector(':scope > .panel-body > a.ds_game');
+      const label = card && card.querySelector('h4');
+      const heading = panel.querySelector(':scope > .panel-heading > .panel-title');
+      const title = heading && [...heading.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+      if (!label || !title) return;
+      panel.classList.add('krr-batiment');
+      const shown = squish(label.textContent);
+      const m = BUILDING_RE.exec(shown);
+      if (!m) return;
+      title.textContent = ' ' + m[1];
+      label.textContent = m[2];
+      if (CUT_RE.test(m[2])) completeBuilding(card, label, shown, m[1], m[2].replace(CUT_RE, ''));
+    });
+  }
+
+  // Nom coupé : l'entier n'est que dans la fenêtre ouverte par le bouton PdB. On la lit sans l'ouvrir,
+  // à l'adresse que le site utilise. En attendant, on affiche le nom trouvé la dernière fois.
+  async function completeBuilding(card, label, shown, type, start) {
+    const show = (name) => {
+      label.textContent = name;
+      card.dataset.originalTitle = type + ' « ' + name + ' »';
+    };
+    const key = shown + squish(card.querySelector('p')?.textContent || '');
+    try {
+      const saved = JSON.parse(localStorage.getItem(BUILDING_KEY) || '{}');
+      if (saved.batiment === key && saved.nom) show(saved.nom);
+    } catch (_) {} // stockage bloqué : tant pis
+    try {
+      const m = [...document.scripts].map((s) => WINDOW_RE.exec(s.textContent)).find(Boolean);
+      if (!m) return;
+      const response = await fetch('ajx/' + m[1] + '-' + Date.now() + '/' + m[2]);
+      if (!response.ok) return;
+      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const full = BUILDING_RE.exec(squish(page.querySelector('h3')?.textContent || ''));
+      if (!full || !full[2].startsWith(start)) return;
+      show(full[2]);
+      localStorage.setItem(BUILDING_KEY, JSON.stringify({ batiment: key, nom: full[2] }));
+    } catch (_) {} // réseau ou stockage indisponible : on garde ce qui est affiché
   }
 
   // ─── Commerce ──────────────────────────────────────────────────────────────────────────────────

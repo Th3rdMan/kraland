@@ -603,6 +603,41 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.deepEqual(out, [['PdB 250 / 250', '100%', 'success', true, true], ['PdB 100 / 250', '40%', 'warning', true, true]]);
   });
 
+  await test('bâtiment : type en titre, nom seul et en entier ; sans nom ou sans réponse, rien de perdu', async () => {
+    const panel = (name) => `<div class="panel panel-default"><div class="panel-heading"><h3 class="panel-title"><i class="fa fa-home"></i> Bâtiment</h3></div><div class="panel-body"><a class="list-group-item ds_game alert201" href="#" title="${name}"><h4>${name}</h4><p>Proprio : Zoé Martel</p></a>`
+      + '<div class="row"><div class="col-sm-4"><div class="btn-group-xs"><a class="btn btn-default alert41" href="#">PdB 5/5</a></div></div><div class="col-sm-8"></div></div></div></div>'
+      + '<scr' + 'ipt>window.essai = [".alert41", function () { updateAjax( \'ajax-order\', \'2-1-200501-1\', \'123\' ); }];</scr' + 'ipt>';
+    const context = await browser.newContext();
+    const p2 = await context.newPage();
+    let answer = 'Hôtel « Chez Zoé, Hector et Gaspard »';
+    let calls = 0;
+    await context.route('**/ajx/2-1-200501-1-*/123', (route) => {
+      calls += 1;
+      return answer ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<h3>' + answer + '</h3>' }) : route.abort();
+    });
+    const open = async (name, expected) => {
+      await context.route('**/jouer/lieu', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!DOCTYPE html><body>' + panel(name) }));
+      await p2.goto(url.replace('/groupes', '/jouer/lieu'));
+      await p2.addScriptTag({ path: SCRIPT });
+      await p2.waitForFunction((n) => document.querySelector('h4').textContent === n, expected[1], { timeout: 3000 });
+      assert.deepEqual(await p2.evaluate(() => ['h3', 'h4'].map((s) => document.querySelector(s).textContent.trim())), expected);
+    };
+    await open('Hôtel « Chez Zoé, Hec (...) »', ['Hôtel', 'Chez Zoé, Hector et Gaspard']);
+    assert.equal(await p2.$eval('a.ds_game', (a) => a.dataset.originalTitle), 'Hôtel « Chez Zoé, Hector et Gaspard »');
+    assert.equal(calls, 1);
+    // Nom court ou bâtiment sans nom : aucune requête
+    await open('Bar « Chez Zoé »', ['Bar', 'Chez Zoé']);
+    await open('Hôtel de Ville', ['Bâtiment', 'Hôtel de Ville']);
+    assert.equal(calls, 1);
+    // Réponse d'un autre bâtiment, puis pas de réponse
+    answer = 'Hôtel « Autre »';
+    await open('Hôtel « La Lune (...) »', ['Hôtel', 'La Lune (...)']);
+    answer = null;
+    await open('Hôtel « La Lune (...) »', ['Hôtel', 'La Lune (...)']);
+    await open('Hôtel « Chez Zoé, Hec (...) »', ['Hôtel', 'Chez Zoé, Hector et Gaspard']);
+    await context.close();
+  });
+
   await test('étiquette à la hauteur du bouton PNJ, et les clics passent à la carte', async () => {
     const box = await page.$eval('#rouge .ki-cg-name', (h4) => {
       const pnj = h4.querySelector('button').getBoundingClientRect();

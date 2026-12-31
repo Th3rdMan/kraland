@@ -2491,7 +2491,7 @@
     .krr-article-note > p { display: block; grid-area: 2 / 2; margin: 0; font-size: 11.5px; line-height: 1.2; opacity: .65; }
     .krr-stock {
       grid-area: 1 / 3 / span 2 / 4; min-width: 64px; padding: 0 7px; border-radius: 9px;
-      background: linear-gradient(rgba(165, 218, 172, .4), rgba(165, 218, 172, .4)) no-repeat 0 0 / var(--krr-stock) 100% rgba(127, 127, 127, .22);
+      background: linear-gradient(rgba(135, 210, 140, .42), rgba(135, 210, 140, .42)) no-repeat 0 0 / var(--krr-stock) 100% rgba(127, 127, 127, .22);
       color: var(--krr-commerce-texte); font-size: 11.5px; line-height: 18px; text-align: center; white-space: nowrap;
     }
     .krr-stock-zero { background: #c9413a; color: #fff; }

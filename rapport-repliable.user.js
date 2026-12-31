@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.18.2
+// @version      1.18.3
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -94,6 +94,8 @@
   const DATE_RE = /^(\d{1,2})\/(\d{1,2})\s*\((\d{1,2})[:h](\d{2})\)/;
   // Liste entre parenthèses repliée à partir de 6 éléments (spectateurs d'un spectacle...)
   const LONG_LIST_MIN = 6;
+  // Action d'un membre de l'Animation : « [HRP] Shinji vous a converti… ». Noms à compléter ici, séparés par |.
+  const STAFF_RE = /^\s*\[HRP\]\s+(Shinji)(?![\p{L}-])/u;
   // Au-delà de 40 caractères c'est une phrase, pas un nom
   const LIST_ITEM_MAX = 40;
   const SECOND_PERSON_RE = word('vous|votre|vos');
@@ -157,6 +159,7 @@
     hideMoves = !!tabs && loadFlag(MOVES_KEY);
 
     addStyle(REPORT_CSS);
+    if (hasLightText()) document.documentElement.classList.add('krr-sombre');
     if (!siteStylesButtons()) document.documentElement.classList.add('krr-sans-theme');
     attempt(addOnlyMeTab);
     attempt(scan);
@@ -482,6 +485,8 @@
       row.dataset.krrMoi = concernsMe(cell);
       // Une ligne repliée a du texte ou des détails : ce n'est pas qu'un changement de pièce
       row.toggleAttribute('data-krr-deplacement', row.dataset.krr !== '1' && isMove(squish(cell.textContent)));
+      // Le site met en bleu les autres interventions de l'Animation
+      row.toggleAttribute('data-krr-anim', row.classList.contains('blue') || STAFF_RE.test(cell.textContent));
       setIcon(row, cell);
       movePercent(row);
       splitDate(row.cells[0]);
@@ -1686,6 +1691,12 @@
     return styled;
   }
 
+  // Texte clair, donc thème sombre
+  function hasLightText() {
+    const [r, g, b] = (getComputedStyle(document.body).color.match(/[\d.]+/g) || []).map(Number);
+    return 0.299 * r + 0.587 * g + 0.114 * b > 128;
+  }
+
   function hasContent(node) {
     return node.textContent.trim().length > 0 || !!(node.querySelector && node.querySelector('img'));
   }
@@ -1902,8 +1913,8 @@
     ['magic', 'Pouvoir', word('utilisée?s?(?=\\s+(le|un|son|votre)\\s+pouvoir)|téléport\\p{L}*')],
     ['magic', 'Sort', word('(le|un|du|des|ce|ces|votre|vos|son|ses)\\s+sorts?|sortilèges?|ensorcelée?s?|envoûtée?s?')],
     ['praying-hands', 'Prière', word('prié|prier|prière|prêché')],
-    // « convertir au culte de… », « entamé une discussion théologique »
-    ['praying-hands', 'Religion', word('convertir\\s+au\\s+culte|discussions?\\s+théologiques?')],
+    // « convertir au culte de… », « vous a converti au culte de… », « entamé une discussion théologique »
+    ['praying-hands', 'Religion', word('(convertir|convertie?s?)(?=\\s([^.!?]*\\s)?culte(?!\\p{L}))|discussions?\\s+théologiques?')],
     ['heart', 'Séduction', word('séduit|séduite|séduire|charmé|charmée|charmer')],
     // Réussi ou non : « entarté », « entarter », « entartage »
     ['tarte', 'Tarte', word('entart\\p{L}*|tartes?')],
@@ -2003,8 +2014,9 @@
     ['champignon-atomique', 'Explosion nucléaire', word('explosions?\\s+nucléaires?|irradiée?s?|des\\s+radiations')],
     ['house-damage', 'Catastrophe naturelle', word('tremblement\\s+de\\s+terre|secousses?\\s+sismiques?|séismes?|cyclone|déluge|pluie\\s+de\\s+pierres')],
     ['fire', 'Incendie', word('incendies?')],
-    // « Votre Perception se développe. »
-    ['chart-line', 'Progression', word('se\\s+développ(e|ent)')],
+    // « Votre Perception se développe. », « Vous avez progressé dans votre politique »
+    ['chart-line', 'Progression', word('se\\s+développ(e|ent)|progressé')],
+    ['undo', 'Réinitialisation', word('réinitialisée?s?')],
     ['appel-recu', 'Appel reçu', word('vous\\s+a\\s+téléphoné')],
     ['appel-passe', 'Appel passé', word('téléphon\\p{L}*')],
     ['star', 'Personnalisation', word('personnalisée?s?|personnaliser')],
@@ -2385,6 +2397,15 @@
   // Les boutons reprennent les classes Bootstrap du site, donc son thème.
   // Si le site ne stylise pas .btn, on leur donne un style neutre.
   const REPORT_CSS = `
+    /* Lignes colorées par le site : ses teintes foncées, faites pour un fond clair, sont illisibles en thème sombre */
+    .krr-sombre .table-condensed tr.green { color: #6fcf6f; }
+    .krr-sombre .table-condensed tr.red { color: #f07b76; }
+    /* Intervention de l'Animation : une étiquette, du bleu que le site donne à ces lignes, remplace la couleur du texte. En CSS : elle n'entre ni dans les filtres, ni dans l'export. */
+    .table-condensed tr[data-krr-anim] { color: inherit; }
+    tr[data-krr-anim] > td:last-child::before {
+      content: 'Anim'; display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 3px;
+      background: #0000a0; color: #fff; font-size: 11px; line-height: 1.4;
+    }
     .krr-bar { display: inline-flex; gap: .3em; margin-left: .4em; vertical-align: baseline; white-space: nowrap; }
     .krr-bar .btn, .krr-global .btn { margin: 0; }
     .krr-global .krr-all .fa { margin-right: .4em; }

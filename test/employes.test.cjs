@@ -679,12 +679,15 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     const limit = (text) => '<p>CT : 12:00 + 0:00 (Confort)</p><div class="alert">' + text + '</div><div class="alert">Vous pouvez dormir et récupérer 12h de CT.</div>';
     const full = '<strong>Limite</strong> : vous ne pouvez plus gagner du CT en mangeant avant de dormir.';
     for (const [text, type, expected] of [
-      [full, 'Aucun', ['Faim : 5 / 5 h.', '100%']],
-      [full, 'Gourmand 2', ['Faim : 6 / 6 h.', '100%']],
-      ['<strong>Attention !</strong> vous pouvez encore gagner 03:30 en mangeant avant de dormir.', 'Aucun', ['Faim : 1:30 / 5 h.', '30%']],
-      ['<strong>Attention !</strong> vous pouvez encore gagner 05:00 en mangeant avant de dormir.', 'Aucun', ['Faim : 0 / 5 h.', '0%']],
+      [full, 'Aucun', ['Faim : 5 / 5 h.', '100%', 'success']],
+      [full, 'Gourmand 2', ['Faim : 6 / 6 h.', '100%', 'success']],
+      ['<strong>Attention !</strong> vous pouvez encore gagner 03:30 en mangeant avant de dormir.', 'Aucun', ['Faim : 1:30 / 5 h.', '30%', 'warning']],
+      // Presque pleine ou presque vide : orange aussi
+      ['<strong>Attention !</strong> vous pouvez encore gagner 00:30 en mangeant avant de dormir.', 'Aucun', ['Faim : 4:30 / 5 h.', '90%', 'warning']],
+      ['<strong>Attention !</strong> vous pouvez encore gagner 04:30 en mangeant avant de dormir.', 'Aucun', ['Faim : 0:30 / 5 h.', '10%', 'warning']],
+      ['<strong>Attention !</strong> vous pouvez encore gagner 05:00 en mangeant avant de dormir.', 'Aucun', ['Faim : 0 / 5 h.', '0%', 'danger']],
       // Plus que le maximum prévu : le maximum suit
-      ['<strong>Attention !</strong> vous pouvez encore gagner 06:00 en mangeant avant de dormir.', 'Aucun', ['Faim : 0 / 6 h.', '0%']],
+      ['<strong>Attention !</strong> vous pouvez encore gagner 06:00 en mangeant avant de dormir.', 'Aucun', ['Faim : 0 / 6 h.', '0%', 'danger']],
       ['bon appétit en mangeant.', 'Aucun', null],
       [null, 'Aucun', null],
     ]) {
@@ -701,7 +704,9 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       const out = await p2.evaluate(() => {
         const bars = document.querySelectorAll('.c100 + .krr-faim');
         const [icon, line] = bars.length === 1 ? bars[0].children : [];
-        return icon ? [bars[0].title.match(/^[^.]*\./)[0], line.firstChild.style.width] : null;
+        const colors = { 'rgb(46, 139, 46)': 'success', 'rgb(111, 207, 111)': 'success', 'rgb(217, 120, 0)': 'warning', 'rgb(248, 148, 6)': 'warning', 'rgb(201, 48, 44)': 'danger', 'rgb(240, 123, 118)': 'danger' };
+        const level = icon && colors[getComputedStyle(icon).color];
+        return icon ? [bars[0].title.match(/^[^.]*\./)[0], line.firstChild.style.width, line.firstChild.matches('.progress-bar-' + level) && level] : null;
       });
       assert.deepEqual(out, expected, String(text));
     }

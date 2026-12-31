@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.21.2
+// @version      1.21.3
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -1428,9 +1428,11 @@
     const max = Math.max((gourmand ? FOOD_MAX_GOURMAND : FOOD_MAX) * 60, left);
     const eaten = max - left;
     const hours = (minutes) => Math.floor(minutes / 60) + (minutes % 60 ? ':' + String(minutes % 60).padStart(2, '0') : '');
-    const box = el('div', 'krr-faim');
+    // Vert rassasié, rouge à jeun, orange entre les deux : l'icône et le trait
+    const level = eaten === 0 ? 'danger' : left === 0 ? 'success' : 'warning';
+    const box = el('div', 'krr-faim krr-faim-' + level);
     box.title = 'Faim : ' + hours(eaten) + ' / ' + hours(max) + ' h. ' + (left ? 'Vous pouvez encore gagner ' + hours(left) + ' h de CT en mangeant avant de dormir' : 'Vous ne pouvez plus gagner de CT en mangeant avant de dormir');
-    box.append(el('i', 'fa fa-drumstick-bite'), statLine(eaten / max));
+    box.append(el('i', 'fa fa-drumstick-bite'), statLine(eaten / max, level));
     place.classList.add('krr-carte-horloge');
     place.append(box);
   }
@@ -1719,9 +1721,9 @@
   }
 
   // Classes de Bootstrap : le trait prend les couleurs du thème du site
-  function statLine(ratio) {
+  function statLine(ratio, level = statLevel(ratio)) {
     const line = el('span', 'krr-stat-trait progress');
-    const fill = el('span', 'progress-bar progress-bar-' + statLevel(ratio));
+    const fill = el('span', 'progress-bar progress-bar-' + level);
     fill.style.width = Math.round(ratio * 100) + '%';
     line.append(fill);
     return line;
@@ -2405,7 +2407,13 @@
     /* Faim : une icône et un trait fin, de la largeur de l'horloge */
     .krr-carte-etat > .krr-carte-horloge { display: flex; flex-direction: column; align-items: stretch; gap: 7px; }
     .krr-faim { display: flex; align-items: center; gap: 5px; padding: 0 4px; cursor: help; }
-    .krr-faim > i { font-size: 10px; opacity: .65; }
+    .krr-faim > i { font-size: 10px; }
+    .krr-faim-success > i { color: #2e8b2e; }
+    .krr-faim-warning > i { color: #d97800; }
+    .krr-faim-danger > i { color: #c9302c; }
+    .krr-sombre .krr-faim-success > i { color: #6fcf6f; }
+    .krr-sombre .krr-faim-warning > i { color: #f89406; }
+    .krr-sombre .krr-faim-danger > i { color: #f07b76; }
     .krr-faim > .krr-stat-trait.progress { flex: 1; height: 4px; margin: 0; }
     /* Actions : quatre par ligne, toutes de la même taille */
     .krr-carte .krr-carte-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 12px 14px; }

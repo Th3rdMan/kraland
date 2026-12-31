@@ -2158,7 +2158,6 @@
     .krr-page:hover, .krr-page:focus { color: inherit; text-decoration: none; filter: brightness(1.2); }
     .krr-page[aria-current] {
       background: linear-gradient(color-mix(in srgb, var(--krr-page-couleur) 45%, transparent), transparent) var(--krr-pages-fond);
-      font-weight: bold;
     }
   `;
 

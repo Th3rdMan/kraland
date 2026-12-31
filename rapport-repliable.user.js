@@ -2394,10 +2394,10 @@
     .krr-carte-etat .row { margin: 0; }
     .krr-carte-etat .krr-stat-colonne { padding: 0; }
     .krr-carte .c100 { margin: 0; background-color: rgba(127, 127, 127, .3); }
-    /* Le cercle du site (80 px), en pixels entiers : 6 + 68 + 6. Son tour de 6,4 px, arrondi par le navigateur,
+    /* Le cercle du site (80 px), en pixels entiers : 7 + 66 + 7. Son tour d'origine, de 6,4 px, arrondi par le navigateur,
        laissait dépasser le fond gris d'un côté. */
-    .krr-carte .c100 :is(.bar, .fill) { width: 68px; height: 68px; border-width: 6px; }
-    .krr-carte .c100::after { top: 6px; left: 6px; width: 68px; height: 68px; background-color: var(--krr-carte-fond); }
+    .krr-carte .c100 :is(.bar, .fill) { width: 66px; height: 66px; border-width: 7px; }
+    .krr-carte .c100::after { top: 7px; left: 7px; width: 66px; height: 66px; background-color: var(--krr-carte-fond); }
     .krr-carte .c100 > span { color: inherit; }
     /* Faim : une icône et un trait fin, de la largeur de l'horloge */
     .krr-carte-etat > .krr-carte-horloge { display: flex; flex-direction: column; align-items: stretch; gap: 7px; }

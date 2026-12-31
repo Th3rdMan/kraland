@@ -455,7 +455,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.close();
   });
 
-  await test('menu « Jouer » : lien direct vers le Plateau aussi sur les pages sans carte ; carte non redessinée, le menu du site reste', async () => {
+  await test('menu « Jouer » : lien direct vers le Plateau aussi sur les pages sans carte, ou si la carte n’est pas redessinée', async () => {
     const p2 = await browser.newPage();
     await p2.goto(url.replace('/groupes', '/forum'));
     await p2.addScriptTag({ path: SCRIPT });
@@ -467,7 +467,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     const unknown = await readMenu(p2);
     await p2.close();
     assert.deepEqual(forum, { jouer: '/jouer/plateau', menu: false, boutons: [], sousLaCarte: false });
-    assert.deepEqual(unknown, { jouer: 'dropdown', menu: true, boutons: [], sousLaCarte: false });
+    assert.deepEqual(unknown, forum);
   });
 
   await test('une étoile hors des groupes reste telle quelle', async () => {

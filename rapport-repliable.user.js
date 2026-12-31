@@ -1276,8 +1276,7 @@
   function startBoard() {
     addStyle(GROUP_CSS + STAT_CSS + CARD_CSS + PAGES_CSS + ITEMS_CSS + SHOP_CSS);
     attempt(() => scanCards(document));
-    // Carte présente mais pas redessinée : pas de boutons dessous, donc le menu du site reste
-    if (!document.querySelector(CARD_AVATAR)) attempt(directPlay);
+    attempt(directPlay);
     attempt(() => scanStats(document));
     attempt(scanItems);
     attempt(scanShops);
@@ -1512,7 +1511,6 @@
       nav.append(btn);
     });
     card.after(nav);
-    directPlay();
   }
 
   // « Jouer » mène droit au Plateau, sans menu déroulant, sur tout le site (forum, règles… compris)

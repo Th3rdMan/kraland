@@ -2197,7 +2197,7 @@
     .krr-stat-colonne > .btn-group-xs { display: block; }
     /* Points de bâtiment : le bouton de la maison reste devant, sur toute la largeur du cadre */
     .krr-stat-colonne:has(.alert41) { padding-right: 15px !important; }
-    .krr-stat-colonne > .btn-group-xs:has(> .alert41) { display: flex; align-items: center; gap: 10px; }
+    .krr-stat-colonne > .btn-group-xs:has(> .alert41) { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
     .krr-stat.alert41 { flex: 1; }
     .krr-stat.btn {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; float: none;

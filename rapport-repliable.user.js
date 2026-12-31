@@ -3,8 +3,8 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.17.0
-// @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage et page Matériel redessinées, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
+// @version      1.18.0
+// @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
 // @match        http://kraland.org/*
@@ -29,6 +29,8 @@
   const STORE_KEY = 'krr-defauts';
   const ONLY_ME_KEY = 'krr-seulement-moi';
   const MOVES_KEY = 'krr-sans-deplacements';
+  const CLOSED_AISLES_KEY = 'krr-rayons-fermes';
+  const NAME_KEY = 'krr-nom';
 
   // Ce qui se replie : icône (Font Awesome, chargé par le site), nom du bouton, et pluriel pour la barre du haut
   const KINDS = {
@@ -68,6 +70,13 @@
   // Page Matériel, et ses objets pas encore mis en forme
   const ITEMS_PAGE = /^\/jouer\/materiel(\/|$)/;
   const ITEMS = '#col-right .dashboard > .panel a.ds_game:not(.krr-ligne)';
+  // Commerce d'un bâtiment, reconnu à l'icône de son titre : contenu, et lignes pas encore mises en forme
+  const SHOPS = '.panel > .panel-heading:has(.fa-hand-holding-usd) + .panel-body';
+  const SHOP_ROWS = ':scope > .list-group-item:not(.krr-rayon, .krr-article)';
+  // « Légume (102/200) » : le stock, à la fin du nom
+  const STOCK_RE = /\s*\((\d+)\s*\/\s*(\d+)\)\s*$/;
+  // Titre que le site affiche sur la page Employés, à la place du nom du personnage
+  const WRONG_NAME = 'Employés';
   // Boutons PV, PM et PP du personnage, dans la colonne de gauche du plateau
   const STATS = 'a.btn.alert141, a.btn.alert142, a.btn.alert143';
 
@@ -1243,12 +1252,13 @@
 
   // ─── Groupes : étiquette « Employé », type des PNJ ─────────────────────────────────────────────────────────────────────
 
-  // Retouche les pages du jeu (cartes des groupes, carte de personnage, PV, PM et PP, matériel), y compris quand elles se rechargent
+  // Retouche les pages du jeu (cartes des groupes, carte de personnage, PV, PM et PP, matériel, commerce), y compris quand elles se rechargent
   function startBoard() {
-    addStyle(GROUP_CSS + STAT_CSS + CARD_CSS + PAGES_CSS + ITEMS_CSS);
+    addStyle(GROUP_CSS + STAT_CSS + CARD_CSS + PAGES_CSS + ITEMS_CSS + SHOP_CSS);
     attempt(() => scanCards(document));
     attempt(() => scanStats(document));
     attempt(scanItems);
+    attempt(scanShops);
     scanStars(document);
     scanTypes(document);
     new MutationObserver((mutations) => {
@@ -1271,6 +1281,7 @@
         }
       }
       attempt(scanItems);
+      attempt(scanShops);
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'class'] });
   }
 
@@ -1359,7 +1370,7 @@
     const star = top.querySelector('a.alert107');
     const classes = top.querySelector('a.alert101')?.parentElement;
     const name = el('span', 'krr-carte-nom');
-    name.textContent = nameNode.textContent.trim();
+    name.textContent = cardName(nameNode.textContent.trim(), avatar);
     nameNode.replaceWith(name);
     if (job) completeJob(job);
     header.prepend(avatar);
@@ -1378,6 +1389,23 @@
     card.style.setProperty('--krr-carte-fond', getComputedStyle(panel).backgroundColor);
     card.classList.add('krr-carte');
     attempt(() => addPageButtons(card));
+  }
+
+  // Sur la page Employés, le site écrit « Employés » à la place du nom. On remet celui lu sur une autre
+  // page, s'il va avec le même avatar : après un changement de personnage, mieux vaut pas de nom qu'un faux.
+  function cardName(shown, avatar) {
+    const image = avatar.querySelector('img');
+    const src = image ? image.src : '';
+    try {
+      if (shown !== WRONG_NAME) {
+        localStorage.setItem(NAME_KEY, JSON.stringify({ nom: shown, avatar: src }));
+        return shown;
+      }
+      const saved = JSON.parse(localStorage.getItem(NAME_KEY) || '{}');
+      return src && saved.avatar === src && saved.nom ? saved.nom : shown;
+    } catch (_) {
+      return shown; // stockage bloqué : tant pis
+    }
   }
 
   // Menu « Jouer » : ses pages passent en boutons sous la carte, et « Jouer » mène droit au Plateau.
@@ -1442,6 +1470,89 @@
       if (note && note.textContent.trim()) item.classList.add('krr-ligne-note');
       item.classList.add('krr-ligne');
     });
+  }
+
+  // ─── Commerce ──────────────────────────────────────────────────────────────────────────────────
+
+  // Un article par ligne, sous des catégories repliables. Les lignes restent celles du site,
+  // avec leur clic et leur infobulle.
+  function scanShops() {
+    document.querySelectorAll(SHOPS).forEach((shop) => {
+      const rows = shop.querySelectorAll(SHOP_ROWS);
+      if (!rows.length) return;
+      shop.classList.add('krr-commerce');
+      // Le prix prend la couleur des noms, donc du thème
+      const name = shop.querySelector('a.list-group-item > h4');
+      if (name) shop.style.setProperty('--krr-commerce-texte', getComputedStyle(name).color);
+      rows.forEach((row) => (row.matches('a') ? drawArticle(row) : drawAisle(row)));
+      foldAisles(shop);
+    });
+  }
+
+  function drawArticle(row) {
+    row.classList.add('krr-article');
+    const name = row.querySelector(':scope > h4');
+    if (!name) return;
+    const m = STOCK_RE.exec(name.textContent);
+    const last = name.lastChild;
+    if (m && last.nodeType === Node.TEXT_NODE && STOCK_RE.test(last.textContent)) {
+      last.textContent = last.textContent.replace(STOCK_RE, '');
+      const stock = el('span', 'krr-stock' + (Number(m[1]) === 0 ? ' krr-stock-zero' : ''));
+      stock.textContent = m[1] + ' / ' + m[2];
+      name.after(' ', stock);
+    }
+    // Le petit carré + ou − passe à côté du nom ; dessous, il ne reste que le nom personnalisé
+    const note = row.querySelector(':scope > p');
+    if (!note) return;
+    const sign = note.querySelector(':scope > i');
+    if (sign) name.append(' ', sign);
+    if (note.textContent.trim()) row.classList.add('krr-article-note');
+  }
+
+  function drawAisle(row) {
+    row.dataset.krrRayon = squish(row.textContent);
+    row.classList.add('krr-rayon');
+    row.setAttribute('role', 'button');
+    row.tabIndex = 0;
+    row.append(el('span', 'krr-rayon-nombre'), el('i', 'fa fa-chevron-up'));
+    const toggle = () => {
+      const closed = new Set(loadClosedAisles());
+      if (!closed.delete(row.dataset.krrRayon)) closed.add(row.dataset.krrRayon);
+      try { localStorage.setItem(CLOSED_AISLES_KEY, JSON.stringify([...closed])); } catch (_) {} // stockage bloqué : tant pis
+      foldAisles(row.parentElement, closed);
+    };
+    row.addEventListener('click', toggle);
+    row.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      toggle();
+    });
+  }
+
+  // Masque les articles des catégories fermées, et compte ceux de chacune
+  function foldAisles(shop, closed = new Set(loadClosedAisles())) {
+    let aisle = null;
+    let count = 0;
+    for (const row of shop.children) {
+      if (row.matches('.krr-rayon')) {
+        aisle = row;
+        count = 0;
+        row.setAttribute('aria-expanded', String(!closed.has(row.dataset.krrRayon)));
+      } else if (row.matches('.krr-article')) {
+        row.classList.toggle('krr-article-cache', !!aisle && closed.has(aisle.dataset.krrRayon));
+        count += 1;
+      }
+      if (aisle) aisle.querySelector('.krr-rayon-nombre').textContent = '(' + count + ')';
+    }
+  }
+
+  function loadClosedAisles() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CLOSED_AISLES_KEY) || '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch (_) {
+      return [];
+    }
   }
 
   // ─── PV, PM et PP ──────────────────────────────────────────────────────────────────────────────
@@ -2200,6 +2311,60 @@
     /* Objet à étoile : sa note (artiste, qualité) passe sous la charge, pour tenir sur une ligne */
     .krr-ligne-note:has(.krr-objet) > .mention { grid-row: 1; }
     .krr-ligne-note:has(.krr-objet) > p { grid-column: 2 / 4; }
+  `;
+
+  const SHOP_CSS = `
+    .krr-commerce.panel-body { padding: 4px 6px 6px; container-type: inline-size; }
+    /* Une ligne : image, nom (et nom personnalisé dessous), stock, prix */
+    .krr-commerce > .krr-article {
+      display: grid; grid-template-columns: 30px minmax(0, 1fr) auto minmax(84px, auto); column-gap: 10px;
+      align-items: center; align-content: center;
+      min-height: 34px; margin: 0; padding: 3px 8px; border: 0; border-radius: 4px; background: none; box-shadow: none;
+    }
+    .krr-commerce > .krr-article:hover { background: rgba(127, 127, 127, .15); }
+    .krr-commerce > .krr-article-cache { display: none; }
+    .krr-commerce > .krr-article::before, .krr-commerce > .krr-article::after { display: none; }
+    .krr-article > img {
+      grid-area: 1 / 1 / span 2 / 2; float: none !important; width: 28px; height: 28px; margin: 0 !important;
+      border-radius: 4px; background: rgba(0, 0, 0, .25);
+    }
+    .krr-article > h4 { grid-area: 1 / 2 / span 2 / 3; margin: 0; font-size: 14px; line-height: 1.2; }
+    .krr-article > h4 > i { font-size: 11px; opacity: .55; margin-left: 3px; }
+    .krr-article > h4 > .fa-square { display: none; }
+    .krr-article > p { display: none; }
+    .krr-article-note > h4 { grid-row: 1; }
+    .krr-article-note > p { display: block; grid-area: 2 / 2; margin: 0; font-size: 11.5px; line-height: 1.2; opacity: .65; }
+    .krr-stock {
+      grid-area: 1 / 3 / span 2 / 4; padding: 0 7px; border-radius: 9px; background: rgba(127, 127, 127, .22);
+      font-size: 11.5px; line-height: 18px; white-space: nowrap;
+    }
+    .krr-stock-zero { background: #c9413a; color: #fff; }
+    /* Les deux prix côte à côte, chacun dans sa colonne */
+    .krr-article > .mention {
+      grid-area: 1 / 4 / span 2 / 5; float: none !important; color: var(--krr-commerce-texte); font-size: 14px; text-align: right; white-space: nowrap;
+    }
+    .krr-article > .mention > br { display: none; }
+    .krr-article > .mention > .xmini { display: inline-block; min-width: 36px; margin-left: 6px; font-size: 12px; opacity: .65; }
+    .krr-article > .mention:not(:has(.xmini)) { padding-right: 42px; }
+    .krr-article:not(:has(.krr-stock)) > .mention:empty { display: none; }
+    /* Colonne étroite : le second prix repasse sous le premier, pour laisser la place au nom */
+    @container (max-width: 340px) {
+      .krr-commerce > .krr-article { grid-template-columns: 28px minmax(0, 1fr) auto auto; column-gap: 6px; padding: 3px 4px; }
+      .krr-article > .mention { line-height: 1.2; }
+      .krr-article > .mention > .xmini { display: block; min-width: 0; margin: 0; }
+      .krr-article > .mention:not(:has(.xmini)) { padding-right: 0; }
+    }
+    /* Titre de catégorie */
+    .krr-commerce > .krr-rayon {
+      display: flex; align-items: center; gap: 6px; margin: 6px 0 0; padding: 7px 8px 5px; cursor: pointer; user-select: none;
+      border: 0; border-top: 1px solid rgba(127, 127, 127, .25); border-radius: 0; background: none; box-shadow: none;
+    }
+    .krr-commerce > .krr-rayon:first-child { margin-top: 0; border-top: 0; }
+    .krr-rayon > h4 { margin: 0; font-size: 12px; line-height: 16px; opacity: .75; }
+    .krr-rayon:hover > h4 { opacity: 1; }
+    .krr-rayon-nombre { font-size: 12px; opacity: .55; }
+    .krr-rayon > .fa { margin-left: auto; font-size: 10px; opacity: .75; }
+    .krr-rayon[aria-expanded="false"] > .fa { transform: rotate(180deg); }
   `;
 
   // Les boutons reprennent les classes Bootstrap du site, donc son thème.

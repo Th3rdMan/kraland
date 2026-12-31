@@ -2475,7 +2475,7 @@
       display: grid; grid-template-columns: 30px minmax(0, 1fr) auto minmax(84px, auto); column-gap: 10px;
       align-items: center; align-content: center;
       min-height: 34px; margin: 0; padding: 3px 8px; border: 0; border-radius: 4px; box-shadow: none;
-      background: linear-gradient(rgba(130, 205, 130, .17), rgba(130, 205, 130, .17)) no-repeat 0 0 / var(--krr-stock, 0%) 100%;
+      background: linear-gradient(rgba(130, 205, 130, .17), rgba(130, 205, 130, .17)) no-repeat 0 1px / var(--krr-stock, 0%) calc(100% - 2px);
     }
     .krr-commerce > .krr-article:hover { background-color: rgba(127, 127, 127, .15); }
     .krr-commerce > .krr-article-cache { display: none; }

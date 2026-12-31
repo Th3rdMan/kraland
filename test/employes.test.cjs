@@ -295,7 +295,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     }
     assert.equal(await p2.$$eval('.krr-commerce', (n) => n.length), 1);
     // Fond rempli selon le stock ; rien sans stock
-    assert.deepEqual(await p2.$$eval('.krr-article', (list) => list.map((a) => getComputedStyle(a).backgroundSize)), ['0% 100%', '51% 100%', '0% 100%', '99% 100%', '0% 100%']);
+    assert.deepEqual(await p2.$$eval('.krr-article', (list) => list.map((a) => getComputedStyle(a).backgroundSize.split(' ')[0])), ['0%', '51%', '0%', '99%', '0%']);
     await p2.close();
   });
 

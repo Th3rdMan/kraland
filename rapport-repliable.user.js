@@ -2391,7 +2391,8 @@
     .krr-carte-etat > :last-child { flex: 1; min-width: 0; }
     .krr-carte-etat .row { margin: 0; }
     .krr-carte-etat .krr-stat-colonne { padding: 0; }
-    .krr-carte .c100 { margin: 0; background-color: rgba(127, 127, 127, .3); }
+    /* Le cercle du site se règle par sa taille de texte : 66 px au lieu de 80 */
+    .krr-carte .c100 { margin: 0; font-size: 66px; background-color: rgba(127, 127, 127, .3); }
     .krr-carte .c100::after { background-color: var(--krr-carte-fond); }
     .krr-carte .c100 > span { color: inherit; }
     /* Faim : une icône et un trait fin, de la largeur de l'horloge */

@@ -257,6 +257,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     // Catégorie rechargée ou ajoutée après coup
     await p2.evaluate((html) => document.querySelector('.dashboard').insertAdjacentHTML('beforeend', html), itemPanel('Livres', [['Manuel', null]]));
     await p2.waitForFunction(() => document.querySelectorAll('.krr-ligne').length === 5);
+    assert.deepEqual(await p2.$$eval('.krr-ligne > img', (l) => [...new Set(l.map((i) => getComputedStyle(i).backgroundColor))]), ['rgba(0, 0, 0, 0)']);
     assert.deepEqual((await read())[4], row(gray, 0));
     await p2.close();
   });

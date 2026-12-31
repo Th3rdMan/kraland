@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.18.1
+// @version      1.18.2
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -62,6 +62,7 @@
   // Menu « Jouer » du site, et l'icône et la couleur de chaque page (fin de l'adresse : jouer/materiel)
   const PLAY_MENU = '.navbar li.dropdown > .dropdown-menu a[href$="jouer/plateau"]';
   const PAGE_ICONS = {
+    plateau: ['map', '#b58be0'],
     materiel: ['suitcase', '#e0a030'],
     perso: ['user', '#5bc0de'],
     bat: ['home', '#62c462'],
@@ -1423,7 +1424,8 @@
     } catch (_) {} // réseau ou stockage indisponible : on garde ce qui est affiché
   }
 
-  // Menu « Jouer » : ses pages passent en boutons sous la carte, et « Jouer » mène droit au Plateau.
+  // Menu « Jouer » : ses pages, sauf celle où l'on est, passent en boutons sous la carte, dans l'ordre du menu
+  // (Plateau d'abord), et « Jouer » mène droit au Plateau.
   // Appelé seulement quand la carte est dessinée : sur les autres pages (forum, règles…), le menu du site reste.
   function addPageButtons(card) {
     const column = card.parentElement;
@@ -1436,13 +1438,14 @@
     nav.setAttribute('role', 'navigation');
     nav.setAttribute('aria-label', 'Pages « Jouer »');
     nav.style.setProperty('--krr-pages-fond', card.style.getPropertyValue('--krr-carte-fond'));
+    // /jouer tout court affiche le Plateau
+    const here = /^\/jouer\/?$/.test(location.pathname) ? board.pathname : location.pathname;
     menu.querySelectorAll('a[href]').forEach((link) => {
-      if (link === board) return;
+      if (link.pathname === here) return;
       const [icon, color] = PAGE_ICONS[link.pathname.split('/').pop()] || ['link', '#999'];
       const btn = el('a', 'krr-page');
       btn.href = link.href;
       btn.style.setProperty('--krr-page-couleur', color);
-      if (link.pathname === location.pathname) btn.setAttribute('aria-current', 'page');
       btn.append(el('i', 'fa fa-' + icon), link.textContent.trim());
       nav.append(btn);
     });
@@ -2288,9 +2291,6 @@
     @container (max-width: 260px) { .krr-page { padding-left: 1px; padding-right: 1px; font-size: 10px; } }
     .krr-page > i { display: block; margin-bottom: 5px; font-size: 19px; color: var(--krr-page-couleur); }
     .krr-page:hover, .krr-page:focus { color: inherit; text-decoration: none; filter: brightness(1.2); }
-    .krr-page[aria-current] {
-      background: linear-gradient(color-mix(in srgb, var(--krr-page-couleur) 45%, transparent), transparent) var(--krr-pages-fond);
-    }
   `;
 
   const ITEMS_CSS = `

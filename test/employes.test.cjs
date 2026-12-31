@@ -167,7 +167,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       res.end(SHOP_PAGE);
       return;
     }
-    if (req.url === '/jouer/perso' || req.url === '/forum') {
+    if (req.url === '/jouer/perso' || req.url === '/jouer/plateau' || req.url === '/forum') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(menuPage(req.url === '/forum' ? '' : CARD));
       return;
@@ -357,7 +357,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     return {
       jouer: play.getAttribute('data-toggle') || new URL(play.href).pathname,
       menu: getComputedStyle(document.querySelector('.dropdown-menu')).display !== 'none',
-      boutons: [...document.querySelectorAll('.krr-pages > a')].map((a) => [a.textContent, a.pathname, a.getAttribute('aria-current')]),
+      boutons: [...document.querySelectorAll('.krr-pages > a')].map((a) => [a.textContent, a.pathname]),
       sousLaCarte: [...document.querySelectorAll('.krr-carte + .krr-pages')].some((n) => {
         const [card, box] = [n.previousElementSibling, n].map((e) => e.getBoundingClientRect());
         return box.top >= card.bottom && box.width === card.width;
@@ -366,7 +366,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
   });
   const pageButtons = {
     jouer: '/jouer/plateau', menu: false, sousLaCarte: true,
-    boutons: [['Matériel', '/jouer/materiel', null], ['Personnage', '/jouer/perso', 'page'], ['Bâtiments', '/jouer/bat', null], ['Employés', '/jouer/pnj', null]],
+    boutons: [['Plateau', '/jouer/plateau'], ['Matériel', '/jouer/materiel'], ['Bâtiments', '/jouer/bat'], ['Employés', '/jouer/pnj']],
   };
 
   await test('menu « Jouer » : lien vers le Plateau, autres pages en boutons sous la carte, une seule fois après un rechargement', async () => {
@@ -385,9 +385,19 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.close();
   });
 
+  await test('menu « Jouer » : sur le Plateau, les quatre autres pages', async () => {
+    const p2 = await browser.newPage();
+    await p2.goto(url.replace('/groupes', '/jouer/plateau'));
+    await p2.addScriptTag({ path: SCRIPT });
+    const { boutons } = await readMenu(p2);
+    await p2.close();
+    assert.deepEqual(boutons.map(([name]) => name), ['Matériel', 'Personnage', 'Bâtiments', 'Employés']);
+  });
+
   await test('menu « Jouer » : boutons de la largeur de la carte, et noms dans leur bouton, carte large ou étroite', async () => {
     const p2 = await browser.newPage();
-    await p2.goto(url.replace('/groupes', '/jouer/perso'));
+    // Sur le Plateau, « Personnage », le nom le plus long, est là
+    await p2.goto(url.replace('/groupes', '/jouer/plateau'));
     await p2.addStyleTag({ content: '* { box-sizing: border-box; } body { font-family: Arial, sans-serif; }' });
     await p2.addScriptTag({ path: SCRIPT });
     for (const width of [220, 270, 350, 750]) {

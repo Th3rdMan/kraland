@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.21.1
+// @version      1.21.2
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -1435,9 +1435,10 @@
     place.append(box);
   }
 
-  // « Limite : vous ne pouvez plus gagner du CT en mangeant avant de dormir. » -> 0. Sinon, la durée écrite, en minutes.
+  // « Limite : vous ne pouvez plus gagner du CT en mangeant avant de dormir. » -> 0.
+  // « Attention ! vous pouvez encore gagner 05:00 en mangeant avant de dormir. » -> la durée, en minutes.
   function foodLeft(page) {
-    const text = [...page.querySelectorAll('.alert')].map((n) => squish(n.textContent)).find((t) => /^Limite.*mang/i.test(t));
+    const text = [...page.querySelectorAll('.alert')].map((n) => squish(n.textContent)).find((t) => /gagner.*en mangeant/i.test(t));
     if (!text) return null;
     if (/ne pouvez plus/i.test(text)) return 0;
     const m = /(\d+)(?:\s*[:h]\s*(\d{2}))?/.exec(text);

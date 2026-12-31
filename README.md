@@ -1,6 +1,6 @@
 # 🛋️ Kraland Confort
 
-![Version](https://img.shields.io/badge/Version-1.21.3-blue)
+![Version](https://img.shields.io/badge/Version-1.21.4-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -80,7 +80,7 @@
   Sur les pages « Jouer », la carte de ton personnage est redessinée : le drapeau de ton empire, en entier, en bannière, puis l’avatar en entier (100 pixels de large), le nom, la fonction en entier, l’argent et les icônes de classes ; les caractéristiques en une bande ; les actions en boutons de même taille. Ce sont toujours les boutons du site, avec leurs clics et leurs infobulles. Sur la page Employés, où le site affiche « Employés » à la place de ton nom, le script remet le nom du personnage en cours, quel qu’il soit, en le lisant sur la page Bâtiments.
 
 - 🧭 **Menu « Jouer » en boutons** (hors rapport)  
-  Sur les pages « Jouer », les pages Plateau, Matériel, Personnage, Bâtiments et Employés passent en boutons sous la carte de ton personnage, sauf celle où tu es déjà, et un clic sur « Jouer » mène droit au Plateau. Ailleurs (forum, règles…), le menu du site ne change pas.
+  Sur les pages « Jouer », les pages Plateau, Matériel, Personnage, Bâtiments et Employés passent en boutons sous la carte de ton personnage, sauf celle où tu es déjà. Sur tout le site (forum, règles… compris), « Jouer » n’a plus de menu déroulant : un clic mène droit au Plateau.
 
 - 🎒 **Page Matériel** (hors rapport)  
   Chaque colonne devient une seule carte, avec un objet par ligne : l’image dans un petit cadre sans fond, le nom, puis la charge. Le cadre d’un objet personnalisé prend la couleur de son étoile. L’inventaire tient ainsi sur bien moins de hauteur, sans rien masquer ; l’ordre des objets, les clics et le repli des catégories restent ceux du site.

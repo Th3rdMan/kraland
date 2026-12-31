@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.20.0
+// @version      1.20.1
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -2388,14 +2388,17 @@
     /* Horloge, PV, PM et PP */
     .krr-carte .krr-carte-etat { display: flex; align-items: center; gap: 14px; padding: 10px 14px !important; }
     .krr-carte-etat > * { float: none; width: auto; padding: 0; }
-    .krr-carte-etat > :last-child { flex: 1; min-width: 0; }
+    /* Les barres sur 3/5 de la largeur, l'horloge centrée dans le reste */
+    .krr-carte-etat > :first-child { margin: 0 auto; }
+    .krr-carte-etat > :last-child { flex: 0 0 60%; min-width: 0; }
     .krr-carte-etat .row { margin: 0; }
     .krr-carte-etat .krr-stat-colonne { padding: 0; }
     /* Le cercle du site se règle par sa taille de texte : 66 px au lieu de 80. L'heure garde ses 16 px. */
     .krr-carte .c100 { margin: 0; font-size: 66px; background-color: rgba(127, 127, 127, .3); }
-    /* Tour de 8 px : l'anneau (.bar, .fill) s'épaissit vers l'intérieur, et le disque du centre (::after) rétrécit d'autant */
-    .krr-carte .c100 :is(.bar, .fill) { width: .76em; height: .76em; border-width: .12em; }
-    .krr-carte .c100::after { top: .12em; left: .12em; width: .76em; height: .76em; background-color: var(--krr-carte-fond); }
+    /* Tour de 8 px : l'anneau (.bar, .fill) s'épaissit vers l'intérieur, et le disque du centre (::after) rétrécit d'autant.
+       En pixels entiers (8 + 50 + 8 = 66) : un tour arrondi par le navigateur laisserait dépasser le fond gris d'un côté. */
+    .krr-carte .c100 :is(.bar, .fill) { width: 50px; height: 50px; border-width: 8px; }
+    .krr-carte .c100::after { top: 8px; left: 8px; width: 50px; height: 50px; background-color: var(--krr-carte-fond); }
     .krr-carte .c100 > span { width: 66px; font-size: 16px; line-height: 66px; color: inherit; }
     /* Faim : une icône et un trait fin, de la largeur de l'horloge */
     .krr-carte-etat > .krr-carte-horloge { display: flex; flex-direction: column; align-items: stretch; gap: 7px; }

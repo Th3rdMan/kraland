@@ -1150,7 +1150,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     const context = await browser.newContext();
     const p2 = await context.newPage();
     const script = '<scr' + 'ipt>window.essai = [".alert11", function () { updateAjax( \'ajax-order\', \'2-1-100101-1\', \'456\' ); }];</scr' + 'ipt>';
-    const open = async (load, food, path = '/jouer/perso') => {
+    const open = async (load, food, path = '/jouer/perso', strict = false) => {
       const well = load ? `<div class="well panel panel-default"> Charge ${load} · Armure 1 point </div>` : '';
       const column = `<div id="col-right"><div class="dashboard">${well}</div></div>`;
       let asked = 0;
@@ -1162,6 +1162,14 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       });
       await context.route('**/ajx/**', (route) => (food ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<div class="alert">vous ne pouvez plus gagner du CT en mangeant avant de dormir.</div>' }) : route.abort()));
       await p2.goto(url.replace('/groupes', path));
+      // Base vers un autre hôte, et extension qui refuse les adresses relatives
+      if (strict) {
+        await p2.evaluate(() => {
+          document.head.insertAdjacentHTML('afterbegin', '<base href="http://autre-hote.invalid/">');
+          const real = window.fetch;
+          window.fetch = (to, options) => (String(to).startsWith(location.origin + '/') ? real(to, options) : Promise.reject(new TypeError('adresse refusée : ' + to)));
+        });
+      }
       await p2.addScriptTag({ path: SCRIPT });
       await p2.waitForTimeout(300);
       const out = await p2.evaluate(() => {
@@ -1175,6 +1183,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       return [...out, asked];
     };
     assert.deepEqual(await open('11.52/30', true), ['Charge : 11.52 / 30', '11.52 / 30', 'success', false, true, 3, 1]);
+    assert.deepEqual(await open('11.52/30', true, '/jouer/perso', true), ['Charge : 11.52 / 30', '11.52 / 30', 'success', false, true, 3, 1]);
     assert.deepEqual(await open('22.5/30', true), ['Charge : 22.5 / 30', '22.5 / 30', 'warning', false, true, 3, 1]);
     assert.deepEqual(await open('33.1/30', false), ['Charge : 33.1 / 30 (surcharge)', '33.1 / 30', 'danger', true, true, 0, 1]);
     // La faim seule garde sa place

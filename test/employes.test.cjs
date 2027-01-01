@@ -550,6 +550,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       asked.push(empire);
       return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<table><tr><th>Nom</th><th>Sexe</th><th>Fonction</th></tr>' + lists[empire].map(citizen).join('') + '</table>' });
     });
+    await context.route('**/2/world/*', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="13"/>' }));
     await context.route('**/2/rank/*', (route) => (route.request().url().includes('/101_') ? route.abort()
       : route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"/>' })));
     const read = async () => {
@@ -558,7 +559,10 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
         const icon = a.querySelector('.krr-poste');
         if (!icon) return null;
         const [i, f] = [icon, a.querySelector('[src*="/world/"]')].map((n) => n.getBoundingClientRect());
-        return [icon.src.split('/rank/')[1], icon.title, i.right <= f.left && f.left - i.right < 12 && i.top < f.bottom];
+        const v = a.querySelector('[src*="/pdv"]').getBoundingClientRect();
+        // Deux carrés égaux côte à côte, et la barre dessous, d'un bord à l'autre
+        return [icon.src.split('/rank/')[1], icon.title, i.width === 24 && i.height === 24 && f.width === 24 && f.height === 24
+          && i.top === f.top && i.right < f.left && v.left === i.left && v.right === f.right && v.top >= f.bottom];
       }));
     };
     const expected = [['8_8.png', 'Ministre de l\'Information', true], ['52.png', 'Capitaine Lunaire', true], null, ['51_1.png', 'Gouverneure Brume', true], null, null, null];
@@ -572,6 +576,10 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       assert.deepEqual(await read(), expected);
       assert.deepEqual([...asked].sort(), ['kraland', 'ruthvenie']);
     }
+    // Sans poste, le drapeau et la barre restent alignés sur les autres ; la carte d'un PNJ ne change pas
+    const sides = await p2.$$eval('#g a', (cards) => [0, 2, 4].map((n) => ['world', 'pdv'].map((s) => { const r = cards[n].querySelector(`[src*="/${s}"]`).getBoundingClientRect(); return [r.left, r.width, r.height].join(); })));
+    assert.deepEqual(sides[1], sides[0]);
+    assert.ok(sides[2][0].endsWith(',20,13') && sides[2][1].endsWith(',20,8'), String(sides[2]));
     // Plus d'une heure après : relues, et le poste perdu n'est plus affiché
     lists.kraland = [['Ana Brume', 2000, '']];
     lists.ruthvenie.push(['Léon Sable', 1002, 'Ministre de la Guerre']);

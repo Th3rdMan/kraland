@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.22.1
+// @version      1.22.2
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -2342,8 +2342,11 @@
   const PLAYER_CARD = 'td > a.ds_game:not(:has(button.xmini, '
     + 'img.pull-left:is([src*="/2/npc/"], [src*="/2/mat/"], [src*="/2/map/"])))';
   // Grand drapeau (flag8.gif, 200 × 140) de chaque petit drapeau du site (f8.png, 20 × 13)
+  const flagUrl = (n) => `url("//img7.kraland.org/2/world/flag${n}.gif")`;
   const flagCss = (selector, property) => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `
-    ${selector}:has(img[src$="/2/world/f${n}.png"])::before { ${property}: url("//img7.kraland.org/2/world/flag${n}.gif"); }`).join('');
+    ${selector}:has(img[src$="/2/world/f${n}.png"])::before { ${property}: ${flagUrl(n)}; }`).join('');
+  // Poste, drapeau et barre de vie, à droite de la carte d'un joueur
+  const PLAYER_SIDE = PLAYER_CARD + ' > .mention:has(img[src*="/2/world/f"])';
 
   // Cartes des groupes. Tout en CSS pour les avatars et les drapeaux : les groupes rechargés suivent d'eux-mêmes.
   const GROUP_CSS = `
@@ -2366,9 +2369,15 @@
       content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
       background: center / 106% auto no-repeat; opacity: .15;
     }${flagCss(PLAYER_CARD, 'background-image')}
-    /* Icône du poste, à gauche du drapeau et de la barre de vie */
-    .mention:has(> .krr-poste) { display: flex; align-items: flex-start; gap: 6px; }
-    .krr-poste { width: 24px; height: 24px; border-radius: 3px; }
+    /* Icône du poste et drapeau en deux carrés égaux, et la barre de vie dessous, sur la largeur des deux (même sans poste,
+       pour que les barres se comparent). Le petit drapeau (20 × 13) serait flou : le grand le remplace, symbole au centre. */
+    ${PLAYER_SIDE} { display: grid; grid-template-columns: 24px 24px; gap: 1px 4px; }
+    ${PLAYER_SIDE} > div { display: contents; }
+    ${PLAYER_SIDE} br { display: none; }
+    ${PLAYER_SIDE} :is(.krr-poste, img[src*="/2/world/f"]) { grid-area: 1 / 1; width: 24px; height: 24px; border-radius: 3px; }
+    ${PLAYER_SIDE} img[src*="/2/world/f"] { grid-column: 2; object-fit: cover; }
+    ${PLAYER_SIDE} img[src*="/2/pdv"] { grid-area: 2 / 1 / auto / span 2; width: 52px; height: 8px; image-rendering: pixelated; }
+    ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `${PLAYER_SIDE} img[src$="/2/world/f${n}.png"] { content: ${flagUrl(n)}; }`).join('\n    ')}
     .krr-masque { display: none !important; }
     .krr-type-court { display: none; }
     .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }

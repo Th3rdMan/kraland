@@ -101,7 +101,7 @@
   Sous l’horloge du CT de ton personnage, une petite barre montre les heures de CT déjà gagnées en mangeant depuis ton dernier sommeil. Le maximum est de 5 heures, ou 6 pour le type Gourmand. L’icône est verte quand la barre est pleine, rouge quand elle est vide, orange entre les deux. Au survol : le chiffre, et ce que tu peux encore gagner avant de dormir.
 
 - ❤️ **Barre de vie sans trait blanc** (hors rapport)  
-  L’image de la barre de vie, sous le drapeau, commence par deux lignes blanches qui ressortent sur le thème sombre : elles sont masquées. La jauge ne change pas.
+  L’image de la barre de vie, sous le drapeau, commence par deux lignes blanches qui ressortent sur le thème sombre : elles sont masquées, avec le bord gris. Le tour de la jauge est un peu transparent ; son niveau et ses couleurs ne changent pas.
 
 ---
 

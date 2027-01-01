@@ -2349,8 +2349,12 @@
 
   // Cartes des groupes. Tout en CSS pour les avatars et les drapeaux : les groupes rechargés suivent d'eux-mêmes.
   const GROUP_CSS = `
-    /* Barre de vie sous le drapeau : l'image commence par 2 lignes blanches, visibles sur le thème sombre */
-    img[src*="/2/pdv"][height="8"] { clip-path: inset(2px 0 0 0); }
+    /* Barre de vie sous le drapeau. L'image (20 × 8) a 2 lignes blanches en haut, puis un bord gris : il n'en reste que
+       la jauge (colonnes 1 à 18, lignes 3 à 6). Son tour blanc, d'un pixel, est un peu transparent. */
+    img[src*="/2/pdv"][height="8"] {
+      clip-path: inset(3px 1px 1px);
+      mask: linear-gradient(#000 0 0) 2px 4px / 16px 2px no-repeat, linear-gradient(rgba(0, 0, 0, .6) 0 0);
+    }
     /* Avatars centrés entre le bord de la carte et le nom, qui ne bouge pas : le site laisse 16 px à gauche
        et 3 à droite (posés dans la balise, d'où !important) */
     td > a.ds_game > img.pull-left[width="32"]:not([src*="/2/mat/"], [src*="/2/map/"]) {
@@ -2376,10 +2380,10 @@
     ${PLAYER_SIDE} br { display: none; }
     ${PLAYER_SIDE} :is(.krr-poste, img[src*="/2/world/f"]) { grid-area: 1 / 1; width: 24px; height: 24px; border-radius: 3px; }
     ${PLAYER_SIDE} img[src*="/2/world/f"] { grid-column: 2; object-fit: cover; object-position: center; }
-    /* L'image (20 × 8) a 2 lignes blanches en haut et un bord gris : agrandie à 58 × 16, il n'en reste que la jauge, 52 × 8 */
+    /* Agrandie à 58 × 16, dont 52 × 8 visibles */
     ${PLAYER_SIDE} img[src*="/2/pdv"] {
       grid-area: 2 / 1 / auto / span 2; width: 58px; height: 16px; max-width: none; margin: -6px -3px -2px; clip-path: inset(6px 3px 2px round 2px);
-      object-fit: fill; image-rendering: pixelated;
+      mask-position: 6px 8px, 0 0; mask-size: 46px 4px, auto; object-fit: fill; image-rendering: pixelated;
     }
     ${PLAYER_SIDE}::after {
       content: ""; grid-area: 1 / 2; width: 24px; height: 24px; border-radius: 3px; background: center / cover no-repeat;

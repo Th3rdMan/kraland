@@ -503,7 +503,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.deepEqual(gaps, { joueur: centered, pnj: centered, 'pnj-image-perso': centered, 'pnj-sans-bouton': centered, objet: site, batiment: site });
   });
 
-  await test('barre de vie : 2 lignes blanches masquées, jauge et taille inchangées', async () => {
+  await test('barre de vie : 2 lignes blanches et bord masqués, tour un peu transparent, jauge et taille inchangées', async () => {
     const shot = await page.locator('#vie img').screenshot();
     const rows = await page.evaluate(async (data) => {
       const img = new Image();
@@ -513,7 +513,9 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       ctx.drawImage(img, 0, 0);
       return [img.width, img.height, ...Array.from({ length: 8 }, (_, y) => [...ctx.getImageData(10, y, 1, 1).data].slice(0, 3).join())];
     }, shot.toString('base64'));
-    assert.deepEqual(rows, [20, 8, ...Array(2).fill('255,0,255'), ...Array(6).fill('51,51,51')]);
+    const frame = rows[5];
+    assert.ok(!['255,0,255', '51,51,51'].includes(frame), 'tour mélangé au fond : ' + frame);
+    assert.deepEqual(rows, [20, 8, ...Array(3).fill('255,0,255'), frame, '51,51,51', '51,51,51', frame, '255,0,255']);
   });
 
   await test('drapeau en fond : cartes des joueurs seulement, sous le contenu', async () => {

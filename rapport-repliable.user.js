@@ -1819,6 +1819,14 @@
       nav.append(btn);
     });
     card.after(nav);
+    // Carte fermée : le bouton du site qui la rouvre (trois traits) devient « Fiche », comme les autres. Son clic reste.
+    const reopen = column.querySelector(':scope > .mini-submenu:not(.krr-page)');
+    if (!reopen) return;
+    reopen.classList.add('krr-page');
+    reopen.setAttribute('role', 'button');
+    reopen.style.setProperty('--krr-pages-fond', card.style.getPropertyValue('--krr-carte-fond'));
+    reopen.style.setProperty('--krr-page-couleur', '#4fc3b0');
+    reopen.append(el('i', 'fa fa-id-card'), 'Fiche');
   }
 
   // « Jouer » mène droit au Plateau, sans menu déroulant, sur tout le site (forum, règles… compris)
@@ -3040,9 +3048,15 @@
       background: linear-gradient(rgba(255, 255, 255, .13), rgba(255, 255, 255, 0)) var(--krr-pages-fond);
       color: inherit; font-size: 11px; line-height: 1.3; text-align: center;
     }
-    /* Carte fermée par sa croix : le site réduit la colonne (col-md-1). Les boutons s'empilent sous le bouton du menu,
+    /* Carte fermée par sa croix : le site réduit la colonne (col-md-1). Les boutons s'empilent sous « Fiche »,
        au lieu de passer derrière les cadres ; sous 992 px, la colonne garde toute la largeur de la page. */
-    .col-md-1 > .krr-pages { margin-top: 10px; }
+    .col-md-1 > .krr-pages { margin-top: 4px; }
+    .mini-submenu.krr-page {
+      box-sizing: border-box; width: auto; min-width: 70px; border-color: rgba(0, 0, 0, .4); border-bottom-color: var(--krr-page-couleur); cursor: pointer;
+      font-size: 10px;
+    }
+    .mini-submenu.krr-page > .icon-bar { display: none; }
+    @media (max-width: 991px) { .mini-submenu.krr-page { width: 70px; } }
     @media (min-width: 992px) {
       .col-md-1 > .krr-pages { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(min-content, 1fr); }
     }

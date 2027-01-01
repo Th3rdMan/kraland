@@ -584,6 +584,10 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     const p2 = await browser.newPage();
     await p2.setViewportSize({ width: 1280, height: 800 });
     await p2.goto(url.replace('/groupes', '/jouer/plateau'));
+    await p2.evaluate(() => {
+      document.querySelector('#col-left').insertAdjacentHTML('afterbegin', '<div class="mini-submenu" style="display:none"><span class="icon-bar">-</span><span class="icon-bar">-</span></div>');
+      document.querySelector('.mini-submenu').onclick = () => { window.rouvre = (window.rouvre || 0) + 1; };
+    });
     await p2.addStyleTag({ content: '* { box-sizing: border-box; } body { font-family: Arial, sans-serif; } .col-md-1 { width: 70px; } .col-md-3 { width: 270px; }' });
     await p2.addScriptTag({ path: SCRIPT });
     // Ce que fait le site quand on ferme puis rouvre la carte
@@ -596,6 +600,12 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     }, open);
     assert.deepEqual(await read(true), { lignes: 1, depasse: false });
     assert.deepEqual(await read(false), { lignes: 4, depasse: false });
+    // Les trois traits du site deviennent « Fiche », à la largeur des autres boutons ; un clic rouvre toujours la carte
+    await p2.$eval('.mini-submenu', (b) => { b.style.display = 'block'; });
+    assert.deepEqual(await p2.$eval('.mini-submenu', (b) => [b.innerText.trim(), b.offsetWidth === document.querySelector('.krr-pages > a').offsetWidth, b.querySelectorAll('.fa-id-card').length]), ['Fiche', true, 1]);
+    await p2.click('.mini-submenu');
+    assert.equal(await p2.evaluate(() => window.rouvre), 1);
+    await p2.$eval('.mini-submenu', (b) => { b.style.display = 'none'; });
     assert.deepEqual(await read(true), { lignes: 1, depasse: false });
     await p2.setViewportSize({ width: 800, height: 800 });
     assert.equal((await read(false)).lignes, 1);

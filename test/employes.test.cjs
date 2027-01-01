@@ -503,7 +503,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.deepEqual(gaps, { joueur: centered, pnj: centered, 'pnj-image-perso': centered, 'pnj-sans-bouton': centered, objet: site, batiment: site });
   });
 
-  await test('barre de vie : 2 lignes blanches masquées, jauge et taille inchangées', async () => {
+  await test('barre de vie : 2 lignes blanches et bord masqués, tour un peu transparent, jauge et taille inchangées', async () => {
     const shot = await page.locator('#vie img').screenshot();
     const rows = await page.evaluate(async (data) => {
       const img = new Image();
@@ -513,7 +513,9 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       ctx.drawImage(img, 0, 0);
       return [img.width, img.height, ...Array.from({ length: 8 }, (_, y) => [...ctx.getImageData(10, y, 1, 1).data].slice(0, 3).join())];
     }, shot.toString('base64'));
-    assert.deepEqual(rows, [20, 8, ...Array(2).fill('255,0,255'), ...Array(6).fill('51,51,51')]);
+    const frame = rows[5];
+    assert.ok(!['255,0,255', '51,51,51'].includes(frame), 'tour mélangé au fond : ' + frame);
+    assert.deepEqual(rows, [20, 8, ...Array(3).fill('255,0,255'), frame, '51,51,51', '51,51,51', frame, '255,0,255']);
   });
 
   await test('drapeau en fond : cartes des joueurs seulement, sous le contenu', async () => {
@@ -537,7 +539,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     const player = (name, flag, text = '', pnj = '') => `<tr><td><a class="list-group-item ds_game alert1" href="#" style="display:block;width:300px;height:60px"><span class="mention pull-right" style="float:right"><div style="font-size:4px;">`
       + `<img src="/2/world/f${flag}.png" alt="${flag}" width="20" height="13"><br><img src="/2/pdv1.png" width="20" height="8"></div></span>`
       + `<img src="/avatars/x.gif" width="32" height="32" class="pull-left" alt=""><h4 class="list-group-item-heading nomargin">${name}${pnj}</h4><p class="list-group-item-text">${text}</p></a></td></tr>`;
-    const body = '<!DOCTYPE html><meta charset="utf-8"><table id="g">' + player('Gaspard <i></i>Tournesol', 8) + player('Zoé Lune', 8) + player('Léon Sable', 8, '[Ministre de la Guerre]')
+    const body = '<!DOCTYPE html><meta charset="utf-8"><style>img { object-fit: cover; object-position: left top; }</style><table id="g">' + player('Gaspard <i></i>Tournesol', 8) + player('Zoé Lune', 8) + player('Léon Sable', 8, '[Ministre de la Guerre]')
       + player('Ana Brume', 1) + player('Carriole', 8, '[Roi]', ' <button class="xmini">PNJ</button>') + player('Hugo Vent', 9) + player('Casse Image', 8) + '</table>';
     const citizen = ([name, code, title]) => `<tr><td><a href="#">${name}</a></td><td><span class="invisible">2</span></td><td><span class="invisible">${code}</span>${title}</td><td></td></tr>`;
     const lists = {
@@ -550,6 +552,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       asked.push(empire);
       return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<table><tr><th>Nom</th><th>Sexe</th><th>Fonction</th></tr>' + lists[empire].map(citizen).join('') + '</table>' });
     });
+    await context.route('**/2/world/*', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="13"/>' }));
     await context.route('**/2/rank/*', (route) => (route.request().url().includes('/101_') ? route.abort()
       : route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"/>' })));
     const read = async () => {
@@ -558,7 +561,10 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
         const icon = a.querySelector('.krr-poste');
         if (!icon) return null;
         const [i, f] = [icon, a.querySelector('[src*="/world/"]')].map((n) => n.getBoundingClientRect());
-        return [icon.src.split('/rank/')[1], icon.title, i.right <= f.left && f.left - i.right < 12 && i.top < f.bottom];
+        const v = a.querySelector('[src*="/pdv"]').getBoundingClientRect();
+        // Deux carrés égaux côte à côte, et 4 px dessous la barre (3 px rognés de chaque côté, 6 en haut), d'un bord à l'autre
+        return [icon.src.split('/rank/')[1], icon.title, i.width === 24 && i.height === 24 && f.width === 24 && f.height === 24
+          && getComputedStyle(a.querySelector('[src*="/pdv"]')).objectFit === 'fill' && getComputedStyle(a.querySelector('[src*="/world/"]')).objectPosition === '50% 50%' && i.top === f.top && i.right < f.left && v.left + 3 === i.left && v.right - 3 === f.right && v.top + 6 === f.bottom + 4];
       }));
     };
     const expected = [['8_8.png', 'Ministre de l\'Information', true], ['52.png', 'Capitaine Lunaire', true], null, ['51_1.png', 'Gouverneure Brume', true], null, null, null];
@@ -572,6 +578,13 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       assert.deepEqual(await read(), expected);
       assert.deepEqual([...asked].sort(), ['kraland', 'ruthvenie']);
     }
+    // Sans poste, le drapeau et la barre restent alignés sur les autres ; la carte d'un PNJ ne change pas
+    const sides = await p2.$$eval('#g a', (cards) => [0, 2, 4].map((n) => ['world', 'pdv'].map((s) => { const r = cards[n].querySelector(`[src*="/${s}"]`).getBoundingClientRect(); return [r.left, r.width, r.height, r.top - cards[n].getBoundingClientRect().top].join(); })));
+    // Le grand drapeau recouvre le petit, qui reste dessous au cas où il ne se charge pas
+    assert.deepEqual(await p2.$$eval('#g .mention', (list) => [0, 3, 4].map((n) => [/flag\d/.exec(getComputedStyle(list[n], '::after').backgroundImage)?.[0], getComputedStyle(list[n].querySelector('[src*="/world/"]')).content])),
+      [['flag8', 'normal'], ['flag1', 'normal'], [undefined, 'normal']]);
+    assert.deepEqual(sides[1], sides[0]);
+    assert.ok(sides[2][0].includes(',20,13,') && sides[2][1].includes(',20,8,'), String(sides[2]));
     // Plus d'une heure après : relues, et le poste perdu n'est plus affiché
     lists.kraland = [['Ana Brume', 2000, '']];
     lists.ruthvenie.push(['Léon Sable', 1002, 'Ministre de la Guerre']);

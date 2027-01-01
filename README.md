@@ -1,6 +1,6 @@
 # 🛋️ Kraland Confort
 
-![Version](https://img.shields.io/badge/Version-1.26.0-blue)
+![Version](https://img.shields.io/badge/Version-1.27.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -85,6 +85,9 @@
 - 🎴 **Carte de personnage** (hors rapport)  
   Sur les pages « Jouer », la carte de ton personnage est redessinée : le drapeau de ton empire, en entier, en bannière, puis l’avatar en entier (100 pixels de large), le nom, la fonction en entier, l’argent et les icônes de classes ; les caractéristiques en une bande ; les actions en boutons de même taille. Ce sont toujours les boutons du site, avec leurs clics et leurs infobulles. Sur la page Employés, où le site affiche « Employés » à la place de ton nom, le script remet le nom du personnage en cours, quel qu’il soit, en le lisant sur la page Bâtiments.
 
+- 🧩 **Icônes de vocation** (hors rapport)  
+  Les 96 vocations (carrières, types, politique, combat, pouvoirs) ont chacune une icône au trait, dans un même style et à la couleur du texte, à la place des images du site : sur la carte de ton personnage et dans les pages des règles. L’image d’origine est masquée, pas supprimée. Une vocation inconnue du script garde la sienne.
+
 - 🧭 **Menu « Jouer » en boutons** (hors rapport)  
   Sur les pages « Jouer », les pages Plateau, Matériel, Personnage, Bâtiments et Employés passent en boutons sous la carte de ton personnage, sauf celle où tu es déjà. Sur tout le site (forum, règles… compris), « Jouer » n’a plus de menu déroulant : un clic mène droit au Plateau.
 
@@ -110,14 +113,14 @@
 
 ## 🎯 Objectif
 
-Kraland Confort ne touche qu’à l’affichage (le rapport, le menu « Jouer », la page Matériel, le cadre du bâtiment, les commerces, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar, le poste et le fond de carte des joueurs, le trait blanc de la barre de vie, et la carte de ton personnage). Il reste volontairement simple et passif :
+Kraland Confort ne touche qu’à l’affichage (le rapport, le menu « Jouer », la page Matériel, le cadre du bâtiment, les commerces, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar, le poste et le fond de carte des joueurs, le trait blanc de la barre de vie, les images des vocations, et la carte de ton personnage). Il reste volontairement simple et passif :
 
 - pas de requête réseau, sauf les images de drapeaux, prises sur le serveur d’images du site, la page Bâtiments, lue une fois à chaque ouverture des pages Employés et Personnage pour y trouver ton nom, la fenêtre « Dormir », lue sans l’ouvrir à chaque page « Jouer » pour la barre de faim, la page Matériel, lue à chaque page « Jouer » pour la barre de charge, la fenêtre du bâtiment où tu es, lue sans l’ouvrir quand son nom est coupé, la liste des citoyens des empires des joueurs présents dans les groupes, relue au plus une fois par heure, et les icônes de poste, prises sur le serveur d’images du site, et l’export quand tu le demandes : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
 - pas d’action en jeu ;
 - pas de texte supprimé : tout est replié ou masqué, rien n’est effacé ;
 - pas de données envoyées ailleurs : les réglages, et le nom et l’avatar de ton personnage, restent dans le `localStorage` du navigateur.
 
-Le script est actif sur tout `kraland.org`, mais ne modifie que les tableaux du rapport et, dans les cartes de groupe, les étoiles, le type des PNJ, les avatars, le fond et la barre de vie, ainsi que la carte de ton personnage, le menu « Jouer », la page Matériel, les commerces et l’étoile du matériel. Les filtres et les icônes n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré ; ailleurs, rien n’est masqué.
+Le script est actif sur tout `kraland.org`, mais ne modifie que les tableaux du rapport et, dans les cartes de groupe, les étoiles, le type des PNJ, les avatars, le fond et la barre de vie, ainsi que la carte de ton personnage, le menu « Jouer », la page Matériel, les commerces, l’étoile du matériel et les images des vocations. Les filtres et les icônes n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré ; ailleurs, rien n’est masqué.
 
 ---
 
@@ -245,6 +248,7 @@ Les icônes que Font Awesome 5.6.3 (la version chargée par le site) n’a pas s
 - **Baril** (pétrole) : [game-icons.net](https://game-icons.net), par Skoll, licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 - **Chopes qui trinquent** (tournée) : deux chopes de [Font Awesome Free](https://fontawesome.com/license/free), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), inclinées et rapprochées.
 - **Billet et pièce** (loterie) : billet de [Font Awesome Free](https://fontawesome.com/license/free), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), avec une pièce ajoutée.
+- **Vocations** : 69 icônes de [Lucide](https://lucide.dev) 1.8.0, licence [ISC](https://lucide.dev/license) (dont boussole, réticule, cible et terminal, venus de [Feather](https://feathericons.com), licence MIT), et 27 dessinées pour ce script (noms en « x- » dans la table `VOCATIONS`).
 - **Révérence, grappe de raisin, porte où l’on frappe, tarte lancée, fourche et torche** : dessinées pour ce script, sous sa licence.
 
 ---

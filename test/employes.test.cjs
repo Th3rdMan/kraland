@@ -748,6 +748,52 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.deepEqual(card, { nom: 'Gaspard Tournesol', fonction: 'Ministre de l\'Information', banniere: 'flag3', lignes: [1, 1], memeLargeur: true, classes: ['Artiste 6'], etoileDansLeCoin: true, avatar: [100, 175], fonds: Array(3).fill('rgba(0, 0, 0, 0)'), boutons: 14 });
   });
 
+  await test('vocations : 96 icônes uniques, nom accessible, décoratives à côté du nom', async () => {
+    const card = await page.$eval('#col-left .krr-carte .alert101', (a) => {
+      const [img, icon] = a.children;
+      return [getComputedStyle(img).display, icon.getAttribute('role'), icon.getAttribute('aria-label'), icon.getBoundingClientRect().width, !!icon.querySelector('title')];
+    });
+    assert.deepEqual(card, ['none', 'img', 'Artiste', 24, false]); // le bouton a déjà son infobulle
+    const keys = {
+      1: [27, 25, 14, 6, 22, 17, 26, 21, 12, 15, 3, 20, 19, 2, 24, 23, 10, 9, 4, 8, 16, 1, 7, 13, 11, 5, 18],
+      2: [53, 14, 12, 11, 3, 1, 4, 7, 5, 52, 50, 10, 6, 8, 15, 51, 9, 13, 2],
+      3: [1, 10, 13, 8, 15, 4, 12, 14, 16, 11, 17, 2, 3, 6],
+      4: [1, 2, 11, 12, 13, 14, 15, 21, 23, 24],
+      5: [1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14, 31, 51, 52, 53, 54, 55, 56, 57, 58, 60, 62, 63, 101, 102, 106],
+    };
+    const paths = Object.entries(keys).flatMap(([d, list]) => list.map((n) => d + '/' + n));
+    await page.evaluate((list) => {
+      const img = (p) => '<img src="/2/voc/' + p + '.png" width="16" height="16" style="margin-top:-2px;">';
+      const box = document.createElement('div');
+      box.id = 'vocations';
+      box.innerHTML = list.map((p) => '<a href="#" class="seule">' + img(p) + '</a>').join('')
+        + '<a href="#" class="menu"><span>' + img('1/9') + '</span>Mentat</a><a href="#" class="inconnue">' + img('9/99') + '</a>';
+      document.body.append(box);
+    }, paths);
+    await page.waitForSelector('#vocations .menu svg');
+    const out = await page.$eval('#vocations', (box) => {
+      const alone = [...box.querySelectorAll('.seule > svg')];
+      const menu = box.querySelector('.menu svg');
+      return {
+        icones: alone.length,
+        dessins: new Set(alone.map((s) => s.innerHTML.replace(/<title>.*<\/title>/, ''))).size,
+        noms: new Set(alone.map((s) => s.getAttribute('aria-label'))).size,
+        infobulles: alone.every((s) => s.querySelector('title').textContent === s.getAttribute('aria-label')),
+        cadre: alone.filter((s) => { const b = s.getBBox(); return b.x < 0 || b.y < 0 || b.x + b.width > 24 || b.y + b.height > 24; }).map((s) => s.getAttribute('aria-label')),
+        menu: [menu.getAttribute('aria-hidden'), menu.getAttribute('width'), menu.style.marginTop, menu.hasAttribute('role')],
+        inconnue: [box.querySelectorAll('.inconnue svg').length, getComputedStyle(box.querySelector('.inconnue img')).display !== 'none'],
+      };
+    });
+    assert.deepEqual(out, { icones: 96, dessins: 96, noms: 96, infobulles: true, cadre: [], menu: ['true', '16', '-2px', false], inconnue: [0, true] });
+    // L'image change après coup : l'icône suit, sans doublon
+    await page.$eval('#vocations .seule > img', (img) => { img.src = '/2/voc/4/15.png'; });
+    await page.waitForFunction(() => {
+      const icons = document.querySelectorAll('#vocations .seule:first-child > svg');
+      return icons.length === 1 && icons[0].getAttribute('aria-label') === 'Lame avec Panache';
+    });
+    await page.$eval('#vocations', (box) => box.remove());
+  });
+
   await test('carte de personnage : avatar très bas, le nom reste sous la bannière', async () => {
     const gap = await page.$eval('#col-left .krr-carte-entete', (header) => {
       const img = header.querySelector('.alert100 img');

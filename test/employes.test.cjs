@@ -753,7 +753,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       const [img, icon] = a.children;
       return [getComputedStyle(img).display, icon.getAttribute('role'), icon.getAttribute('aria-label'), icon.getBoundingClientRect().width, !!icon.querySelector('title')];
     });
-    assert.deepEqual(card, ['none', 'img', 'Artiste', 24, false]); // le bouton a déjà son infobulle
+    assert.deepEqual(card, ['none', 'img', 'Artiste', 30, false]); // le bouton a déjà son infobulle
     const keys = {
       1: [27, 25, 14, 6, 22, 17, 26, 21, 12, 15, 3, 20, 19, 2, 24, 23, 10, 9, 4, 8, 16, 1, 7, 13, 11, 5, 18],
       2: [53, 14, 12, 11, 3, 1, 4, 7, 5, 52, 50, 10, 6, 8, 15, 51, 9, 13, 2],

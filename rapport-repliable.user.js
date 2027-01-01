@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.26.0
+// @version      1.27.0
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste, et joueurs présents résumés en haut du Plateau. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -113,6 +113,9 @@
   // Page « Jouer » légère où le site affiche le vrai nom
   const NAME_PAGE = '/jouer/bat';
   const LOAD_PAGE = '/jouer/materiel';
+  // Image d'une vocation : domaine (1 carrière, 2 type, 3 politique, 4 combat, 5 pouvoir) et numéro
+  const VOCATION_IMAGES = 'img[src*="/2/voc/"], img[data-krr-voc]';
+  const VOCATION_RE = /\/2\/voc\/(\d+\/\d+)\.png/;
   // Boutons PV, PM et PP du personnage, dans la colonne de gauche du plateau, et PdB du bâtiment où il est
   const STATS = 'a.btn.alert141, a.btn.alert142, a.btn.alert143, a.btn.alert41';
 
@@ -175,6 +178,8 @@
   // Ligne -> son texte au dernier passage, pour ne la revoir que si elle change
   const skipped = new WeakMap();
   const classified = new WeakMap();
+  // Image d'une vocation -> { key, icon } : l'icône qui la remplace
+  const vocationIcons = new WeakMap();
   let uid = 0;
 
   // ─── Démarrage et suivi ────────────────────────────────────────────────────────────────────────
@@ -1306,6 +1311,7 @@
     scanTypes(document);
     attempt(scanRanks);
     attempt(scanPresent);
+    attempt(scanVocations);
     new MutationObserver((mutations) => {
       for (const mu of mutations) {
         if (mu.type === 'childList') {
@@ -1330,6 +1336,7 @@
       attempt(scanBuildings);
       attempt(scanRanks);
       attempt(scanPresent);
+      attempt(scanVocations);
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'class'] });
   }
 
@@ -1361,6 +1368,56 @@
       label.classList.add(color);
     }
     if (!img.classList.contains('krr-masque')) img.classList.add('krr-masque');
+  }
+
+  // Icône de chaque vocation (carte de personnage, menus et titres des règles) à la place de son image,
+  // qui est masquée et non supprimée. Une vocation inconnue garde la sienne.
+  function scanVocations() {
+    for (const img of document.querySelectorAll(VOCATION_IMAGES)) {
+      const m = VOCATION_RE.exec(img.src);
+      const key = m && VOCATIONS[m[1]] ? m[1] : '';
+      const shown = vocationIcons.get(img);
+      if (shown ? shown.key === key && shown.icon.parentElement === img.parentElement : !key) continue;
+      // Icône déjà posée par une autre copie du script : on la garde, sinon les deux se remplaceraient sans fin
+      const next = img.nextElementSibling;
+      if (key && img.dataset.krrVoc === key && next && next.matches('.krr-voc')) {
+        vocationIcons.set(img, { key, icon: next });
+        continue;
+      }
+      // Image changée, ou déplacée sans son icône
+      if (shown) shown.icon.remove();
+      vocationIcons.delete(img);
+      img.dataset.krrVoc = key;
+      if (!key) continue;
+      const icon = vocationIcon(key, img);
+      img.after(icon);
+      vocationIcons.set(img, { key, icon });
+    }
+  }
+
+  // À la taille et avec les marges de l'image
+  function vocationIcon(key, img) {
+    const [name, , body] = VOCATIONS[key];
+    const size = parseInt(img.getAttribute('width'), 10) || 24;
+    const drawing = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg" class="krr-voc" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+      + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>', 'image/svg+xml');
+    const icon = document.importNode(drawing.documentElement, true);
+    icon.setAttribute('width', size);
+    icon.setAttribute('height', size);
+    icon.style.cssText = img.style.cssText;
+    // Seule dans son bouton, l'icône porte le nom ; à côté du nom, elle est décorative
+    const host = img.closest('a, button, h1, h2, h3, h4, h5, h6, td, li, p') || img.parentElement;
+    if (host.textContent.trim()) return icon;
+    icon.removeAttribute('aria-hidden');
+    icon.setAttribute('role', 'img');
+    icon.setAttribute('aria-label', name);
+    // L'infobulle d'un parent suffit ; celle de l'image, masquée, ne se voit plus
+    if (!img.parentElement.closest('[title]:not([title=""]), [data-original-title]')) {
+      const title = document.createElementNS(icon.namespaceURI, 'title');
+      title.textContent = name;
+      icon.prepend(title);
+    }
+    return icon;
   }
 
   function scanTypes(root) {
@@ -1576,7 +1633,10 @@
     if (job) completeJob(job);
     header.prepend(avatar);
     name.after(...[job, coins && coins.parentElement, classes].filter(Boolean));
-    if (classes) classes.classList.add('krr-carte-classes');
+    if (classes) {
+      classes.classList.add('krr-carte-classes');
+      attempt(() => addLevels(classes));
+    }
     // L'étoile n'est pas une classe : elle passe dans le coin, en face de la croix
     if (star) header.prepend(star);
 
@@ -1592,6 +1652,19 @@
     attempt(() => addPageButtons(card));
     attempt(() => addGauges(card));
     if (job) attempt(() => addCardRank(job, name, named));
+  }
+
+  // Niveau de chaque vocation, lu dans son infobulle (« Artiste 6 ») : six segments sous l'icône, remplis jusqu'au niveau
+  function addLevels(classes) {
+    for (const button of classes.querySelectorAll(':scope > a')) {
+      const m = /\s([1-6])$/.exec((button.dataset.originalTitle || button.title).trim());
+      if (!m) continue;
+      const level = el('span', 'krr-niveau');
+      level.style.setProperty('--krr-niveau', m[1]);
+      level.setAttribute('role', 'img');
+      level.setAttribute('aria-label', 'niveau ' + m[1] + ' sur 6');
+      button.append(level);
+    }
   }
 
   // Ton poste : son icône à la place du petit drapeau, que la bannière montre déjà. Le drapeau est seulement masqué,
@@ -2527,6 +2600,153 @@
     'tarte': ['0 0 24 24', '<g transform="translate(15.4 12) rotate(78) scale(1.02) translate(-12 -13.1)"><path d="M2.5 14.6h19l-2.1 5.1a1.3 1.3 0 0 1-1.2.8H5.8a1.3 1.3 0 0 1-1.2-.8z"/><circle cx="7" cy="11.3" r="3"/><circle cx="12" cy="9.7" r="4"/><circle cx="17" cy="11.3" r="3"/><rect x="4" y="11" width="16" height="2.7" rx="1"/></g><path d="M1 7.4h3.8M.7 12h3.2M1 16.6h3.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'], // dessin original
   };
 
+  // Icônes des vocations, à la place des images du site : voc/<domaine>/<numéro>.png -> [nom, icône, tracé].
+  // Une seule table, une icône par vocation. Trait de 2 dans un cadre de 24 × 24, à la couleur du texte.
+  // Les noms en « x- » sont dessinés pour ce script ; les autres viennent de Lucide 1.8.0 (https://lucide.dev) :
+  //
+  // ISC License
+  //
+  // Copyright (c) 2026 Lucide Icons and Contributors
+  //
+  // Permission to use, copy, modify, and/or distribute this software for any
+  // purpose with or without fee is hereby granted, provided that the above
+  // copyright notice and this permission notice appear in all copies.
+  //
+  // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+  // WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+  // MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+  // ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+  // WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+  // ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+  // OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+  //
+  // compass, crosshair, target et terminal viennent de Feather, licence MIT :
+  //
+  // Copyright (c) 2013-present Cole Bemis
+  //
+  // Permission is hereby granted, free of charge, to any person obtaining a copy
+  // of this software and associated documentation files (the "Software"), to deal
+  // in the Software without restriction, including without limitation the rights
+  // to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  // copies of the Software, and to permit persons to whom the Software is
+  // furnished to do so, subject to the following conditions:
+  //
+  // The above copyright notice and this permission notice shall be included in all
+  // copies or substantial portions of the Software.
+  //
+  // THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  // IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  // FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  // AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  // SOFTWARE.
+  const VOCATIONS = {
+    // Carrières (27)
+    '1/27': ['Agriculteur', 'wheat', '<path d="M2 22 16 8"/><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z"/><path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/>'],
+    '1/25': ['Architecte', 'drafting-compass', '<path d="m12.99 6.74 1.93 3.44"/><path d="M19.136 12a10 10 0 0 1-14.271 0"/><path d="m21 21-2.16-3.84"/><path d="m3 21 8.02-14.26"/><circle cx="12" cy="5" r="2"/>'],
+    '1/14': ['Artiste', 'palette', '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>'],
+    '1/6': ['Assassin', 'x-dagger', '<path d="M9 9h6v6l-3 7-3-7ZM5 9h14M12 9V3M10 2h4"/>'],
+    '1/22': ['Astrologue', 'telescope', '<path d="m10.065 12.493-6.18 1.318a.934.934 0 0 1-1.108-.702l-.537-2.15a1.07 1.07 0 0 1 .691-1.265l13.504-4.44"/><path d="m13.56 11.747 4.332-.924"/><path d="m16 21-3.105-6.21"/><path d="M16.485 5.94a2 2 0 0 1 1.455-2.425l1.09-.272a1 1 0 0 1 1.212.727l1.515 6.06a1 1 0 0 1-.727 1.213l-1.09.272a2 2 0 0 1-2.425-1.455z"/><path d="m6.158 8.633 1.114 4.456"/><path d="m8 21 3.105-6.21"/><circle cx="12" cy="13" r="2"/>'],
+    '1/17': ['Avocat', 'scale', '<path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/>'],
+    '1/26': ['Cambrioleur', 'lock-keyhole-open', '<circle cx="12" cy="16" r="1"/><rect width="18" height="12" x="3" y="10" rx="2"/><path d="M7 10V7a5 5 0 0 1 9.33-2.5"/>'],
+    '1/21': ['Criminel', 'venetian-mask', '<path d="M18 11c-1.5 0-2.5.5-3 2"/><path d="M4 6a2 2 0 0 0-2 2v4a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V8a2 2 0 0 0-2-2h-3a8 8 0 0 0-5 2 8 8 0 0 0-5-2z"/><path d="M6 11c1.5 0 2.5.5 3 2"/>'],
+    '1/12': ['Diplomate', 'handshake', '<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/>'],
+    '1/15': ['Espion', 'scan-eye', '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="1"/><path d="M18.944 12.33a1 1 0 0 0 0-.66 7.5 7.5 0 0 0-13.888 0 1 1 0 0 0 0 .66 7.5 7.5 0 0 0 13.888 0"/>'],
+    '1/3': ['Explorateur', 'compass', '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/>'],
+    '1/20': ['Faussaire', 'stamp', '<path d="M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-6 0c0 2 1 2 1 3.5V13"/><path d="M20 15.5a2.5 2.5 0 0 0-2.5-2.5h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1z"/><path d="M5 22h14"/>'],
+    '1/19': ['Informaticien', 'terminal', '<path d="M12 19h8"/><path d="m4 17 6-6-6-6"/>'],
+    '1/2': ['Inquisiteur', 'x-torch', '<path d="M12 2c3 3 4 4.5 4 6.5a4 4 0 0 1-8 0c0-2 1-3 2-4 .5 1 1 1.5 1.5 1.5C12 5 12 3.5 12 2ZM7 15h10M9 15l1 7h4l1-7"/>'],
+    '1/24': ['Marin', 'anchor', '<path d="M12 6v16"/><path d="m19 13 2-1a9 9 0 0 1-18 0l2 1"/><path d="M9 11h6"/><circle cx="12" cy="4" r="2"/>'],
+    '1/23': ['Mécanicien', 'wrench', '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"/>'],
+    '1/10': ['Médecin', 'stethoscope', '<path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/>'],
+    '1/9': ['Mentat', 'brain', '<path d="M12 18V5"/><path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4"/><path d="M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5"/><path d="M17.997 5.125a4 4 0 0 1 2.526 5.77"/><path d="M18 18a4 4 0 0 0 2-7.464"/><path d="M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517"/><path d="M6 18a4 4 0 0 1-2-7.464"/><path d="M6.003 5.125a4 4 0 0 0-2.526 5.77"/>'],
+    '1/4': ['Mercenaire', 'swords', '<polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/>'],
+    '1/8': ['Missionnaire', 'x-book', '<path d="M4 20V4a2 2 0 0 1 2-2h14v20H6a2 2 0 0 1 0-4h14M12 5.5v9M9 8.5h6"/>'],
+    '1/16': ['Négociant', 'coins', '<path d="M13.744 17.736a6 6 0 1 1-7.48-7.48"/><path d="M15 6h1v4"/><path d="m6.134 14.768.866-.5 2 3.464"/><circle cx="16" cy="8" r="6"/>'],
+    '1/1': ['Officier', 'medal', '<path d="M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15"/><path d="M11 12 5.12 2.2"/><path d="m13 12 5.88-9.8"/><path d="M8 7h8"/><circle cx="12" cy="17" r="5"/><path d="M12 18v-2h-.5"/>'],
+    '1/7': ['Prêtre', 'church', '<path d="M10 9h4"/><path d="M12 7v5"/><path d="M14 21v-3a2 2 0 0 0-4 0v3"/><path d="m18 9 3.52 2.147a1 1 0 0 1 .48.854V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6.999a1 1 0 0 1 .48-.854L6 9"/><path d="M6 21V7a1 1 0 0 1 .376-.782l5-3.999a1 1 0 0 1 1.249.001l5 4A1 1 0 0 1 18 7v14"/>'],
+    '1/13': ['Prostitué', 'x-lips', '<path d="M2 12Q7 4 12 9Q17 4 22 12Q17 20 12 20Q7 20 2 12Z M2 12Q12 15 22 12"/>'],
+    '1/11': ['Sorcier', 'wand-sparkles', '<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/>'],
+    '1/5': ['Terroriste', 'bomb', '<circle cx="11" cy="13" r="9"/><path d="M14.35 4.65 16.3 2.7a2.41 2.41 0 0 1 3.4 0l1.6 1.6a2.4 2.4 0 0 1 0 3.4l-1.95 1.95"/><path d="m22 2-1.5 1.5"/>'],
+    '1/18': ['Trafiquant', 'syringe', '<path d="m18 2 4 4"/><path d="m17 7 3-3"/><path d="M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5"/><path d="m9 11 4 4"/><path d="m5 19-3 3"/><path d="m14 4 6 6"/>'],
+    // Types (19)
+    '2/53': ['Aérien', 'x-bird', '<path d="m22 8-3-2a3.5 3.5 0 0 0-5 3v1L5 3c0 5 1 8 4 10l-7 4c3 3 11 4 15-1 1.5-2 2-4 2-7Z"/>'],
+    '2/14': ['Agile', 'footprints', '<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/>'],
+    '2/12': ['Ascète', 'x-lotus', '<path d="M12 3c3 3 4 6 4 9s-2 6-4 8c-2-2-4-5-4-8s1-6 4-9ZM8 11C6 9.5 4 9 2 9c0 6 4 11 10 11M16 11c2-1.5 4-2 6-2 0 6-4 11-10 11"/>'],
+    '2/11': ['Calme', 'waves', '<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>'],
+    '2/3': ['Charismatique', 'speech', '<path d="M8.8 20v-4.1l1.9.2a2.3 2.3 0 0 0 2.164-2.1V8.3A5.37 5.37 0 0 0 2 8.25c0 2.8.656 3.054 1 4.55a5.77 5.77 0 0 1 .029 2.758L2 20"/><path d="M19.8 17.8a7.5 7.5 0 0 0 .003-10.603"/><path d="M17 15a3.5 3.5 0 0 0-.025-4.975"/>'],
+    '2/1': ['Fort', 'biceps-flexed', '<path d="M12.409 13.017A5 5 0 0 1 22 15c0 3.866-4 7-9 7-4.077 0-8.153-.82-10.371-2.462-.426-.316-.631-.832-.62-1.362C2.118 12.723 2.627 2 10 2a3 3 0 0 1 3 3 2 2 0 0 1-2 2c-1.105 0-1.64-.444-2-1"/><path d="M15 14a5 5 0 0 0-7.584 2"/><path d="M9.964 6.825C8.019 7.977 9.5 13 8 15"/>'],
+    '2/4': ['Gestionnaire', 'calculator', '<rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/>'],
+    '2/7': ['Gourmand', 'utensils', '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>'],
+    '2/5': ['Intellectuel', 'glasses', '<circle cx="6" cy="15" r="4"/><circle cx="18" cy="15" r="4"/><path d="M14 15a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M2.5 13 5 7c.7-1.3 1.4-2 3-2"/><path d="M21.5 13 19 7c-.7-1.3-1.5-2-3-2"/>'],
+    '2/52': ['Maritime', 'x-fish', '<path d="M16 12c-2 4-5 6-8 6s-5-3-6-6c1-3 3-6 6-6s6 2 8 6ZM16 12l6-5v10Z"/><circle cx="7" cy="11" r="1.2" fill="currentColor" stroke="none"/>'],
+    '2/50': ['Mutant', 'x-dna', '<path d="M6 2c0 10 12 10 12 20M18 2c0 10-12 10-12 20M7.5 6h9M7.5 18h9"/>'],
+    '2/10': ['Mystique', 'orbit', '<path d="M20.341 6.484A10 10 0 0 1 10.266 21.85"/><path d="M3.659 17.516A10 10 0 0 1 13.74 2.152"/><circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/>'],
+    '2/6': ['Observateur', 'binoculars', '<path d="M10 10h4"/><path d="M19 7V4a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3"/><path d="M20 21a2 2 0 0 0 2-2v-3.851c0-1.39-2-2.962-2-4.829V8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v11a2 2 0 0 0 2 2z"/><path d="M 22 16 L 2 16"/><path d="M4 21a2 2 0 0 1-2-2v-3.851c0-1.39 2-2.962 2-4.829V8a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2z"/><path d="M9 7V4a1 1 0 0 0-1-1H6a1 1 0 0 0-1 1v3"/>'],
+    '2/8': ['Optimiste', 'sun', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>'],
+    '2/15': ['Pilier de Bar', 'beer', '<path d="M17 11h1a3 3 0 0 1 0 6h-1"/><path d="M9 12v6"/><path d="M13 12v6"/><path d="M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5Z"/><path d="M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/>'],
+    '2/51': ['Sylvestre', 'trees', '<path d="M10 10v.2A3 3 0 0 1 8.9 16H5a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0Z"/><path d="M7 16v6"/><path d="M13 19v3"/><path d="M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5"/>'],
+    '2/9': ['Vif', 'zap', '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>'],
+    '2/13': ['Violent', 'angry', '<circle cx="12" cy="12" r="10"/><path d="M16 16s-1.5-2-4-2-4 2-4 2"/><path d="M7.5 8 10 9"/><path d="m14 9 2.5-1"/><path d="M9 10h.01"/><path d="M15 10h.01"/>'],
+    '2/2': ['Volontaire', 'target', '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>'],
+    // Politique (14)
+    '3/1': ['Agitateur', 'megaphone', '<path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/>'],
+    '3/10': ['Belliciste', 'x-tank', '<rect x="2" y="13" width="19" height="8" rx="4"/><path d="M6 13V6h8v7M14 9h8"/><circle cx="7" cy="17" r="1.1" fill="currentColor" stroke="none"/><circle cx="11.5" cy="17" r="1.1" fill="currentColor" stroke="none"/><circle cx="16" cy="17" r="1.1" fill="currentColor" stroke="none"/>'],
+    '3/13': ['Bureaucrate', 'files', '<path d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/><path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z"/><path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1"/>'],
+    '3/8': ['Démagogue', 'mic-vocal', '<path d="m11 7.601-5.994 8.19a1 1 0 0 0 .1 1.298l.817.818a1 1 0 0 0 1.314.087L15.09 12"/><path d="M16.5 21.174C15.5 20.5 14.372 20 13 20c-2.058 0-3.928 2.356-6 2-2.072-.356-2.775-3.369-1.5-4.5"/><circle cx="16" cy="7" r="5"/>'],
+    '3/15': ['Laxiste', 'door-open', '<path d="M11 20H2"/><path d="M11 4.562v16.157a1 1 0 0 0 1.242.97L19 20V5.562a2 2 0 0 0-1.515-1.94l-4-1A2 2 0 0 0 11 4.561z"/><path d="M11 4H8a2 2 0 0 0-2 2v14"/><path d="M14 12h.01"/><path d="M22 20h-3"/>'],
+    '3/4': ['Légaliste', 'gavel', '<path d="m14 13-8.381 8.38a1 1 0 0 1-3.001-3l8.384-8.381"/><path d="m16 16 6-6"/><path d="m21.5 10.5-8-8"/><path d="m8 8 6-6"/><path d="m8.5 7.5 8 8"/>'],
+    '3/12': ['Magouilleur', 'x-bribe', '<circle cx="10" cy="6" r="4"/><path d="M16 2.3a4 4 0 0 1 0 7.4M2 16l4-2 6 2 7-3c2.5-1 4 1 2 2.5L13 22H2Z"/>'],
+    '3/14': ['Moraliste', 'list-checks', '<path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/>'],
+    '3/16': ['Obscurantiste', 'eye-off', '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>'],
+    '3/11': ['Pacifiste', 'x-peace', '<circle cx="12" cy="12" r="10"/><path d="M12 2V22M12 12L5 19M12 12L19 19"/>'],
+    '3/17': ['Rationaliste', 'lightbulb', '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>'],
+    '3/2': ['Réactionnaire', 'undo-2', '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>'],
+    '3/3': ['Révolutionnaire', 'flag', '<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/>'],
+    '3/6': ['Syndicaliste', 'x-crowd', '<circle cx="12" cy="7" r="3.5"/><path d="M6.5 21a5.5 5.5 0 0 1 11 0"/><circle cx="4" cy="9.5" r="2"/><circle cx="20" cy="9.5" r="2"/><path d="M1.5 18.5a3 3 0 0 1 2.5-3M22.5 18.5a3 3 0 0 0-2.5-3"/>'],
+    // Combat (10)
+    '4/1': ['Lutteur', 'x-fist', '<path d="M6 22V18L3 13Q2 10 5 10L7 12V6Q7 3 10 4V3Q12 1 14 3V5Q17 3 18 6V7Q21 5 21 9V13Q21 17 17 19V22Z M7 12H14Q17 12 17 10H11M10 4V9M14 5V9M18 7V11"/>'],
+    '4/2': ['Arts Martiaux', 'x-kick', '<circle cx="6" cy="4" r="2"/><path d="m8 9 2 5 11-7M10 14v8M3 13l5-4 5-1"/>'],
+    '4/11': ['Lame Rapide', 'x-fast', '<path d="M10 16 21 5V3h-2L8 14M5 12l7 7M8 16l-5 5M2 4h9M2 8h5"/>'],
+    '4/12': ['Lame Précise', 'x-precise', '<path d="M12 2v20M8 18h8M8.5 3.5a6.5 6.5 0 0 0 0 11M15.5 3.5a6.5 6.5 0 0 1 0 11M2 9h4M18 9h4"/>'],
+    '4/13': ['Lame Défensive', 'x-defense', '<path d="m13 13 4.5-2 4.5 2v3c0 3-2 4.5-4.5 6-2.5-1.5-4.5-3-4.5-6ZM2 21 15 3M2 14l7 5"/>'],
+    '4/14': ['Lame Violente', 'x-heavy', '<path d="M5 13 15 3h6v6L11 19ZM3 11l10 10M8 16l-6 6"/>'],
+    '4/15': ['Lame avec Panache', 'x-style', '<path d="M7 17c9-1 14-6 14-14-4 6-8 9-13 10M4 12c0 5 3 8 8 8M7 17l-5 5M7 2v6M4 5h6"/>'],
+    '4/21': ['Tireur d\'Élite', 'crosshair', '<circle cx="12" cy="12" r="10"/><line x1="22" x2="18" y1="12" y2="12"/><line x1="6" x2="2" y1="12" y2="12"/><line x1="12" x2="12" y1="6" y2="2"/><line x1="12" x2="12" y1="22" y2="18"/>'],
+    '4/23': ['Guérilla', 'x-rifle', '<path d="M2 21v-7h20M2 21l7-7M14 14c0 3 1 5 3 7M12 9C7 9 5 7 4 2c5 0 8 2 8 7ZM12 9c5 0 7-2 8-7-5 0-8 2-8 7Z"/>'],
+    '4/24': ['Desperado', 'x-revolver', '<rect x="7" y="4" width="6" height="8" rx="1.5"/><path d="M13 5h9v4h-9M7 6 4 3M7 10c-3 2-4 6-4 11h5c0-4 .5-6 2-9M9 16h2c3 0 4-2 4-7"/>'],
+    // Pouvoirs, sorcellerie (12)
+    '5/1': ['Abjuration', 'shield', '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>'],
+    '5/2': ['Nécromancie', 'skull', '<path d="m12.5 17-.5-1-.5 1h1z"/><path d="M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="12" r="1"/>'],
+    '5/3': ['Illusion', 'x-spiral', '<path d="M12 12a2 2 0 0 1 4 0 4.5 4.5 0 0 1-9 0 6.5 6.5 0 0 1 13 0 8.5 8.5 0 0 1-17 0 9 9 0 0 1 3-7"/>'],
+    '5/4': ['Enchantement', 'x-ring', '<circle cx="12" cy="16" r="6"/><path d="M9 2h6l2 3-5 5-5-5ZM2 4l1.5 1.5M22 4l-1.5 1.5"/>'],
+    '5/5': ['Magie Vitale', 'heart-pulse', '<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/><path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/>'],
+    '5/6': ['Métamorphose', 'x-butterfly', '<path d="M12 7Q5 1 2 5Q0 11 8 12Q2 13 4 19Q7 23 12 15Q17 23 20 19Q22 13 16 12Q24 11 22 5Q19 1 12 7ZM12 7V16M10 4L12 7L14 4"/>'],
+    '5/7': ['Altération', 'flask-conical', '<path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/>'],
+    '5/11': ['Élémentalisme - Feu', 'flame', '<path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/>'],
+    '5/12': ['Élémentalisme - Eau', 'droplet', '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>'],
+    '5/13': ['Élémentalisme - Air', 'wind', '<path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/>'],
+    '5/14': ['Élémentalisme - Terre', 'mountain', '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/>'],
+    '5/31': ['Métamagie', 'layers', '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>'],
+    // Pouvoirs, magie divine (11)
+    '5/51': ['Divination', 'x-crystal', '<circle cx="12" cy="10" r="8"/><path d="M9 18L5 22H19L15 18M8 6Q5 9 7 12"/>'],
+    '5/52': ['Démonologie', 'x-demon', '<path d="M5 10Q1 5 3 2L8 7M19 10Q23 5 21 2L16 7M5 13Q5 6 12 6Q19 6 19 13L16 19 12 22 8 19Z M7 12L10 14M17 12L14 14M9 18H15"/>'],
+    '5/53': ['Hasard', 'x-dice', '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5" fill="currentColor" stroke="none"/><circle cx="16" cy="8" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="8" cy="16" r="1.5" fill="currentColor" stroke="none"/><circle cx="16" cy="16" r="1.5" fill="currentColor" stroke="none"/>'],
+    '5/54': ['Charme', 'heart', '<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/>'],
+    '5/55': ['Druidisme', 'sprout', '<path d="M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3"/><path d="M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4"/><path d="M5 21h14"/>'],
+    '5/56': ['Chamanisme', 'x-drum', '<ellipse cx="12" cy="11" rx="9" ry="3"/><path d="M3 11v7c0 2 4 4 9 4s9-2 9-4v-7M9 8 5 2M15 8l4-6M8 14l4 7 4-7"/>'],
+    '5/57': ['Spiritisme', 'ghost', '<path d="M9 10h.01"/><path d="M15 10h.01"/><path d="M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z"/>'],
+    '5/58': ['Paladinat', 'x-paladin', '<path d="M4 21V10a8 8 0 0 1 16 0v11l-6-3v-5h3M4 21l6-3v-5H7M12 2v6"/>'],
+    '5/60': ['Bouletitude', 'x-duck', '<path d="M9 11Q5 10 5 6Q5 2 9 2Q14 2 14 7Q14 11 19 12L22 10Q24 18 17 21H8Q1 20 2 15Q3 12 9 11ZM5 5L1 7 5 9"/><circle cx="9" cy="5.5" r=".7" fill="currentColor" stroke="none"/>'],
+    '5/62': ['Cailloumancie', 'x-stone', '<path d="m2 19 2-9 6-5 7 2 5 7v5ZM10 5l2 7 10 2M12 12l-4 7"/>'],
+    '5/63': ['Appel de Magmor', 'x-tentacles', '<path d="M7 17c0-5-4-5-4-9 0-3 4-3 4 0M12 17c0-5-2-6 0-11 1-4 7-4 7-.5 0 3-4 3-4 .5M17 17c0-3 4-3 4-6M2 21q2.5-2 5 0t5 0 5 0 5 0"/>'],
+    // Pouvoirs psychiques (3)
+    '5/101': ['Télépathie', 'x-telepathy', '<circle cx="5" cy="14" r="2.5"/><circle cx="19" cy="14" r="2.5"/><path d="M1.5 22a3.5 3.5 0 0 1 7 0M15.5 22a3.5 3.5 0 0 1 7 0M4 7a11 11 0 0 1 16 0M8.5 9.5a5 5 0 0 1 7 0"/>'],
+    '5/102': ['Télékinésie', 'x-levitate', '<path d="m12 2 6 3v6l-6 3-6-3V5ZM6 5l6 3 6-3M12 8v6M8 18q4 2 8 0M4 20.5q8 3.5 16 0"/>'],
+    '5/106': ['Projection Astrale', 'x-astral', '<circle cx="7" cy="13" r="3"/><path d="M2 22a5 5 0 0 1 10 0"/><circle cx="17" cy="5" r="3"/><path d="M14.5 12.5a5 5 0 0 1 7.5 4.5"/>'],
+  };
+
   // ─── Styles ────────────────────────────────────────────────────────────────────────────────────
 
   // Carte d'un joueur : ni bouton PNJ, ni image de PNJ, d'objet ou de bâtiment
@@ -2593,6 +2813,9 @@
     @keyframes krr-vise { 0%, 60% { outline-color: #f2c94c; } 100% { outline-color: transparent; } }
     .krr-vise { outline: 3px solid transparent; outline-offset: -3px; animation: krr-vise 2.4s; }
     .krr-masque { display: none !important; }
+    /* Vocations : notre icône à la place de l'image */
+    img[data-krr-voc]:not([data-krr-voc=""]) { display: none !important; }
+    .krr-voc { display: inline-block; vertical-align: middle; }
     .krr-type-court { display: none; }
     .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }
     /* !important : au survol, le site passe tout le texte de la carte en blanc */
@@ -2660,14 +2883,21 @@
     .krr-carte-poste + img { display: none; }
     .krr-carte-entete > .mini { margin: 0; }
     .krr-carte-entete .fa-coins { color: #e0a030; }
-    /* Icônes de classes : sans cadre de bouton, réunies dans un même bandeau */
+    /* Icônes de classes : sans cadre de bouton, réparties sur toute la largeur d'un même bandeau */
     .krr-carte-entete > .krr-carte-classes {
-      display: flex; justify-content: center; gap: 8px; margin: 4px 0 0 !important; padding: 5px 10px;
+      display: flex; align-self: stretch; justify-content: space-around; margin: 4px 0 0 !important; padding: 6px 4px;
       border-radius: 6px; background: rgba(127, 127, 127, .15);
     }
-    .krr-carte-classes > .btn { margin: 0 !important; border: 0; background: none; box-shadow: none; }
-    .krr-carte-classes > .btn > img { display: block; border-radius: 4px; }
-    .krr-carte-classes > .btn:hover > img { outline: 2px solid rgba(255, 255, 255, .6); }
+    .krr-carte-classes > .btn { margin: 0 !important; border: 0; background: none; box-shadow: none; text-shadow: none; color: inherit; }
+    .krr-carte-classes > .btn > :is(img, .krr-voc) { display: block; border-radius: 4px; }
+    .krr-carte-classes > .btn > .krr-voc { width: 30px; height: 30px; }
+    /* Six segments de 4 px, espacés d'1 px */
+    .krr-niveau {
+      display: block; width: 29px; height: 4px; margin: 5px auto 0;
+      background: linear-gradient(90deg, currentColor calc(var(--krr-niveau) * 5px), rgba(127, 127, 127, .45) 0);
+      mask: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 5px);
+    }
+    .krr-carte-classes > .btn:hover > :is(img, .krr-voc) { outline: 2px solid; outline-offset: 2px; }
     /* Dans les coins de la bannière : l'étoile et la croix */
     .krr-carte-entete > :is(.btn.alert107, #slide-submenu) {
       position: absolute; top: 8px; width: 24px; height: 24px; padding: 0 !important; border: 0; border-radius: 4px;

@@ -178,6 +178,8 @@
   // Ligne -> son texte au dernier passage, pour ne la revoir que si elle change
   const skipped = new WeakMap();
   const classified = new WeakMap();
+  // Image d'une vocation -> { key, icon } : l'icône qui la remplace
+  const vocationIcons = new WeakMap();
   let uid = 0;
 
   // ─── Démarrage et suivi ────────────────────────────────────────────────────────────────────────
@@ -1374,22 +1376,35 @@
     for (const img of document.querySelectorAll(VOCATION_IMAGES)) {
       const m = VOCATION_RE.exec(img.src);
       const key = m && VOCATIONS[m[1]] ? m[1] : '';
-      if ((img.dataset.krrVoc || '') === key) continue;
-      const old = img.nextElementSibling;
-      if (old && old.matches('.krr-voc')) old.remove();
-      if (key) img.after(vocationIcon(key, img));
+      const shown = vocationIcons.get(img);
+      if (shown ? shown.key === key && shown.icon.parentElement === img.parentElement : !key) continue;
+      // Icône déjà posée par une autre copie du script : on la garde, sinon les deux se remplaceraient sans fin
+      const next = img.nextElementSibling;
+      if (key && img.dataset.krrVoc === key && next && next.matches('.krr-voc')) {
+        vocationIcons.set(img, { key, icon: next });
+        continue;
+      }
+      // Image changée, ou déplacée sans son icône
+      if (shown) shown.icon.remove();
+      vocationIcons.delete(img);
       img.dataset.krrVoc = key;
+      if (!key) continue;
+      const icon = vocationIcon(key, img);
+      img.after(icon);
+      vocationIcons.set(img, { key, icon });
     }
   }
 
   // À la taille et avec les marges de l'image
   function vocationIcon(key, img) {
     const [name, , body] = VOCATIONS[key];
-    const size = img.getAttribute('width') || 24;
+    const size = parseInt(img.getAttribute('width'), 10) || 24;
     const template = document.createElement('template');
-    template.innerHTML = '<svg class="krr-voc" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+    template.innerHTML = '<svg class="krr-voc" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
       + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
     const icon = template.content.firstChild;
+    icon.setAttribute('width', size);
+    icon.setAttribute('height', size);
     icon.style.cssText = img.style.cssText;
     // Seule dans son bouton, l'icône porte le nom ; à côté du nom, elle est décorative
     const host = img.closest('a, button, h1, h2, h3, h4, h5, h6, td, li, p') || img.parentElement;
@@ -1397,7 +1412,8 @@
     icon.removeAttribute('aria-hidden');
     icon.setAttribute('role', 'img');
     icon.setAttribute('aria-label', name);
-    if (!img.closest('[title]:not([title=""]), [data-original-title]')) {
+    // L'infobulle d'un parent suffit ; celle de l'image, masquée, ne se voit plus
+    if (!img.parentElement.closest('[title]:not([title=""]), [data-original-title]')) {
       const title = document.createElementNS(icon.namespaceURI, 'title');
       title.textContent = name;
       icon.prepend(title);

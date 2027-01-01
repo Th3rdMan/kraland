@@ -754,14 +754,16 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       return [getComputedStyle(img).display, icon.getAttribute('role'), icon.getAttribute('aria-label'), icon.getBoundingClientRect().width, !!icon.querySelector('title')];
     });
     assert.deepEqual(card, ['none', 'img', 'Artiste', 30, false]); // le bouton a déjà son infobulle
-    const keys = {
-      1: [27, 25, 14, 6, 22, 17, 26, 21, 12, 15, 3, 20, 19, 2, 24, 23, 10, 9, 4, 8, 16, 1, 7, 13, 11, 5, 18],
-      2: [53, 14, 12, 11, 3, 1, 4, 7, 5, 52, 50, 10, 6, 8, 15, 51, 9, 13, 2],
-      3: [1, 10, 13, 8, 15, 4, 12, 14, 16, 11, 17, 2, 3, 6],
-      4: [1, 2, 11, 12, 13, 14, 15, 21, 23, 24],
-      5: [1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14, 31, 51, 52, 53, 54, 55, 56, 57, 58, 60, 62, 63, 101, 102, 106],
+    // Numéros et noms relevés dans les menus des règles du site
+    const names = {
+      1: "27 Agriculteur|25 Architecte|14 Artiste|6 Assassin|22 Astrologue|17 Avocat|26 Cambrioleur|21 Criminel|12 Diplomate|15 Espion|3 Explorateur|20 Faussaire|19 Informaticien|2 Inquisiteur|24 Marin|23 Mécanicien|10 Médecin|9 Mentat|4 Mercenaire|8 Missionnaire|16 Négociant|1 Officier|7 Prêtre|13 Prostitué|11 Sorcier|5 Terroriste|18 Trafiquant",
+      2: "53 Aérien|14 Agile|12 Ascète|11 Calme|3 Charismatique|1 Fort|4 Gestionnaire|7 Gourmand|5 Intellectuel|52 Maritime|50 Mutant|10 Mystique|6 Observateur|8 Optimiste|15 Pilier de Bar|51 Sylvestre|9 Vif|13 Violent|2 Volontaire",
+      3: "1 Agitateur|10 Belliciste|13 Bureaucrate|8 Démagogue|15 Laxiste|4 Légaliste|12 Magouilleur|14 Moraliste|16 Obscurantiste|11 Pacifiste|17 Rationaliste|2 Réactionnaire|3 Révolutionnaire|6 Syndicaliste",
+      4: "1 Lutteur|2 Arts Martiaux|11 Lame Rapide|12 Lame Précise|13 Lame Défensive|14 Lame Violente|15 Lame avec Panache|21 Tireur d'Élite|23 Guérilla|24 Desperado",
+      5: "1 Abjuration|2 Nécromancie|3 Illusion|4 Enchantement|5 Magie Vitale|6 Métamorphose|7 Altération|11 Élémentalisme - Feu|12 Élémentalisme - Eau|13 Élémentalisme - Air|14 Élémentalisme - Terre|31 Métamagie|51 Divination|52 Démonologie|53 Hasard|54 Charme|55 Druidisme|56 Chamanisme|57 Spiritisme|58 Paladinat|60 Bouletitude|62 Cailloumancie|63 Appel de Magmor|101 Télépathie|102 Télékinésie|106 Projection Astrale",
     };
-    const paths = Object.entries(keys).flatMap(([d, list]) => list.map((n) => d + '/' + n));
+    const expected = Object.entries(names).flatMap(([d, list]) => list.split('|').map((s) => [d + '/' + s.split(' ')[0], s.slice(s.indexOf(' ') + 1)]));
+    const paths = expected.map(([p]) => p);
     await page.evaluate((list) => {
       const img = (p) => '<img src="/2/voc/' + p + '.png" width="16" height="16" style="margin-top:-2px;">';
       const box = document.createElement('div');
@@ -777,20 +779,46 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       return {
         icones: alone.length,
         dessins: new Set(alone.map((s) => s.innerHTML.replace(/<title>.*<\/title>/, ''))).size,
-        noms: new Set(alone.map((s) => s.getAttribute('aria-label'))).size,
+        noms: alone.map((s) => s.getAttribute('aria-label')),
         infobulles: alone.every((s) => s.querySelector('title').textContent === s.getAttribute('aria-label')),
         cadre: alone.filter((s) => { const b = s.getBBox(); return b.x < 0 || b.y < 0 || b.x + b.width > 24 || b.y + b.height > 24; }).map((s) => s.getAttribute('aria-label')),
         menu: [menu.getAttribute('aria-hidden'), menu.getAttribute('width'), menu.style.marginTop, menu.hasAttribute('role')],
         inconnue: [box.querySelectorAll('.inconnue svg').length, getComputedStyle(box.querySelector('.inconnue img')).display !== 'none'],
       };
     });
-    assert.deepEqual(out, { icones: 96, dessins: 96, noms: 96, infobulles: true, cadre: [], menu: ['true', '16', '-2px', false], inconnue: [0, true] });
+    assert.deepEqual(out, { icones: 96, dessins: 96, noms: expected.map(([, name]) => name), infobulles: true, cadre: [], menu: ['true', '16', '-2px', false], inconnue: [0, true] });
     // L'image change après coup : l'icône suit, sans doublon
     await page.$eval('#vocations .seule > img', (img) => { img.src = '/2/voc/4/15.png'; });
     await page.waitForFunction(() => {
       const icons = document.querySelectorAll('#vocations .seule:first-child > svg');
       return icons.length === 1 && icons[0].getAttribute('aria-label') === 'Lame avec Panache';
     });
+    // Élément glissé entre l'image et son icône, puis image changée : une seule icône, la bonne
+    await page.$eval('#vocations .seule > img', (img) => { img.after(document.createElement('b')); img.src = '/2/voc/1/9.png'; });
+    await page.waitForFunction(() => [...document.querySelectorAll('#vocations .seule:first-child svg')].map((s) => s.getAttribute('aria-label')).join() === 'Mentat');
+    // Image déplacée sans son icône, avec sa propre infobulle et une largeur piégée : l'icône la suit
+    await page.$eval('#vocations', (box) => {
+      const img = box.querySelector('.seule > img');
+      const place = document.createElement('p');
+      img.title = 'Infobulle';
+      img.setAttribute('width', '20" onload="window.piege = 1');
+      place.className = 'ailleurs';
+      place.append(img);
+      box.append(place);
+    });
+    await page.waitForSelector('#vocations .ailleurs > svg');
+    assert.deepEqual(await page.$eval('#vocations', (box) => {
+      const icon = box.querySelector('.ailleurs > svg');
+      return [box.querySelectorAll('.seule:first-child svg').length, icon.getAttribute('width'), icon.hasAttribute('onload'), icon.querySelector('title').textContent];
+    }), [0, '20', false, 'Mentat']);
+    // Script installé deux fois : les deux copies s'accordent sur une seule icône, sans boucler
+    const p2 = await browser.newPage();
+    await p2.goto(url);
+    await p2.addScriptTag({ path: SCRIPT });
+    await p2.addScriptTag({ path: SCRIPT });
+    await p2.evaluate(() => { document.querySelector('.krr-carte-classes > .btn > img').src = '/2/voc/5/60.png'; });
+    await p2.waitForFunction(() => [...document.querySelectorAll('.krr-carte-classes svg')].map((s) => s.getAttribute('aria-label')).join() === 'Bouletitude', null, { timeout: 5000 });
+    await p2.close();
     await page.$eval('#vocations', (box) => box.remove());
   });
 

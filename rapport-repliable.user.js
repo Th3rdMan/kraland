@@ -2371,12 +2371,16 @@
     /* Icône du poste et drapeau en deux carrés égaux, et la barre de vie dessous, sur la largeur des deux (même sans poste,
        pour que les barres se comparent). Le petit drapeau (20 × 13) est flou à cette taille : le grand le recouvre, symbole au centre.
        S'il ne se charge pas, le petit reste visible. */
-    ${PLAYER_SIDE} { display: grid; grid-template-columns: 24px 24px; gap: 1px 4px; }
+    ${PLAYER_SIDE} { display: grid; grid-template-columns: 24px 24px; gap: 4px; margin-top: 2px; }
     ${PLAYER_SIDE} > div { display: contents; }
     ${PLAYER_SIDE} br { display: none; }
     ${PLAYER_SIDE} :is(.krr-poste, img[src*="/2/world/f"]) { grid-area: 1 / 1; width: 24px; height: 24px; border-radius: 3px; }
     ${PLAYER_SIDE} img[src*="/2/world/f"] { grid-column: 2; object-fit: cover; object-position: center; }
-    ${PLAYER_SIDE} img[src*="/2/pdv"] { grid-area: 2 / 1 / auto / span 2; width: 52px; height: 8px; object-fit: fill; image-rendering: pixelated; }
+    /* L'image (20 × 8) a 2 lignes blanches en haut et un bord gris : agrandie à 58 × 16, il n'en reste que la jauge, 52 × 8 */
+    ${PLAYER_SIDE} img[src*="/2/pdv"] {
+      grid-area: 2 / 1 / auto / span 2; width: 58px; height: 16px; max-width: none; margin: -6px -3px -2px; clip-path: inset(6px 3px 2px round 2px);
+      object-fit: fill; image-rendering: pixelated;
+    }
     ${PLAYER_SIDE}::after {
       content: ""; grid-area: 1 / 2; width: 24px; height: 24px; border-radius: 3px; background: center / cover no-repeat;
     }${flagCss(PLAYER_SIDE, 'background-image', '::after')}

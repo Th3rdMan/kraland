@@ -560,9 +560,9 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
         if (!icon) return null;
         const [i, f] = [icon, a.querySelector('[src*="/world/"]')].map((n) => n.getBoundingClientRect());
         const v = a.querySelector('[src*="/pdv"]').getBoundingClientRect();
-        // Deux carrés égaux côte à côte, et la barre dessous, d'un bord à l'autre
+        // Deux carrés égaux côte à côte, et 4 px dessous la barre (3 px rognés de chaque côté, 6 en haut), d'un bord à l'autre
         return [icon.src.split('/rank/')[1], icon.title, i.width === 24 && i.height === 24 && f.width === 24 && f.height === 24
-          && getComputedStyle(a.querySelector('[src*="/pdv"]')).objectFit === 'fill' && getComputedStyle(a.querySelector('[src*="/world/"]')).objectPosition === '50% 50%' && i.top === f.top && i.right < f.left && v.left === i.left && v.right === f.right && v.top >= f.bottom];
+          && getComputedStyle(a.querySelector('[src*="/pdv"]')).objectFit === 'fill' && getComputedStyle(a.querySelector('[src*="/world/"]')).objectPosition === '50% 50%' && i.top === f.top && i.right < f.left && v.left + 3 === i.left && v.right - 3 === f.right && v.top + 6 === f.bottom + 4];
       }));
     };
     const expected = [['8_8.png', 'Ministre de l\'Information', true], ['52.png', 'Capitaine Lunaire', true], null, ['51_1.png', 'Gouverneure Brume', true], null, null, null];

@@ -3107,7 +3107,8 @@
     .krr-ligne-note:has(.krr-objet) > .mention { grid-row: 1; }
     .krr-ligne-note:has(.krr-objet) > p { grid-column: 2 / 4; }
     /* Ajout d'un autre script (contenu d'un véhicule…) : dessous, sur toute la largeur, et non dans la colonne de l'image */
-    .krr-ligne > :not(img, h4, p, .mention) { grid-column: 1 / -1; min-width: 0; }
+    .krr-ligne > :is(:not(img, h4, p, .mention), img ~ img, h4 ~ h4, p ~ p, .mention ~ .mention) { grid-area: auto / 1 / auto / -1; min-width: 0; }
+    .krr-ligne > p ~ p { display: block; }
   `;
 
   // Numéro de l'icône de base de chaque type d'objet, d'après la « Liste du Matériel » des règles

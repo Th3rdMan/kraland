@@ -1,6 +1,6 @@
 # 🛋️ Kraland Confort
 
-![Version](https://img.shields.io/badge/Version-1.30.2-blue)
+![Version](https://img.shields.io/badge/Version-1.31.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -115,14 +115,14 @@
 - 🍗 **Faim et charge** (hors rapport)  
   Sur la carte de ton personnage, deux barres de plus, avec leur chiffre. Sous l’horloge du CT, la faim montre les heures de CT déjà gagnées en mangeant depuis ton dernier sommeil. Le maximum est de 5 heures, ou 6 pour le type Gourmand. L’icône est verte quand la barre est pleine, rouge quand elle est vide, orange entre les deux. Au survol : le chiffre, et ce que tu peux encore gagner avant de dormir. Sous les PV, PM et PP, la charge de ton matériel : verte jusqu’à 60 %, orange jusqu’à 90 %, rouge au-delà.
 
-- ❤️ **Barre de vie sans trait blanc** (hors rapport)  
-  L’image de la barre de vie, sous le drapeau, commence par deux lignes blanches qui ressortent sur le thème sombre : elles sont masquées, avec le bord gris. Le tour de la jauge est un peu transparent ; son niveau et ses couleurs ne changent pas.
+- ❤️ **Barre de vie en trait fin** (hors rapport)  
+  Dans les groupes, la barre de vie sous le drapeau devient un trait fin et arrondi, comme tes PV, à la place de l’image pixelisée du site. Elle garde ses cinq niveaux : pleine en vert, trois quarts en jaune, moitié en orange, un quart en rouge, puis vide.
 
 ---
 
 ## 🎯 Objectif
 
-Kraland Confort ne touche qu’à l’affichage (le rapport, le menu « Jouer », la page Matériel, le cadre du bâtiment, ses installations, les commerces, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar, le poste et le fond de carte des joueurs, le trait blanc de la barre de vie, les images des vocations, les images mortes des objets, la largeur des listes d’objets dans les fenêtres d’action, et la carte de ton personnage). Il reste volontairement simple et passif :
+Kraland Confort ne touche qu’à l’affichage (le rapport, le menu « Jouer », la page Matériel, le cadre du bâtiment, ses installations, les commerces, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar, le poste et le fond de carte des joueurs, la barre de vie, les images des vocations, les images mortes des objets, la largeur des listes d’objets dans les fenêtres d’action, et la carte de ton personnage). Il reste volontairement simple et passif :
 
 - pas de requête réseau, sauf les images de drapeaux, prises sur le serveur d’images du site, la page Bâtiments, lue une fois à chaque ouverture des pages Employés et Personnage pour y trouver ton nom, la fenêtre « Dormir », lue sans l’ouvrir à chaque page « Jouer » pour la barre de faim, la page Matériel, lue à chaque page « Jouer » pour la barre de charge, la fenêtre du bâtiment où tu es, lue sans l’ouvrir quand son nom est coupé, la liste des citoyens des empires des joueurs présents dans les groupes, relue au plus une fois par heure, les icônes de base des objets dont l’image est morte et les icônes de poste, prises sur le serveur d’images du site, et l’export quand tu le demandes : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
 - pas d’action en jeu ;

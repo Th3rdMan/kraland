@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.30.2
+// @version      1.31.0
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste, et joueurs présents résumés en haut du Plateau. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -2839,13 +2839,21 @@
   const PLAYER_SIDE = PLAYER_CARD + ' > .mention:has(img[src*="/2/world/f"])';
 
   // Cartes des groupes. Tout en CSS pour les avatars et les drapeaux : les groupes rechargés suivent d'eux-mêmes.
+  // Un niveau inconnu garde l'image du site
+  const LIFE = [1, 2, 3, 4, 5].map((n) => `img[src*="/2/pdv${n}."][height="8"]`).join(', ');
+
   const GROUP_CSS = `
-    /* Barre de vie sous le drapeau. L'image (20 × 8) a 2 lignes blanches en haut, puis un bord gris : il n'en reste que
-       la jauge (colonnes 1 à 18, lignes 3 à 6). Son tour blanc, d'un pixel, est un peu transparent. */
-    img[src*="/2/pdv"][height="8"] {
-      clip-path: inset(3px 1px 1px);
-      mask: linear-gradient(#000 0 0) 2px 4px / 16px 2px no-repeat, linear-gradient(rgba(0, 0, 0, .6) 0 0);
+    /* Barre de vie sous le drapeau : un trait fin et arrondi, comme les PV. L'image du site (20 × 8, pixelisée, à tour
+       blanc) est poussée hors de son cadre, et la barre est peinte en fond. Son numéro donne le niveau, de 1 (plein) à 5 (vide). */
+    ${LIFE} {
+      --krr-vide: rgba(127, 127, 127, .35); object-fit: none; object-position: 200px 0; clip-path: inset(2px 0 round 2px);
+      background: linear-gradient(var(--krr-vie, transparent) 0 0) 0 0 / var(--krr-niveau, 0) 100% no-repeat var(--krr-vide);
     }
+    .krr-sombre :is(${LIFE}) { --krr-vide: #1c1e22; }
+    img[src*="/2/pdv1."] { --krr-vie: #62c462; --krr-niveau: 100%; }
+    img[src*="/2/pdv2."] { --krr-vie: #f2c94c; --krr-niveau: 75%; }
+    img[src*="/2/pdv3."] { --krr-vie: #f89406; --krr-niveau: 50%; }
+    img[src*="/2/pdv4."] { --krr-vie: #e5534b; --krr-niveau: 25%; }
     /* Avatars centrés entre le bord de la carte et le nom, qui ne bouge pas : le site laisse 16 px à gauche
        et 3 à droite (posés dans la balise, d'où !important) */
     td > a.ds_game > img.pull-left[width="32"]:not([src*="/2/mat/"], [src*="/2/map/"]) {
@@ -2871,11 +2879,7 @@
     ${PLAYER_SIDE} br { display: none; }
     ${PLAYER_SIDE} :is(.krr-poste, img[src*="/2/world/f"]) { grid-area: 1 / 1; width: 24px; height: 24px; border-radius: 3px; }
     ${PLAYER_SIDE} img[src*="/2/world/f"] { grid-column: 2; object-fit: cover; object-position: center; }
-    /* Agrandie à 58 × 16, dont 52 × 8 visibles */
-    ${PLAYER_SIDE} img[src*="/2/pdv"] {
-      grid-area: 2 / 1 / auto / span 2; width: 58px; height: 16px; max-width: none; margin: -6px -3px -2px; clip-path: inset(6px 3px 2px round 2px);
-      mask-position: 6px 8px, 0 0; mask-size: 46px 4px, auto; object-fit: fill; image-rendering: pixelated;
-    }
+    ${PLAYER_SIDE} img[src*="/2/pdv"] { grid-area: 2 / 1 / auto / span 2; width: 52px; height: 5px; max-width: none; clip-path: inset(0 round 3px); }
     ${PLAYER_SIDE}::after {
       content: ""; grid-area: 1 / 2; width: 24px; height: 24px; border-radius: 3px; background: center / cover no-repeat;
     }${flagCss(PLAYER_SIDE, 'background-image', '::after')}

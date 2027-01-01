@@ -142,7 +142,7 @@ Pour compléter l’affichage, il lit quelques pages de Kraland sans les ouvrir 
 | Fenêtre « Dormir » | à chaque page « Jouer » | la barre de faim |
 | Matériel | à chaque page « Jouer » | la barre de charge |
 | Fenêtre du bâtiment où tu es | quand son nom est coupé | l’afficher en entier |
-| Citoyens des empires des joueurs présents | une fois par heure au plus | l’icône de leur poste |
+| Citoyens de chaque empire des joueurs présents | une fois par heure au plus et par empire | l’icône de leur poste |
 | Pages du rapport, une à une | quand tu demandes l’export | le fichier JSON |
 
 Les drapeaux, les icônes de poste et les icônes de base des objets viennent du serveur d’images du site.

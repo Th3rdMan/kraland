@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.32.1
+// @version      1.32.2
 // @description  Un coup de neuf pour Kraland : un rapport plus court, des groupes plus lisibles, et une carte de personnage, un matériel et des commerces redessinés.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -1512,9 +1512,8 @@
     const known = saved[empire];
     if (known && Math.abs(Date.now() - known.date) < RANKS_AGE && Array.isArray(known.postes)) return known.postes;
     try {
-      const response = await fetch('/monde/citoyens/' + EMPIRES[empire - 1]);
-      if (!response.ok) return [];
-      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const page = await readPage('/monde/citoyens/' + EMPIRES[empire - 1]);
+      if (!page) return [];
       // Fonction : « 1008 » masqué, qui sert au tri, puis « Ministre de l'Information ». 1008 -> image 8, 2000 -> sans poste
       const codes = [...page.querySelectorAll('tr > td:nth-child(3) > .invisible')];
       if (!codes.length) return [];
@@ -1718,16 +1717,10 @@
 
   // Le site ne donne la charge que sur la page Matériel : ailleurs, on lit cette page sans l'ouvrir
   async function fillLoad(box) {
-    let page = document;
-    if (!ITEMS_PAGE.test(location.pathname)) {
-      try {
-        const response = await fetch(LOAD_PAGE);
-        if (!response.ok) return false;
-        page = new DOMParser().parseFromString(await response.text(), 'text/html');
-      } catch (_) { return false; } // réseau indisponible
-    }
+    const page = ITEMS_PAGE.test(location.pathname) ? document : await readPage(LOAD_PAGE);
+    if (!page) return false;
     const load = [...page.querySelectorAll(LOAD_BOX)].map((well) => readLoad(well.querySelector('.krr-stat-origine') || well)).find(Boolean);
-    if (!load) return false;
+    if (!load) { console.warn('Kralifting : charge introuvable sur la page Matériel'); return false; }
     const over = load.ratio > 1;
     fillGauge(box, 'weight-hanging', load.value, load.max, Math.min(1, load.ratio), loadLevel(load.ratio));
     box.classList.toggle('krr-surcharge', over);
@@ -1742,8 +1735,9 @@
     const type = card.querySelector('a.alert102');
     const gourmand = !!type && /^Gourmand(?!\p{L})/u.test(type.dataset.originalTitle || type.title);
     const page = await readWindow(SLEEP_WINDOW);
-    const left = page && foodLeft(page);
-    if (left === null) return false;
+    if (!page) return false;
+    const left = foodLeft(page);
+    if (left === null) { console.warn('Kralifting : faim introuvable dans la fenêtre « Dormir »'); return false; }
     const max = Math.max((gourmand ? FOOD_MAX_GOURMAND : FOOD_MAX) * 60, left);
     const eaten = max - left;
     const hours = (minutes) => Math.floor(minutes / 60) + (minutes % 60 ? ':' + String(minutes % 60).padStart(2, '0') : '');
@@ -1767,11 +1761,20 @@
   // Contenu d'une fenêtre du site, demandé comme lui, sans l'ouvrir
   async function readWindow(re) {
     const m = [...document.scripts].map((s) => re.exec(s.textContent)).find(Boolean);
-    if (!m) return null;
+    return m ? readPage('/ajx/' + m[1] + '-' + Date.now() + '/' + m[2]) : null;
+  }
+
+  // Page du site, lue sans l'ouvrir. Toujours à l'adresse complète et sur l'hôte affiché : la balise <base> peut en
+  // désigner un autre, et certaines extensions (Firefox surtout) refusent une adresse relative.
+  async function readPage(path) {
     try {
-      const response = await fetch('ajx/' + m[1] + '-' + Date.now() + '/' + m[2]);
-      return response.ok ? new DOMParser().parseFromString(await response.text(), 'text/html') : null;
-    } catch (_) { return null; } // réseau indisponible
+      const response = await fetch(new URL(path, location.origin).href, { credentials: 'same-origin' });
+      if (!response.ok) throw new Error('réponse ' + response.status);
+      return new DOMParser().parseFromString(await response.text(), 'text/html');
+    } catch (err) {
+      console.warn('Kralifting : page non lue, ' + path, err);
+      return null;
+    }
   }
 
   // Le nom, écrit directement dans l'en-tête de la carte du site
@@ -1790,9 +1793,8 @@
       if (src && saved.avatar === src && saved.nom) label.textContent = saved.nom;
     } catch (_) {} // stockage bloqué : tant pis
     try {
-      const response = await fetch(NAME_PAGE);
-      if (!response.ok) return;
-      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const page = await readPage(NAME_PAGE);
+      if (!page) return;
       const link = page.querySelector(CARD_AVATAR);
       const header = link && link.closest('.list-group').querySelector(':scope > .list-group-item.active');
       const node = header && cardNameNode(header);

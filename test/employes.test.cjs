@@ -403,6 +403,24 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.waitForTimeout(100);
     assert.deepEqual(await p2.$$eval('#col-right a.ds_game > img', (l) => l.map((i) => i.src.replace(/^.*?\/\/[^/]+/, ''))),
       ['/2/mat/22/2204.gif', '/vivant.png', '/mort2.png', '/2/mat/22/2205.gif', '/2/mat/99/9999.gif', '/2/mat/11/1191.gif']);
+    // Type lu dans le nom si « alt » est vide, image perso rangée avec celles du site, image morte avant son ajout
+    await p2.route('**/2/mat/mort*', (route) => route.fulfill({ status: 404, body: '' }));
+    const late = (html) => p2.evaluate(async (h) => {
+      const box = document.createElement('div');
+      box.innerHTML = h;
+      const img = box.querySelector('a > img');
+      await new Promise((done) => { if (img.complete) done(); else img.onerror = done; });
+      document.querySelector('#col-right .panel-body').append(box.firstElementChild);
+    }, html);
+    const last = (part) => p2.waitForFunction((x) => document.querySelector('#col-right a.ds_game:last-child > img').src.endsWith(x), part, { timeout: 3000 });
+    await late(row('Grille', '/mort6.png').replace('alt="Grille"', 'alt=""'));
+    await last('/2202.gif');
+    await late(row('Caméra', '/2/mat/mort7.png'));
+    await p2.waitForFunction(() => /\/2\/mat\/\d\d\/\d{4}\.gif$/.test(document.querySelector('#col-right a.ds_game:last-child > img').src), null, { timeout: 3000 });
+    // Une nouvelle image valide, posée juste avant l'erreur de la précédente, reste
+    await p2.evaluate(() => { const i = document.querySelector('#col-right a.ds_game:last-child > img'); i.src = '/vivant2.png'; i.dispatchEvent(new Event('error')); });
+    await p2.waitForTimeout(150);
+    await last('/vivant2.png');
     assert.equal(asked.filter((u) => u.includes('/2205')).length, 1); // une icône de base en échec n'est pas retentée
     await p2.close();
   });

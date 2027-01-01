@@ -1338,6 +1338,7 @@
           scanStars(mu.target);
         }
       }
+      attempt(scanImages);
       attempt(scanItems);
       attempt(scanShops);
       attempt(scanInstalls);
@@ -1842,19 +1843,26 @@
 
   // Un objet personnalisé dont l'image n'existe plus reprend l'icône de base de son type.
   function watchImages() {
-    // L'événement « error » ne remonte pas : on l'écoute en descendant. Il couvre aussi les images ajoutées plus tard.
+    // L'événement « error » ne remonte pas : on l'écoute en descendant
     document.addEventListener('error', (e) => { if (e.target instanceof HTMLImageElement) restoreImage(e.target); }, true);
-    // Images déjà en échec avant le démarrage du script
-    document.querySelectorAll(ITEM_IMAGES).forEach((img) => { if (img.complete && !img.naturalWidth) restoreImage(img); });
+    scanImages();
+  }
+
+  // Images déjà en échec avant le démarrage du script, ou avant leur ajout à la page
+  function scanImages() {
+    document.querySelectorAll(ITEM_IMAGES).forEach(restoreImage);
   }
 
   function restoreImage(img) {
-    // Une icône du site qui échoue n'est pas retentée : pas de boucle
-    if (!img.matches(ITEM_IMAGES) || img.src.includes('/2/mat/')) return;
-    const type = img.alt.trim();
+    // Une image encore en chargement n'est pas morte, même si son adresse précédente a échoué
+    if (!img.complete || img.naturalWidth || !img.matches(ITEM_IMAGES)) return;
+    const type = img.alt.trim() || squish((img.parentElement.querySelector(':scope > h4')?.textContent || '').split(/[«(]/)[0]);
     // Les clefs portent le nom de leur bâtiment (« Clef Villa ») et ont toutes l'icône du type « Clef »
-    const id = itemIcons().get(type) || (/^Clef(\s|$)/.test(type) ? '9999' : '');
-    if (id) img.src = '//img7.kraland.org/2/mat/' + id.slice(0, 2) + '/' + id + '.gif';
+    const id = itemIcons().get(type) || (type.startsWith('Clef ') && itemIcons().get('Clef'));
+    if (!id) return;
+    const icon = '//img7.kraland.org/2/mat/' + id.slice(0, 2) + '/' + id + '.gif';
+    // Une icône de base qui échoue n'est pas retentée : pas de boucle
+    if (!img.src.endsWith(icon)) img.src = icon;
   }
 
   let itemIconMap;

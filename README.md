@@ -1,6 +1,6 @@
 # 🛋️ Kraland Confort
 
-![Version](https://img.shields.io/badge/Version-1.25.0-blue)
+![Version](https://img.shields.io/badge/Version-1.26.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -77,7 +77,7 @@
   Dans les groupes, la carte d’un joueur reprend en fond, très estompé, le drapeau de son empire. Les cartes des PNJ ne changent pas.
 
 - 🏅 **Poste des joueurs** (hors rapport)  
-  Dans les groupes, l’icône du poste actuel d’un joueur s’affiche à gauche de son drapeau, à la même taille, avec la barre de vie dessous sur toute la largeur : chef du gouvernement, ministre, directeur des Services Secrets, général, ambassadeur, chef de province ou de ville, capitaine, intendant, procureur, juge, sergent, commissaire… Le titre est au survol. Le poste vient de la liste des citoyens de son empire, et non du texte sous le nom, que chacun écrit comme il veut.
+  Dans les groupes, l’icône du poste actuel d’un joueur s’affiche à gauche de son drapeau, à la même taille, avec la barre de vie dessous sur toute la largeur : chef du gouvernement, ministre, directeur des Services Secrets, général, ambassadeur, chef de province ou de ville, capitaine, intendant, procureur, juge, sergent, commissaire… Le titre est au survol. Le poste vient de la liste des citoyens de son empire, et non du texte sous le nom, que chacun écrit comme il veut. Sur la carte de ton personnage, l’icône de ton poste remplace le petit drapeau, déjà montré par la bannière.
 
 - 👥 **Joueurs présents** (hors rapport)  
   En haut du Plateau, dès que 5 joueurs sont là, un cadre montre leurs avatars, soulignés de la couleur de leur empire, et compte joueurs et PNJ. Au survol : le nom et le poste. Un clic fait défiler la page jusqu’à la carte du joueur, qui s’éclaire un instant ; il ne fait rien d’autre. Le cadre se replie comme ceux des groupes, et le choix est mémorisé.

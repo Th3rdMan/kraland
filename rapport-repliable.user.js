@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.25.0
+// @version      1.26.0
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste, et joueurs présents résumés en haut du Plateau. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -1410,17 +1410,25 @@
 
   async function addRank(flag, empire) {
     const name = flag.closest('a.ds_game').querySelector('.list-group-item-heading');
-    rankLists[empire] = rankLists[empire] || readRanks(empire);
-    const ranks = await rankLists[empire];
-    const found = name && ranks.find((r) => r[0] === squish(name.textContent));
+    const found = name && await findRank(squish(name.textContent), empire);
     const mention = flag.closest('.mention');
     if (!found || !mention || mention.querySelector('.krr-poste')) return;
     const icon = el('img', 'krr-poste');
-    icon.src = '//img7.kraland.org/2/rank/' + found[1] + (EMPIRE_RANKS.has(found[1]) ? '_' + empire : '') + '.png';
+    icon.src = rankImage(found[1], empire);
     icon.alt = icon.title = found[2];
     // Image absente du serveur : rien plutôt qu'une image cassée
     icon.addEventListener('error', () => icon.remove());
     mention.prepend(icon);
+  }
+
+  // [nom, numéro, titre], ou rien si ce joueur n'a pas de poste
+  async function findRank(name, empire) {
+    rankLists[empire] = rankLists[empire] || readRanks(empire);
+    return (await rankLists[empire]).find((r) => r[0] === name);
+  }
+
+  function rankImage(rank, empire) {
+    return '//img7.kraland.org/2/rank/' + rank + (EMPIRE_RANKS.has(rank) ? '_' + empire : '') + '.png';
   }
 
   // Postes d'un empire : [[nom, numéro, titre], …]
@@ -1563,7 +1571,7 @@
     const classes = top.querySelector('a.alert101')?.parentElement;
     const name = el('span', 'krr-carte-nom');
     name.textContent = nameNode.textContent.trim();
-    if (WRONG_NAMES.includes(name.textContent)) fixName(name, avatar);
+    const named = WRONG_NAMES.includes(name.textContent) ? fixName(name, avatar) : null;
     nameNode.replaceWith(name);
     if (job) completeJob(job);
     header.prepend(avatar);
@@ -1583,6 +1591,22 @@
     card.classList.add('krr-carte');
     attempt(() => addPageButtons(card));
     attempt(() => addGauges(card));
+    if (job) attempt(() => addCardRank(job, name, named));
+  }
+
+  // Ton poste : son icône à la place du petit drapeau, que la bannière montre déjà. Le drapeau est seulement masqué,
+  // une fois l'icône chargée : la bannière en dépend, et il reste si tu n'as pas de poste.
+  async function addCardRank(job, name, named) {
+    const flag = job.querySelector('img[src*="/2/world/f"]');
+    const m = flag && FLAG_RE.exec(flag.src);
+    if (!m) return;
+    await named; // pages où le site n'écrit pas le nom
+    const found = await findRank(squish(name.textContent), m[1]);
+    if (!found) return;
+    const icon = el('img', 'krr-carte-poste');
+    icon.alt = '';
+    icon.addEventListener('load', () => flag.before(icon));
+    icon.src = rankImage(found[1], m[1]);
   }
 
   // Sous l'horloge, la faim ; sous les PV, PM et PP, la charge. Leur place est gardée dès le départ,
@@ -2632,6 +2656,8 @@
       padding: 0 4px; border: 0; background: none; box-shadow: none; text-shadow: none; color: inherit; white-space: normal;
     }
     .krr-carte-entete > .btn.alert106:hover { background: rgba(127, 127, 127, .15); }
+    .krr-carte-poste { width: 22px; height: 22px; border-radius: 3px; object-fit: fill; vertical-align: middle; }
+    .krr-carte-poste + img { display: none; }
     .krr-carte-entete > .mini { margin: 0; }
     .krr-carte-entete .fa-coins { color: #e0a030; }
     /* Icônes de classes : sans cadre de bouton, réunies dans un même bandeau */

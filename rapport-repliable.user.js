@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.32.2
+// @version      1.33.0
 // @description  Un coup de neuf pour Kraland : un rapport plus court, des groupes plus lisibles, et une carte de personnage, un matériel et des commerces redessinés.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -2003,8 +2003,33 @@
       const name = shop.querySelector('a.list-group-item > h4');
       if (name) shop.style.setProperty('--krr-commerce-texte', getComputedStyle(name).color);
       rows.forEach((row) => (row.matches('a') ? drawArticle(row) : drawAisle(row)));
+      placeShopHeader(shop);
       foldAisles(shop);
     });
+  }
+
+  // Titres des colonnes, au-dessus de la première catégorie. Leur sens vient des règles du site (« Commerce »).
+  // Sans catégorie ni stock, pas de titres ; si le site en ajoute ensuite, les titres se remettent au-dessus.
+  function placeShopHeader(shop) {
+    const first = shop.querySelector(':scope > .krr-rayon') || shop.querySelector(':scope > .krr-article:has(> .krr-stock)');
+    if (!first) return;
+    const header = shop.querySelector(':scope > .krr-entete') || shopHeader();
+    if (header.nextElementSibling !== first) first.before(header);
+  }
+
+  function shopHeader() {
+    const header = el('div', 'krr-entete');
+    for (const [text, title] of [
+      ['Stock', 'Quantité en stock / stock maximum'],
+      ['Achat/Vente', 'Ce que tu paies pour acheter / ce que le commerce te donne si tu vends'],
+      ['Moy.', 'Prix moyens dans le cybermonde, à l’achat / à la vente'],
+    ]) {
+      const label = el('span');
+      label.textContent = text;
+      label.title = title;
+      header.append(label);
+    }
+    return header;
   }
 
   function drawArticle(row) {
@@ -2912,6 +2937,8 @@
     img[data-krr-voc]:not([data-krr-voc=""]) { display: none !important; }
     .krr-voc { display: inline-block; vertical-align: middle; }
     .krr-type-court { display: none; }
+    /* Bouton PNJ neutre : le site l'écrit en blanc sur presque blanc. !important : au survol, il repasse le texte en blanc. */
+    h4 > .btn-secondary.xmini { background-color: #f0f0f0 !important; color: #272b30 !important; text-shadow: none; }
     .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }
     /* !important : au survol, le site passe tout le texte de la carte en blanc */
     .krr-employe.krr-rouge { background-color: #e5534b !important; border-color: #e5534b !important; color: #fff !important; }
@@ -3312,6 +3339,16 @@
       color: var(--krr-commerce-texte); font-size: 11.5px; line-height: 18px; text-align: center; white-space: nowrap;
     }
     .krr-stock-zero { background: #c9413a; color: #fff; }
+    /* Titres des colonnes, tant qu'un article avec un stock est visible */
+    .krr-entete {
+      display: grid; grid-template-columns: subgrid; padding: 4px 8px 0; color: var(--krr-commerce-texte);
+      font-size: 10.5px; line-height: 14px; text-align: right; white-space: nowrap;
+    }
+    .krr-entete > span { opacity: .65; cursor: help; }
+    .krr-entete > :first-child { grid-column: 3; text-align: center; }
+    /* Déborde vers « Stock » au lieu d’élargir la colonne, ce qui prendrait de la place aux noms */
+    .krr-entete > :nth-child(2) { margin-left: -24px; }
+    .krr-commerce:not(:has(> .krr-article:not(.krr-article-cache) > .krr-stock)) > .krr-entete { display: none; }
     /* Les deux prix côte à côte, chacun dans sa colonne */
     .krr-article > .mention {
       display: grid; grid-template-columns: subgrid; align-items: baseline;
@@ -3326,6 +3363,9 @@
     @container (max-width: 340px) {
       .krr-commerce > .krr-article { column-gap: 6px; padding: 3px 4px; }
       .krr-stock { min-width: 0; }
+      .krr-entete { column-gap: 6px; padding: 4px 4px 0; }
+      .krr-entete > :nth-child(2) { grid-column: 4 / 6; }
+      .krr-entete > :nth-child(3) { grid-area: 2 / 4 / auto / 6; }
       .krr-article > .mention { display: block; line-height: 1.2; }
       .krr-article > .mention > .xmini { display: block; margin: 0; }
     }

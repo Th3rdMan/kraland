@@ -89,7 +89,7 @@
   Les 96 vocations (carrières, types, politique, combat, pouvoirs) ont chacune une icône au trait, dans un même style et à la couleur du texte, à la place des images du site : sur la carte de ton personnage, où elles occupent toute la largeur, et dans les pages des règles. Sur la carte, six segments sous chaque icône montrent ton niveau, de 1 à 6. L’image d’origine est masquée, pas supprimée. Une vocation inconnue du script garde la sienne.
 
 - 🧭 **Menu « Jouer » en boutons** (hors rapport)  
-  Sur les pages « Jouer », les pages Plateau, Matériel, Personnage, Bâtiments et Employés passent en boutons sous la carte de ton personnage, sauf celle où tu es déjà. Sur tout le site (forum, règles… compris), « Jouer » n’a plus de menu déroulant : un clic mène droit au Plateau.
+  Sur les pages « Jouer », les pages Plateau, Matériel, Personnage, Bâtiments et Employés passent en boutons sous la carte de ton personnage, sauf celle où tu es déjà. Sur tout le site (forum, règles… compris), « Jouer » n’a plus de menu déroulant : un clic mène droit au Plateau. Quand tu fermes la carte, les boutons passent à la verticale, sous le bouton qui la rouvre.
 
 - 🎒 **Page Matériel** (hors rapport)  
   Chaque colonne devient une seule carte, avec un objet par ligne : l’image dans un petit cadre sans fond, le nom, puis la charge. Le cadre d’un objet personnalisé prend la couleur de son étoile. L’inventaire tient ainsi sur bien moins de hauteur, sans rien masquer ; l’ordre des objets, les clics et le repli des catégories restent ceux du site. Ta charge totale s’affiche en barre, comme les PV : verte jusqu’à 60 %, orange jusqu’à 90 %, rouge au-delà ; en surcharge, le chiffre passe en rouge aussi.

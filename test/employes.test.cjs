@@ -374,6 +374,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.deepEqual(mixed.map((r) => r.slice(0, 3)), [['Tableau', true, false], ['Sculpture', true, false], ['Mobilier', false, false], ['Cadenas', false, false], ['Grille', false, false], ['Caméra', false, false]]);
     assert.ok(mixed[2][3] < mixed[0][3] && mixed[0][3] < mixed[1][3]);
     assert.equal(await p2.$eval('.panel:first-child a.ds_game:nth-child(3)', (a) => a.title), 'Mobilier « Le Divan »');
+    assert.equal(await p2.$eval('.krr-oeuvre h4', (h) => h.textContent), 'Tableau «\u00a0Le Port\u00a0»'); // guillemets jamais seuls en bout de ligne
     // Une installation remplacée par un tableau, dans la même ligne, reprend sa présentation d'origine
     await p2.$eval('.panel:first-child a.ds_game:nth-child(4) h4', (h) => { h.textContent = 'Tableau « Le Quai »'; });
     await p2.waitForTimeout(50);

@@ -1837,6 +1837,15 @@
 
   // ─── Matériel ──────────────────────────────────────────────────────────────────────────────────
 
+  // Les guillemets d'un nom ne restent jamais seuls en bout de ligne
+  function bindQuotes(name) {
+    for (const node of name.childNodes) {
+      if (node.nodeType !== Node.TEXT_NODE) continue;
+      const text = node.textContent.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»');
+      if (text !== node.textContent) node.textContent = text;
+    }
+  }
+
   // Page Matériel : chaque colonne devient une seule carte, avec un objet par ligne. Tout est fait en CSS
   // sur les éléments du site ; ici, on pose seulement les classes et on retouche les espaces des noms.
   function scanItems() {
@@ -1851,12 +1860,7 @@
         board.style.setProperty('--krr-materiel-fond', getComputedStyle(item.closest('.panel')).backgroundColor);
         board.classList.add('krr-materiel');
       }
-      // Les guillemets ne restent jamais seuls en bout de ligne
-      for (const node of name.childNodes) {
-        if (node.nodeType !== Node.TEXT_NODE) continue;
-        const text = node.textContent.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»');
-        if (text !== node.textContent) node.textContent = text;
-      }
+      bindQuotes(name);
       const note = item.querySelector(':scope > p');
       if (note && note.textContent.trim()) item.classList.add('krr-ligne-note');
       item.classList.add('krr-ligne');
@@ -1919,6 +1923,7 @@
         const art = ART_RE.test(name);
         const small = !!name && !!item.querySelector(':scope > img') && !art;
         item.classList.toggle('krr-oeuvre', art);
+        if (art) bindQuotes(item.querySelector(':scope > h4'));
         item.classList.toggle('krr-installation', small);
         if (!small) return;
         found = true;
@@ -3059,7 +3064,7 @@
     .krr-installation:has(.krr-rouge) { border-color: #e5534b !important; }
     /* Tableaux et sculptures : la charge est un simple texte, à côté de l'étoile, qui reste */
     .krr-oeuvre > .mention { font-size: 0; }
-    .krr-oeuvre > .mention > .krr-employe { font-size: 12px; }
+    .krr-oeuvre > .mention > .krr-employe { font-size: 10px; }
     /* Leur ligne d'origine, sous les images */
     .krr-installations > a.ds_game:not(.krr-installation) { order: 1; flex: 0 0 100%; margin: 0; border-radius: 4px; }
   `;

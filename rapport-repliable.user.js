@@ -104,7 +104,7 @@
   const FOOD_MAX_GOURMAND = 6;
   const CUT_RE = /\s*\(?(\.{3}|…)\)?$/;
   // Installations d'un bâtiment, reconnues à l'icône du titre, et œuvres d'art
-  const INSTALLS = '.dashboard:not(.krr-materiel) > .panel > .panel-heading:has(.fa-charging-station) + .panel-body > a.ds_game:not(.krr-installation)';
+  const INSTALLS = '.dashboard:not(.krr-materiel) > .panel > .panel-heading:has(.fa-charging-station) + .panel-body';
   const ART_RE = /^(Tableau|Sculpture)(?!\p{L})/u;
   // Commerce d'un bâtiment, reconnu à l'icône de son titre : contenu, et lignes pas encore mises en forme
   const SHOPS = '.panel > .panel-heading:has(.fa-hand-holding-usd) + .panel-body';
@@ -1910,16 +1910,22 @@
 
   // Cadenas, caméra… : seulement les images, côte à côte. Ce sont toujours les boutons du site, avec leur clic
   // et leur infobulle (le nom). Seuls les tableaux et les sculptures gardent leur ligne.
+  // Tout est recalculé à chaque passage : si le site change le contenu du cadre, rien de périmé ne reste.
   function scanInstalls() {
-    document.querySelectorAll(INSTALLS).forEach((item) => {
-      const img = item.querySelector(':scope > img');
-      const name = squish(item.querySelector(':scope > h4')?.textContent || '');
-      if (!img || !name || ART_RE.test(name)) return;
-      // Objet nommé (« Mobilier « Le Divan » ») : le site ne met que son type dans l'infobulle
-      if (item.dataset.originalTitle) item.dataset.originalTitle = name;
-      else item.title = name;
-      item.classList.add('krr-installation');
-      item.parentElement.classList.add('krr-installations');
+    document.querySelectorAll(INSTALLS).forEach((body) => {
+      let found = false;
+      body.querySelectorAll(':scope > a.ds_game').forEach((item) => {
+        const name = squish(item.querySelector(':scope > h4')?.textContent || '');
+        const small = !!name && !!item.querySelector(':scope > img') && !ART_RE.test(name);
+        item.classList.toggle('krr-installation', small);
+        if (!small) return;
+        found = true;
+        // Objet nommé (« Mobilier « Le Divan » ») : le site ne met que son type dans l'infobulle
+        if (item.dataset.originalTitle) {
+          if (item.dataset.originalTitle !== name) item.dataset.originalTitle = name;
+        } else if (item.title !== name) item.title = name;
+      });
+      body.classList.toggle('krr-installations', found);
     });
   }
 

@@ -1,6 +1,6 @@
 # 🛋️ Kraland Confort
 
-![Version](https://img.shields.io/badge/Version-1.28.1-blue)
+![Version](https://img.shields.io/badge/Version-1.29.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -100,6 +100,9 @@
 - 🔒 **Installations en images** (hors rapport)  
   Les installations du bâtiment (cadenas, grille, caméra, extincteur…) se réduisent à leurs images, côte à côte. Le nom est au survol, et un clic fait la même chose qu’avant. Les tableaux et les sculptures gardent leur ligne, avec leur titre et leur artiste, sans la charge.
 
+- 🖼️ **Images mortes remplacées** (hors rapport)  
+  Quand l’image d’un objet personnalisé n’existe plus, l’icône de base de son type prend sa place, dans l’inventaire, les installations et les commerces. Le nom et l’étoile restent. Un hébergeur qui renvoie une image « introuvable » à la place de la tienne ne peut pas être repéré.
+
 - 🛒 **Commerces compacts** (hors rapport)  
   Dans un bâtiment, chaque article du commerce tient sur une ligne : image, nom, stock dans une étiquette qui se remplit de vert selon la quantité (rouge à zéro) et prix côte à côte. Un clic sur le titre d’une catégorie (Nourriture, Repas…) la replie, et le choix est mémorisé. Les clics sur les articles et leurs infobulles restent ceux du site.
 
@@ -116,9 +119,9 @@
 
 ## 🎯 Objectif
 
-Kraland Confort ne touche qu’à l’affichage (le rapport, le menu « Jouer », la page Matériel, le cadre du bâtiment, ses installations, les commerces, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar, le poste et le fond de carte des joueurs, le trait blanc de la barre de vie, les images des vocations, et la carte de ton personnage). Il reste volontairement simple et passif :
+Kraland Confort ne touche qu’à l’affichage (le rapport, le menu « Jouer », la page Matériel, le cadre du bâtiment, ses installations, les commerces, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar, le poste et le fond de carte des joueurs, le trait blanc de la barre de vie, les images des vocations, les images mortes des objets, et la carte de ton personnage). Il reste volontairement simple et passif :
 
-- pas de requête réseau, sauf les images de drapeaux, prises sur le serveur d’images du site, la page Bâtiments, lue une fois à chaque ouverture des pages Employés et Personnage pour y trouver ton nom, la fenêtre « Dormir », lue sans l’ouvrir à chaque page « Jouer » pour la barre de faim, la page Matériel, lue à chaque page « Jouer » pour la barre de charge, la fenêtre du bâtiment où tu es, lue sans l’ouvrir quand son nom est coupé, la liste des citoyens des empires des joueurs présents dans les groupes, relue au plus une fois par heure, et les icônes de poste, prises sur le serveur d’images du site, et l’export quand tu le demandes : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
+- pas de requête réseau, sauf les images de drapeaux, prises sur le serveur d’images du site, la page Bâtiments, lue une fois à chaque ouverture des pages Employés et Personnage pour y trouver ton nom, la fenêtre « Dormir », lue sans l’ouvrir à chaque page « Jouer » pour la barre de faim, la page Matériel, lue à chaque page « Jouer » pour la barre de charge, la fenêtre du bâtiment où tu es, lue sans l’ouvrir quand son nom est coupé, la liste des citoyens des empires des joueurs présents dans les groupes, relue au plus une fois par heure, les icônes de base des objets dont l’image est morte et les icônes de poste, prises sur le serveur d’images du site, et l’export quand tu le demandes : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
 - pas d’action en jeu ;
 - pas de texte supprimé : tout est replié ou masqué, rien n’est effacé ;
 - pas de données envoyées ailleurs : les réglages, et le nom et l’avatar de ton personnage, restent dans le `localStorage` du navigateur.

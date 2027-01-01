@@ -384,6 +384,29 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.close();
   });
 
+  await test('images mortes : icône de base du type, avant comme après le démarrage', async () => {
+    const p2 = await browser.newPage();
+    const asked = [];
+    const svg = { contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"/>' };
+    await p2.route('**/mort*', (route) => route.fulfill({ status: 404, body: '' }));
+    await p2.route('**/vivant*', (route) => route.fulfill(svg));
+    await p2.route('**/2/mat/**', (route) => { asked.push(route.request().url()); return route.request().url().includes('/2205') ? route.abort() : route.fulfill(svg); });
+    await p2.goto(url.replace('/groupes', '/jouer/commerce'));
+    const row = (type, src) => installed(type, type + ' « Perso »', '').replace('/2/mat/11/1111.gif', src);
+    await p2.evaluate((rows) => { document.getElementById('col-right').innerHTML = '<div class="dashboard"><div class="panel"><div class="panel-body">' + rows + '</div></div></div>'; },
+      row('Alarme Électronique', '/mort1.png') + row('Mobilier', '/vivant.png') + row('Objet inconnu', '/mort2.png') + row('Défense Laser', '/mort3.png'));
+    await p2.waitForFunction(() => [...document.querySelectorAll('#col-right a.ds_game > img')].every((i) => i.complete));
+    asked.length = 0;
+    await p2.addScriptTag({ path: SCRIPT });
+    await p2.evaluate((html) => document.querySelector('#col-right .panel-body').insertAdjacentHTML('beforeend', html), row('Œuf de Pâques', '/mort4.png'));
+    await p2.waitForFunction(() => document.querySelector('#col-right a.ds_game:last-child > img').src.includes('/2/mat/'));
+    await p2.waitForTimeout(100);
+    assert.deepEqual(await p2.$$eval('#col-right a.ds_game > img', (l) => l.map((i) => i.src.replace(/^.*?\/\/[^/]+/, ''))),
+      ['/2/mat/22/2204.gif', '/vivant.png', '/mort2.png', '/2/mat/22/2205.gif', '/2/mat/11/1191.gif']);
+    assert.equal(asked.filter((u) => u.includes('/2205')).length, 1); // une icône de base en échec n'est pas retentée
+    await p2.close();
+  });
+
   await test('commerce : catégorie repliée au clic ou au clavier, choix gardé après rechargement', async () => {
     const context = await browser.newContext();
     const p2 = await context.newPage();

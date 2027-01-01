@@ -2371,7 +2371,7 @@
     /* Icône du poste et drapeau en deux carrés égaux, et la barre de vie dessous, sur la largeur des deux (même sans poste,
        pour que les barres se comparent). Le petit drapeau (20 × 13) est flou à cette taille : le grand le recouvre, symbole au centre.
        S'il ne se charge pas, le petit reste visible. */
-    ${PLAYER_SIDE} { display: grid; grid-template-columns: 24px 24px; gap: 4px; margin-top: 2px; }
+    ${PLAYER_SIDE} { display: grid; grid-template-columns: 24px 24px; gap: 4px; margin-top: 1px; }
     ${PLAYER_SIDE} > div { display: contents; }
     ${PLAYER_SIDE} br { display: none; }
     ${PLAYER_SIDE} :is(.krr-poste, img[src*="/2/world/f"]) { grid-area: 1 / 1; width: 24px; height: 24px; border-radius: 3px; }

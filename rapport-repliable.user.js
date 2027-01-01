@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.27.1
+// @version      1.28.0
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste, et joueurs présents résumés en haut du Plateau. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -1300,7 +1300,7 @@
 
   // Retouche les pages du jeu (cartes des groupes, carte de personnage, PV, PM et PP, matériel, commerce), y compris quand elles se rechargent
   function startBoard() {
-    addStyle(GROUP_CSS + STAT_CSS + CARD_CSS + PAGES_CSS + ITEMS_CSS + SHOP_CSS);
+    addStyle(GROUP_CSS + STAT_CSS + CARD_CSS + PAGES_CSS + ITEMS_CSS + INSTALL_CSS + SHOP_CSS);
     attempt(() => scanCards(document));
     attempt(directPlay);
     attempt(() => scanStats(document));
@@ -3014,6 +3014,22 @@
     /* Objet à étoile : sa note (artiste, qualité) passe sous la charge, pour tenir sur une ligne */
     .krr-ligne-note:has(.krr-objet) > .mention { grid-row: 1; }
     .krr-ligne-note:has(.krr-objet) > p { grid-column: 2 / 4; }
+  `;
+
+  // Installations du bâtiment (cadenas, caméra…), reconnues à l'icône du titre
+  const INSTALL = '.dashboard:not(.krr-materiel) > .panel > .panel-heading:has(.fa-charging-station) + .panel-body';
+  // Seulement les images, côte à côte. Ce sont toujours les boutons du site : clic et infobulle (le nom) gardés.
+  const INSTALL_CSS = `
+    ${INSTALL}:has(> a.ds_game) { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; }
+    ${INSTALL}:has(> a.ds_game)::before, ${INSTALL}:has(> a.ds_game)::after { display: none; }
+    ${INSTALL} > a.ds_game {
+      display: flex; margin: 0; padding: 3px; border: 1px solid rgba(127, 127, 127, .25); border-radius: 5px; background: none; box-shadow: none;
+    }
+    ${INSTALL} > a.ds_game:is(:hover, :focus-visible) { background: rgba(127, 127, 127, .25); }
+    ${INSTALL} > a.ds_game:has(.krr-jaune) { border-color: #f2c94c; }
+    ${INSTALL} > a.ds_game:has(.krr-rouge) { border-color: #e5534b; }
+    ${INSTALL} > a.ds_game:has(> img) > :not(img) { display: none; }
+    ${INSTALL} > a.ds_game > img { margin: 0 !important; background: none; }
   `;
 
   const SHOP_CSS = `

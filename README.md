@@ -1,6 +1,6 @@
 # 🛋️ Kraland Confort
 
-![Version](https://img.shields.io/badge/Version-1.27.1-blue)
+![Version](https://img.shields.io/badge/Version-1.28.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -97,6 +97,9 @@
 - 🏨 **Nom du bâtiment en entier** (hors rapport)  
   Le cadre du bâtiment où tu es porte son type en titre (« Hôtel »), et dessous son nom seul, en entier même quand le site le coupe.
 
+- 🔒 **Installations en images** (hors rapport)  
+  Les installations du bâtiment (cadenas, grille, caméra, extincteur…) se réduisent à leurs images, côte à côte. Le nom est au survol, et un clic fait la même chose qu’avant.
+
 - 🛒 **Commerces compacts** (hors rapport)  
   Dans un bâtiment, chaque article du commerce tient sur une ligne : image, nom, stock dans une étiquette qui se remplit de vert selon la quantité (rouge à zéro) et prix côte à côte. Un clic sur le titre d’une catégorie (Nourriture, Repas…) la replie, et le choix est mémorisé. Les clics sur les articles et leurs infobulles restent ceux du site.
 
@@ -113,14 +116,14 @@
 
 ## 🎯 Objectif
 
-Kraland Confort ne touche qu’à l’affichage (le rapport, le menu « Jouer », la page Matériel, le cadre du bâtiment, les commerces, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar, le poste et le fond de carte des joueurs, le trait blanc de la barre de vie, les images des vocations, et la carte de ton personnage). Il reste volontairement simple et passif :
+Kraland Confort ne touche qu’à l’affichage (le rapport, le menu « Jouer », la page Matériel, le cadre du bâtiment, ses installations, les commerces, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar, le poste et le fond de carte des joueurs, le trait blanc de la barre de vie, les images des vocations, et la carte de ton personnage). Il reste volontairement simple et passif :
 
 - pas de requête réseau, sauf les images de drapeaux, prises sur le serveur d’images du site, la page Bâtiments, lue une fois à chaque ouverture des pages Employés et Personnage pour y trouver ton nom, la fenêtre « Dormir », lue sans l’ouvrir à chaque page « Jouer » pour la barre de faim, la page Matériel, lue à chaque page « Jouer » pour la barre de charge, la fenêtre du bâtiment où tu es, lue sans l’ouvrir quand son nom est coupé, la liste des citoyens des empires des joueurs présents dans les groupes, relue au plus une fois par heure, et les icônes de poste, prises sur le serveur d’images du site, et l’export quand tu le demandes : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
 - pas d’action en jeu ;
 - pas de texte supprimé : tout est replié ou masqué, rien n’est effacé ;
 - pas de données envoyées ailleurs : les réglages, et le nom et l’avatar de ton personnage, restent dans le `localStorage` du navigateur.
 
-Le script est actif sur tout `kraland.org`, mais ne modifie que les tableaux du rapport et, dans les cartes de groupe, les étoiles, le type des PNJ, les avatars, le fond et la barre de vie, ainsi que la carte de ton personnage, le menu « Jouer », la page Matériel, les commerces, l’étoile du matériel et les images des vocations. Les filtres et les icônes n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré ; ailleurs, rien n’est masqué.
+Le script est actif sur tout `kraland.org`, mais ne modifie que les tableaux du rapport et, dans les cartes de groupe, les étoiles, le type des PNJ, les avatars, le fond et la barre de vie, ainsi que la carte de ton personnage, le menu « Jouer », la page Matériel, les installations, les commerces, l’étoile du matériel et les images des vocations. Les filtres et les icônes n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré ; ailleurs, rien n’est masqué.
 
 ---
 

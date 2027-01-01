@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.29.1
+// @version      1.30.0
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste, et joueurs présents résumés en haut du Plateau. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -1819,6 +1819,14 @@
       nav.append(btn);
     });
     card.after(nav);
+    // Carte fermée : le bouton du site qui la rouvre (trois traits) devient « Fiche », comme les autres. Son clic reste.
+    const reopen = column.querySelector(':scope > .mini-submenu:not(.krr-page)');
+    if (!reopen) return;
+    reopen.classList.add('krr-page');
+    reopen.setAttribute('role', 'button');
+    reopen.style.setProperty('--krr-pages-fond', card.style.getPropertyValue('--krr-carte-fond'));
+    reopen.style.setProperty('--krr-page-couleur', '#4fc3b0');
+    reopen.append(el('i', 'fa fa-id-card'), 'Fiche');
   }
 
   // « Jouer » mène droit au Plateau, sans menu déroulant, sur tout le site (forum, règles… compris)
@@ -3039,6 +3047,18 @@
       padding: 9px 4px 7px; border: 1px solid rgba(0, 0, 0, .4); border-bottom: 3px solid var(--krr-page-couleur); border-radius: 6px;
       background: linear-gradient(rgba(255, 255, 255, .13), rgba(255, 255, 255, 0)) var(--krr-pages-fond);
       color: inherit; font-size: 11px; line-height: 1.3; text-align: center;
+    }
+    /* Carte fermée par sa croix : le site réduit la colonne (col-md-1). Les boutons s'empilent sous « Fiche »,
+       au lieu de passer derrière les cadres ; sous 992 px, la colonne garde toute la largeur de la page. */
+    .col-md-1 > .krr-pages { margin-top: 4px; }
+    .mini-submenu.krr-page {
+      box-sizing: border-box; width: 70px; border-color: rgba(0, 0, 0, .4); border-bottom-color: var(--krr-page-couleur); cursor: pointer;
+      font-size: 10px;
+    }
+    .mini-submenu.krr-page > .icon-bar { display: none; }
+    @media (min-width: 992px) {
+      /* 70 px : la colonne en fait 50 à 70 selon la fenêtre, et la gouttière de 30 px qui suit absorbe l'écart */
+      .col-md-1 > .krr-pages { width: 70px; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: 100%; }
     }
     /* Carte étroite (220 px dans une fenêtre moyenne) */
     @container (max-width: 260px) { .krr-page { padding-left: 1px; padding-right: 1px; font-size: 10px; } }

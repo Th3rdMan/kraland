@@ -580,6 +580,39 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.close();
   });
 
+  await test('menu « Jouer » : boutons empilés quand la carte est fermée, en ligne quand elle revient', async () => {
+    const p2 = await browser.newPage();
+    await p2.setViewportSize({ width: 1280, height: 800 });
+    await p2.goto(url.replace('/groupes', '/jouer/plateau'));
+    await p2.evaluate(() => {
+      document.querySelector('#col-left').insertAdjacentHTML('afterbegin', '<div class="mini-submenu" style="display:none"><span class="icon-bar">-</span><span class="icon-bar">-</span></div>');
+      document.querySelector('.mini-submenu').onclick = () => { window.rouvre = (window.rouvre || 0) + 1; };
+    });
+    await p2.addStyleTag({ content: '* { box-sizing: border-box; } body { font-family: Arial, sans-serif; } @media (min-width: 992px) { .col-md-1 { width: 51px; } .col-md-3 { width: 270px; } }' });
+    await p2.addScriptTag({ path: SCRIPT });
+    // Ce que fait le site quand on ferme puis rouvre la carte
+    // Fermée, la colonne peut ne faire que 51 px : les boutons débordent un peu, mais restent dans la gouttière de 30 px
+    const read = (open) => p2.evaluate((o) => {
+      const column = document.querySelector('#col-left');
+      column.className = o ? 'col-md-3' : 'col-md-1';
+      document.querySelector('.krr-carte').style.display = o ? '' : 'none';
+      const boxes = [...document.querySelectorAll('.krr-pages > a')].map((a) => a.getBoundingClientRect());
+      return { lignes: new Set(boxes.map((b) => b.top)).size, depasse: Math.max(...boxes.map((b) => b.right)) > column.getBoundingClientRect().right + (o ? 0 : 29) || [...document.querySelectorAll('.krr-pages > a')].some((a) => a.scrollWidth > a.clientWidth) };
+    }, open);
+    assert.deepEqual(await read(true), { lignes: 1, depasse: false });
+    assert.deepEqual(await read(false), { lignes: 4, depasse: false });
+    // Les trois traits du site deviennent « Fiche », à la largeur des autres boutons ; un clic rouvre toujours la carte
+    await p2.$eval('.mini-submenu', (b) => { b.style.display = 'block'; });
+    assert.deepEqual(await p2.$eval('.mini-submenu', (b) => [b.innerText.trim(), b.offsetWidth === document.querySelector('.krr-pages > a').offsetWidth, b.querySelectorAll('.fa-id-card').length]), ['Fiche', true, 1]);
+    await p2.click('.mini-submenu');
+    assert.equal(await p2.evaluate(() => window.rouvre), 1);
+    await p2.$eval('.mini-submenu', (b) => { b.style.display = 'none'; });
+    assert.deepEqual(await read(true), { lignes: 1, depasse: false });
+    await p2.setViewportSize({ width: 800, height: 800 });
+    assert.deepEqual(await read(false), { lignes: 1, depasse: false });
+    await p2.close();
+  });
+
   await test('menu « Jouer » : lien direct vers le Plateau aussi sur les pages sans carte, ou si la carte n’est pas redessinée', async () => {
     const p2 = await browser.newPage();
     await p2.goto(url.replace('/groupes', '/forum'));

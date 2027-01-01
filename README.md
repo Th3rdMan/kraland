@@ -1,16 +1,19 @@
 # ✨ Kralifting
 
-![Version](https://img.shields.io/badge/Version-1.32.0-blue)
+![Version](https://img.shields.io/badge/Version-1.32.1-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
 [![Author: Th3rD](https://img.shields.io/badge/github-Th3rdMan-181717?logo=github)](https://github.com/Th3rdMan)
 
-**Kralifting** est un userscript pour [Kraland Interactif](http://www.kraland.org) qui rend le jeu plus agréable à lire : rapport privé nettoyé, cartes des groupes plus parlantes. Il s’appelait « Kraland – Rapport épuré » jusqu’à la 1.10.1, puis « Kraland Confort » jusqu’à la 1.31.0.
+**Kralifting** donne un coup de neuf à [Kraland Interactif](http://www.kraland.org).
 
-**Dans le rapport**, chaque entrée n’affiche plus que sa date et l’action : le texte, les effets et les longues listes de noms se déplient à la demande. Un onglet **Seulement moi** ne garde que ce qui concerne ton personnage, et tes changements de pièces peuvent être masqués. Rien n’est supprimé : tout se réaffiche d’un clic. Le rapport complet peut aussi être téléchargé en JSON.
+- 📜 **Rapport** : chaque entrée tient en une ligne. Le texte et les détails s’ouvrent d’un clic, et l’onglet **Seulement moi** ne garde que ce qui te concerne.
+- 👥 **Groupes** : on voit tout de suite qui est joueur, PNJ ou employé, avec son empire, son poste et sa vie.
+- 🧍 **Ton personnage** : carte redessinée, avec PV, PM, PP, faim et charge en barres.
+- 🎒 **Matériel et commerces** : une ligne par objet, rangée et alignée.
 
-**Dans les groupes**, l’étoile des employés devient une étiquette **Employé**, le type des PNJ renommés s’affiche en entier sous leur nom, l’avatar des joueurs est agrandi et leur drapeau passe en fond de carte. Tes **PV, PM et PP** s’affichent avec leur maximum.
+Le script s’appelait « Kraland – Rapport épuré » jusqu’à la 1.10.1, puis « Kraland Confort » jusqu’à la 1.31.0.
 
 ---
 
@@ -122,14 +125,27 @@
 
 ## 🎯 Objectif
 
-Kralifting ne touche qu’à l’affichage (le rapport, le menu « Jouer », la page Matériel, le cadre du bâtiment, ses installations, les commerces, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar, le poste et le fond de carte des joueurs, la barre de vie, les images des vocations, les images mortes des objets, la largeur des listes d’objets dans les fenêtres d’action, et la carte de ton personnage). Il reste volontairement simple et passif :
+Kralifting ne change que l’affichage. Il reste volontairement simple et passif :
 
-- pas de requête réseau, sauf les images de drapeaux, prises sur le serveur d’images du site, la page Bâtiments, lue une fois à chaque ouverture des pages Employés et Personnage pour y trouver ton nom, la fenêtre « Dormir », lue sans l’ouvrir à chaque page « Jouer » pour la barre de faim, la page Matériel, lue à chaque page « Jouer » pour la barre de charge, la fenêtre du bâtiment où tu es, lue sans l’ouvrir quand son nom est coupé, la liste des citoyens des empires des joueurs présents dans les groupes, relue au plus une fois par heure, les icônes de base des objets dont l’image est morte et les icônes de poste, prises sur le serveur d’images du site, et l’export quand tu le demandes : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
-- pas d’action en jeu ;
-- pas de texte supprimé : tout est replié ou masqué, rien n’est effacé ;
-- pas de données envoyées ailleurs : les réglages, et le nom et l’avatar de ton personnage, restent dans le `localStorage` du navigateur.
+- **rien n’est supprimé** : tout est replié ou masqué ;
+- **aucune donnée envoyée ailleurs** : les réglages, et le nom et l’avatar de ton personnage, restent dans le `localStorage` du navigateur.
 
-Le script est actif sur tout `kraland.org`, mais ne modifie que les tableaux du rapport et, dans les cartes de groupe, les étoiles, le type des PNJ, les avatars, le fond et la barre de vie, ainsi que la carte de ton personnage, le menu « Jouer », la page Matériel, les installations, les commerces, l’étoile du matériel et les images des vocations. Les filtres et les icônes n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré ; ailleurs, rien n’est masqué.
+Il est actif sur tout `kraland.org`. Les filtres et les icônes d’action n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré.
+
+### Ce que le script lit sur le site
+
+Pour compléter l’affichage, il lit quelques pages de Kraland sans les ouvrir :
+
+| Page lue | Quand | Pour |
+| --- | --- | --- |
+| Bâtiments | à l’ouverture des pages Employés et Personnage | retrouver ton nom |
+| Fenêtre « Dormir » | à chaque page « Jouer » | la barre de faim |
+| Matériel | à chaque page « Jouer » | la barre de charge |
+| Fenêtre du bâtiment où tu es | quand son nom est coupé | l’afficher en entier |
+| Citoyens de chaque empire des joueurs présents | une fois par heure au plus et par empire | l’icône de leur poste |
+| Pages du rapport, une à une | quand tu demandes l’export | le fichier JSON |
+
+Les drapeaux, les icônes de poste et les icônes de base des objets viennent du serveur d’images du site.
 
 ---
 

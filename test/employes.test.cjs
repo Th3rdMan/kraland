@@ -601,6 +601,58 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await context.close();
   });
 
+  await test('joueurs présents : cadre dès 5 joueurs sur le Plateau, à jour, et clic qui mène à la carte', async () => {
+    const context = await browser.newContext({ viewport: { width: 900, height: 500 }, reducedMotion: 'reduce' });
+    const p2 = await context.newPage();
+    const player = (name, flag, pnj = '') => `<tr><td><a class="list-group-item ds_game alert1" href="#" style="display:block;height:60px"><span class="mention pull-right"><div><img src="/2/world/f${flag}.png"></div></span>`
+      + `<img src="/avatars/${encodeURIComponent(name)}.gif" width="32" height="32" class="pull-left"><h4 class="list-group-item-heading">${name}${pnj}</h4></a></td></tr>`;
+    const group = (id, rows) => `<div class="panel" id="${id}"><div class="panel-heading">Groupe</div><div class="panel-body"><table>${rows.join('')}</table></div></div><div style="height:700px"></div>`;
+    const many = group('g1', [player('Ana', 1), player('Bob', 8), player('Carriole', 8, ' <button class="xmini">PNJ</button>')]) + group('g2', [player('Cid', 2), player('Dora', 9)]) + group('g3', [player('Éva', 8)]);
+    let body = many;
+    await context.route('**/monde/citoyens/*', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<table><tr><td>Bob</td><td></td><td><span class="invisible">1052</span>Capitaine Lunaire</td></tr></table>' }));
+    await context.route('**/2/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>' }));
+    await context.route(/\/(jouer\/(plateau|pnj)|forum)/, (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!DOCTYPE html><meta charset="utf-8"><div class="dashboard">' + body + '</div>' }));
+    const open = async (path) => {
+      await p2.goto(url.replace('/groupes', path));
+      await p2.addScriptTag({ path: SCRIPT });
+    };
+    const read = () => p2.evaluate(() => {
+      const boxes = document.querySelectorAll('.krr-presents');
+      return boxes.length && [boxes.length, boxes[0].nextElementSibling.id, boxes[0].firstChild.textContent.trim(), [...boxes[0].querySelectorAll('.krr-present')].map((b) => b.title)];
+    });
+    const all = [1, 'g1', 'Ici : 5 joueurs, 1 PNJ', ['Ana', 'Bob — Capitaine Lunaire', 'Cid', 'Dora', 'Éva']];
+    await open('/jouer/plateau/200002-1');
+    await p2.waitForFunction(() => document.querySelector('.krr-present[title*="Capitaine"]'));
+    assert.deepEqual(await read(), all);
+    // Groupe rechargé par le site : le clic mène à la nouvelle carte, sans ouvrir sa fenêtre
+    await p2.evaluate(() => {
+      const g = document.querySelector('#g3');
+      g.innerHTML = String(g.innerHTML);
+      window.clics = 0;
+      document.querySelectorAll('a.ds_game').forEach((a) => a.addEventListener('click', () => { window.clics++; }));
+    });
+    await p2.click('.krr-present[title="Éva"]');
+    const seen = () => p2.evaluate(() => [...document.querySelectorAll('.krr-vise')].map((n) => { const r = n.getBoundingClientRect(); return [n.id || n.textContent.trim(), r.top >= 0 && r.top < innerHeight]; }));
+    assert.deepEqual(await seen(), [['Éva', true]]);
+    assert.equal(await p2.evaluate(() => window.clics), 0);
+    // Groupe replié : jusqu'à son titre
+    await p2.evaluate(() => { document.querySelector('.krr-vise').classList.remove('krr-vise'); document.querySelector('#g2 > .panel-body').style.display = 'none'; scrollTo(0, 0); });
+    await p2.click('.krr-present[title="Cid"]');
+    assert.deepEqual(await seen(), [['g2', true]]);
+    // Un joueur part : il n'en reste que 4, le cadre disparaît ; il revient, le cadre aussi
+    const row = await p2.evaluate(() => { const r = document.querySelector('#g3 tr'); const html = r.outerHTML; r.remove(); return html; });
+    await p2.waitForFunction(() => !document.querySelector('.krr-presents'));
+    await p2.evaluate((html) => { document.querySelector('#g3 table').innerHTML = html; }, row);
+    await p2.waitForFunction(() => document.querySelector('.krr-presents'));
+    assert.deepEqual(await read(), all);
+    // Ailleurs que sur le Plateau : pas de cadre
+    for (const path of ['/jouer/pnj', '/forum']) {
+      await open(path);
+      assert.equal(await read(), 0, path);
+    }
+    await context.close();
+  });
+
   await test('drapeau réellement visible, estompé, par-dessus le fond opaque de la carte', async () => {
     // Couleur affichée dans une zone vide de la carte, entre le nom et le petit drapeau
     const color = async (id) => {

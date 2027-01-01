@@ -922,6 +922,36 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await context.close();
   });
 
+  await test('poste sur la carte : icône à la place du petit drapeau, bannière gardée ; sans poste ou sans image, le drapeau reste', async () => {
+    const context = await browser.newContext();
+    const p2 = await context.newPage();
+    const open = async (code, { title = 'Gaspard Tournesol', image = true } = {}) => {
+      await context.unrouteAll();
+      await context.route('**/jouer/perso', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: menuPage(CARD.replace('> Gaspard Tournesol ', `> ${title} `)) }));
+      await context.route('**/jouer/bat', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: menuPage(CARD) }));
+      await context.route('**/monde/citoyens/palladium', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<table><tr><td>Gaspard Tournesol</td><td></td><td><span class="invisible">${code}</span>Ministre</td></tr></table>` }));
+      await context.route('**/2/rank/*', (route) => (image ? route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"/>' }) : route.abort()));
+      await p2.goto(url.replace('/groupes', '/jouer/perso'));
+      await p2.evaluate(() => localStorage.clear());
+      await p2.addScriptTag({ path: SCRIPT });
+      await p2.waitForTimeout(300);
+      return p2.$eval('.krr-carte-entete', (head) => {
+        const icon = head.querySelector('.krr-carte-poste');
+        return [icon && icon.src.split('/rank/')[1], icon && icon.offsetWidth === 22 && icon.offsetHeight === 22,
+          getComputedStyle(head.querySelector('.alert106 > img[src*="/world/"]')).display !== 'none',
+          getComputedStyle(head, '::before').borderImageSource.includes('flag3.gif'), head.querySelector('.alert106').textContent.trim()];
+      });
+    };
+    const job = 'Ministre de l\'Information';
+    assert.deepEqual(await open(1008), ['8_3.png', true, false, true, job]);
+    assert.deepEqual(await open(1052), ['52.png', true, false, true, job]);
+    // Page où le site écrit son titre à la place du nom
+    assert.deepEqual(await open(1008, { title: 'Personnage' }), ['8_3.png', true, false, true, job]);
+    assert.deepEqual(await open(2000), [null, null, true, true, job]);
+    assert.deepEqual(await open(1008, { image: false }), [null, null, true, true, job]);
+    await context.close();
+  });
+
   await test('étiquette à la hauteur du bouton PNJ, et les clics passent à la carte', async () => {
     const box = await page.$eval('#rouge .ki-cg-name', (h4) => {
       const pnj = h4.querySelector('button').getBoundingClientRect();

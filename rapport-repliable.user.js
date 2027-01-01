@@ -1909,14 +1909,16 @@
   // ─── Installations ─────────────────────────────────────────────────────────────────────────────
 
   // Cadenas, caméra… : seulement les images, côte à côte. Ce sont toujours les boutons du site, avec leur clic
-  // et leur infobulle (le nom). Seuls les tableaux et les sculptures gardent leur ligne.
+  // et leur infobulle (le nom). Seuls les tableaux et les sculptures gardent leur ligne, sans la charge.
   // Tout est recalculé à chaque passage : si le site change le contenu du cadre, rien de périmé ne reste.
   function scanInstalls() {
     document.querySelectorAll(INSTALLS).forEach((body) => {
       let found = false;
       body.querySelectorAll(':scope > a.ds_game').forEach((item) => {
         const name = squish(item.querySelector(':scope > h4')?.textContent || '');
-        const small = !!name && !!item.querySelector(':scope > img') && !ART_RE.test(name);
+        const art = ART_RE.test(name);
+        const small = !!name && !!item.querySelector(':scope > img') && !art;
+        item.classList.toggle('krr-oeuvre', art);
         item.classList.toggle('krr-installation', small);
         if (!small) return;
         found = true;
@@ -3055,7 +3057,10 @@
     .krr-installation > img { margin: 0 !important; background: none; }
     .krr-installation:has(.krr-jaune) { border-color: #f2c94c !important; }
     .krr-installation:has(.krr-rouge) { border-color: #e5534b !important; }
-    /* Tableaux et sculptures : leur ligne d'origine, sous les images */
+    /* Tableaux et sculptures : la charge est un simple texte, à côté de l'étoile, qui reste */
+    .krr-oeuvre > .mention { font-size: 0; }
+    .krr-oeuvre > .mention > .krr-employe { font-size: 12px; }
+    /* Leur ligne d'origine, sous les images */
     .krr-installations > a.ds_game:not(.krr-installation) { order: 1; flex: 0 0 100%; margin: 0; border-radius: 4px; }
   `;
 

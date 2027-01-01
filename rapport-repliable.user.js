@@ -2110,9 +2110,14 @@
 
   // Personnage dont la description est ouverte : elle le reste quand on change d'onglet, ce qui recharge la fenêtre
   let openSheet = null;
+  // Ce qu'il faut pour remplir une fenêtre déjà mise en forme : titre -> { id, hp, info, name, shown }
+  const sheets = new WeakMap();
 
   function scanSheets() {
+    // Fenêtre fermée : le site la retire de la page. À la prochaine, la description repart fermée.
+    if (!document.getElementById('ajax-order')) openSheet = null;
     document.querySelectorAll(SHEETS).forEach(drawSheet);
+    document.querySelectorAll('#ajax-order .krr-fiche').forEach(fillSheet);
   }
 
   // Avatar, nom, statut, empire et vie, puis la description, ouverte d'un clic. L'image et les liens du site sont gardés.
@@ -2120,8 +2125,6 @@
     const nameNode = [...title.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim()).pop();
     if (!nameNode) return;
     const id = sheetId(title);
-    // La carte du Plateau a ce qui manque à la fenêtre : « alert3 » suivi du numéro du personnage
-    const card = id && document.querySelector('td > a.ds_game.alert3' + id);
     const side = title.querySelector(':scope > .pull-right');
     const links = side.querySelector(':scope > .mini') || el('div', 'mini');
     const isPlayer = !!links.querySelector('a[href*="communaute/membres/"]');
@@ -2137,23 +2140,39 @@
     name.append(nameNode);
     info.append(name);
     title.append(info);
-    if (card) {
-      card.querySelectorAll('h4 > button.xmini, h4 > .krr-employe').forEach((badge) => {
-        const copy = el('span', badge.className);
-        copy.textContent = badge.textContent;
-        name.append(' ', copy);
-      });
-      const line = card.querySelector('.list-group-item-text');
-      const status = line ? squish(line.textContent) : '';
-      if (status) {
-        const text = el('div', 'krr-fiche-statut');
-        text.textContent = status;
-        info.append(text);
-      }
+    sheets.set(title, { id, hp, info, name, shown: null });
+    foldDescription(title, id);
+  }
+
+  // La carte du Plateau a ce qui manque à la fenêtre : « alert3 » suivi du numéro du personnage. Elle peut arriver ou
+  // changer après l'ouverture (groupe rechargé, icône du poste) : on ne refait cette partie que si elle a changé.
+  function fillSheet(title) {
+    const sheet = sheets.get(title);
+    if (!sheet) return;
+    const { id, hp, info, name } = sheet;
+    const card = id && document.querySelector('td > a.ds_game.alert3' + id);
+    if (!card && sheet.shown !== null) return;
+    const badges = card ? [...card.querySelectorAll('h4 > button.xmini, h4 > .krr-employe')] : [];
+    const line = card && card.querySelector('.list-group-item-text');
+    const status = line ? squish(line.textContent) : '';
+    const images = card ? [...card.querySelectorAll('.mention img')].map((img) => img.src) : [];
+    const key = JSON.stringify([badges.map((b) => b.className), status, images]);
+    if (sheet.shown === key) return;
+    sheet.shown = key;
+    name.querySelectorAll('span').forEach((badge) => badge.remove());
+    info.querySelectorAll(':scope > :not(.krr-fiche-nom)').forEach((part) => part.remove());
+    for (const badge of badges) {
+      const copy = el('span', badge.className);
+      copy.textContent = badge.textContent;
+      name.append(' ', copy);
+    }
+    if (status) {
+      const text = el('div', 'krr-fiche-statut');
+      text.textContent = status;
+      info.append(text);
     }
     const state = sheetState(card, hp);
     if (state.children.length) info.append(state);
-    foldDescription(title, id);
   }
 
   // Numéro du personnage : choisi dans le menu de la fenêtre, sinon dans le formulaire

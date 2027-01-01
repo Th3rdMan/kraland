@@ -415,7 +415,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       + `<img src="${badge ? '/2/npc/236.jpg' : '/avatars/a.gif'}" width="32" height="32" class="pull-left"><h4 class="list-group-item-heading">${name} ${type}${badge ? `<button type="button" class="btn ${badge} btn-xs xmini">PNJ</button>` : ''}${star}</h4><p class="list-group-item-text">${line}</p></a></td></tr>`;
     const sheet = (id, name, { text = 'Bonjour', player = false, size = 80 } = {}) => `<form onsubmit="window.envoi = 1; return false"><select name="top"><option value="${id}" selected>x</option></select><h3><div class="pull-right"><img src="/avatars/a.gif" width="${size}" height="${size}"> `
       + (player ? '<div class="mini center" style="margin-top:2px;"><a href="communaute/membres/x-2-1" target="_blank"><i class="fa fa-user f7"></i></a> <a href="kramail/post/x-10-1" target="_blank"><i class="fa fa-envelope f7"></i></a> </div>' : '')
-      + ` </div><a class="btn btn-default btn-xs" href="javascript:window.boutonGroupe=1;void 0"><i class="fa fa-user-friends"></i></a> ${name}</h3><p></p><div style="min-height:50px;">${text}</div><p></p><div class="panel">Onglets</div></form>`;
+      + ` </div><a class="btn btn-default btn-xs" href="javascript:window.boutonGroupe=1;void 0"><i class="fa fa-user-friends"></i></a> ${name}</h3><p></p><div style="min-height:50px;">${text}</div><p></p><div class="panel"><ul class="nav nav-tabs"><li><a class="onglet" href="#">Donner</a></li></ul></div></form>`;
     await p2.evaluate((rows) => {
       document.body.style.background = '#272b30';
       document.body.style.color = '#c8c8c8';
@@ -441,10 +441,23 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     // La description s'ouvre sans envoyer le formulaire, et le reste après un changement d'onglet, pour ce personnage seulement
     await p2.click('.krr-fiche-lire');
     assert.equal(await p2.evaluate(() => window.envoi), undefined);
-    assert.equal((await show(blue)).ouverte, true);
+    // Comme « updateAjax » sur le site : l'onglet remplace le contenu de la fenêtre
+    await p2.evaluate((html) => {
+      document.addEventListener('click', (e) => {
+        if (!e.target.matches('.onglet')) return;
+        e.preventDefault();
+        document.getElementById('ajax-order').innerHTML = html + '<p id="donner">Donner</p>';
+      });
+    }, blue);
+    await p2.click('.onglet');
+    await p2.waitForSelector('#donner');
+    await p2.waitForTimeout(60);
+    assert.equal(await p2.$eval('.krr-fiche-texte', (d) => d.offsetHeight > 0), true);
     const colors = await p2.$$eval('.krr-fiche-texte > *', (l) => l.map((n) => getComputedStyle(n).color));
-    const [r, g, b] = colors[0].match(/\d+/g).map(Number);
-    assert.ok(b > r && r === g && r > 100, colors[0]); // plus clair, toujours bleu
+    const rgb = colors[0].match(/\d+/g).map(Number);
+    const luminance = (c) => c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const contrast = (luminance(rgb) + 0.05) / (luminance([0x2e, 0x33, 0x38]) + 0.05);
+    assert.ok(contrast >= 4.5 && rgb[2] > rgb[0] + 40 && rgb[0] === rgb[1], colors[0] + ' : ' + contrast); // lisible, et toujours bleu
     assert.deepEqual(colors.slice(1), ['rgb(34, 34, 204)', 'rgb(255, 255, 255)']);
     // Employé : PV sortis du nom, type en entier, étiquettes ; le bouton du groupe marche encore
     assert.deepEqual(await show(sheet(284212, 'Le Héron (12/30 PV)')), { nom: 'Le Héron PNJ Employé', statut: '[Kanard Hostile]', pv: 'PV12 / 30', vie: null, liens: 1, drapeau: true, ouverte: false, bouton: true });
@@ -452,6 +465,23 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.waitForFunction(() => window.boutonGroupe === 1, null, { timeout: 3000 });
     // Deux PNJ du même nom : chacun sa vie
     assert.deepEqual([(await show(sheet(286187, 'Paysanne'))).vie, (await show(sheet(286190, 'Paysanne'))).vie], ['/2/pdv1.png', '/2/pdv4.png']);
+    // Fenêtre fermée puis rouverte sur le même personnage : description refermée
+    await show(blue);
+    assert.equal(await p2.$eval('.krr-fiche-texte', (d) => d.offsetHeight > 0), true);
+    await p2.evaluate(() => { window.fenetre = document.querySelector('.modal'); window.fenetre.remove(); });
+    await p2.waitForTimeout(60);
+    await p2.evaluate(() => { document.getElementById('ajax-order') || document.body.append(window.fenetre); });
+    assert.equal((await show(blue)).ouverte, false);
+    // Carte arrivée après l'ouverture, puis changée : l'en-tête suit, sans doublon
+    const late = sheet(777, 'Tardif');
+    assert.equal((await show(late)).statut, null);
+    const header = () => p2.evaluate(() => ['.krr-fiche-nom', '.krr-fiche-statut', '.krr-fiche-vie img'].map((s) => [...document.querySelectorAll('#ajax-order ' + s)].map((n) => n.getAttribute('src') || n.textContent).join('+')));
+    await p2.evaluate((row) => { document.body.insertAdjacentHTML('beforeend', '<table id="tard">' + row + '</table>'); }, unit(777, 'Tardif', { badge: 'btn-secondary', line: '[Valet]' }));
+    await p2.waitForTimeout(60);
+    assert.deepEqual(await header(), ['Tardif PNJ', '[Valet]', '/2/pdv1.png']);
+    await p2.evaluate((row) => { document.getElementById('tard').innerHTML = row; }, unit(777, 'Tardif', { badge: 'btn-secondary', line: '[Garde]', life: 3 }));
+    await p2.waitForTimeout(60);
+    assert.deepEqual((await header()).map((x) => x.trim().replace(/\s+/g, ' ')), ['Tardif PNJ', '[Garde]', '/2/pdv3.png']);
     // Absent du Plateau, sans description ; puis un groupe, qui ne change pas
     assert.deepEqual(await show(sheet(999, 'Inconnu', { text: '' })), { nom: 'Inconnu', statut: null, pv: null, vie: null, liens: 1, drapeau: false, ouverte: false, bouton: false });
     await show(sheet(300, 'Groupe', { size: 32 }));

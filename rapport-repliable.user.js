@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.28.1
+// @version      1.29.0
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste, et joueurs présents résumés en haut du Plateau. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -103,6 +103,8 @@
   const FOOD_MAX = 5;
   const FOOD_MAX_GOURMAND = 6;
   const CUT_RE = /\s*\(?(\.{3}|…)\)?$/;
+  // Image d'un objet, à côté de sa charge ou de son prix ; le site met son type dans « alt »
+  const ITEM_IMAGES = 'a.ds_game:has(> .mention) > img';
   // Installations d'un bâtiment, reconnues à l'icône du titre, et œuvres d'art
   const INSTALLS = '.dashboard:not(.krr-materiel) > .panel > .panel-heading:has(.fa-charging-station) + .panel-body';
   const ART_RE = /^(Tableau|Sculpture)(?!\p{L})/u;
@@ -1304,6 +1306,7 @@
   // Retouche les pages du jeu (cartes des groupes, carte de personnage, PV, PM et PP, matériel, commerce), y compris quand elles se rechargent
   function startBoard() {
     addStyle(GROUP_CSS + STAT_CSS + CARD_CSS + PAGES_CSS + ITEMS_CSS + INSTALL_CSS + SHOP_CSS);
+    attempt(watchImages);
     attempt(() => scanCards(document));
     attempt(directPlay);
     attempt(() => scanStats(document));
@@ -1335,6 +1338,7 @@
           scanStars(mu.target);
         }
       }
+      attempt(scanImages);
       attempt(scanItems);
       attempt(scanShops);
       attempt(scanInstalls);
@@ -1833,6 +1837,38 @@
     const full = job.dataset.originalTitle || job.title;
     const node = [...job.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim().endsWith('...'));
     if (full && node) node.textContent = ' ' + full;
+  }
+
+  // ─── Images mortes ─────────────────────────────────────────────────────────────────────────────
+
+  // Un objet personnalisé dont l'image n'existe plus reprend l'icône de base de son type.
+  function watchImages() {
+    // L'événement « error » ne remonte pas : on l'écoute en descendant
+    document.addEventListener('error', (e) => { if (e.target instanceof HTMLImageElement) restoreImage(e.target); }, true);
+    scanImages();
+  }
+
+  // Images déjà en échec avant le démarrage du script, ou avant leur ajout à la page
+  function scanImages() {
+    document.querySelectorAll(ITEM_IMAGES).forEach(restoreImage);
+  }
+
+  function restoreImage(img) {
+    // Une image encore en chargement n'est pas morte, même si son adresse précédente a échoué
+    if (!img.complete || img.naturalWidth || !img.matches(ITEM_IMAGES)) return;
+    const type = img.alt.trim() || squish((img.parentElement.querySelector(':scope > h4')?.textContent || '').split(/[«(]/)[0]);
+    // Les clefs portent le nom de leur bâtiment (« Clef Villa ») et ont toutes l'icône du type « Clef »
+    const id = itemIcons().get(type) || (type.startsWith('Clef ') && itemIcons().get('Clef'));
+    if (!id) return;
+    const icon = '//img7.kraland.org/2/mat/' + id.slice(0, 2) + '/' + id + '.gif';
+    // Une icône de base qui échoue n'est pas retentée : pas de boucle
+    if (!img.src.endsWith(icon)) img.src = icon;
+  }
+
+  let itemIconMap;
+  function itemIcons() {
+    itemIconMap ||= new Map(ITEM_ICONS.split(/\||\n\s*/).filter(Boolean).map((entry) => [entry.slice(5), entry.slice(0, 4)]));
+    return itemIconMap;
   }
 
   // ─── Matériel ──────────────────────────────────────────────────────────────────────────────────
@@ -3049,6 +3085,133 @@
     /* Objet à étoile : sa note (artiste, qualité) passe sous la charge, pour tenir sur une ligne */
     .krr-ligne-note:has(.krr-objet) > .mention { grid-row: 1; }
     .krr-ligne-note:has(.krr-objet) > p { grid-column: 2 / 4; }
+  `;
+
+  // Numéro de l'icône de base de chaque type d'objet, d'après la « Liste du Matériel » des règles
+  const ITEM_ICONS = `
+    1000 Trésor|1011 Or|1021 Bois|1031 Pierre|1051 Métal|1052 Uranium|1061 Cuir|1062 Laine|1071 Pétrole|
+    1072 Logique Brute|1101 Légume|1102 Fruit|1103 Céréale|1106 Poisson|1107 Viande|1108 Poisson Exceptionnel|
+    1111 Tarte à la Crème|1112 Bonbon|1113 Tarte à la Crème Enchantée|1121 Ration de Survie|1137 Champignon|
+    1138 Champignonz|1152 Fenouil|1154 Speculoos|1156 Oiseau Rare|1158 Gousse d'Ail|1166 Loukoum|1183 Œuf Mutant|
+    1184 Pomme Transgénique|1191 Œuf de Pâques|1201 Salade|1202 Repas avec Poisson|1203 Repas avec Viande|
+    1204 Repas de Luxe|1205 Petit Déjeuner|1206 Glace|1211 Tambouille|1212 Soupe Populaire|1235 Hamburger|
+    1237 Omelette aux Champignons|1250 Soupe de Homard et Tortue|1264 Plat de Spaghettis|1265 Pizza|
+    1301 Jus de Fruit|1311 Café|1312 Thé|1321 Bière|1322 Vin|1331 Whisky|1337 Pikron|1344 Liqueur de Banane|
+    1349 Alcool de Cactus|1350 Zubrowkra|1351 Vodka|1354 Gnôle|1355 Thé du Grand Jardin|1356 Alcool de Patates|
+    1358 Shlibuvsky|1359 Pourprovilloise|1360 Vin Pourpre|1369 Liqueur Moldave|1382 Tequila|1393 Rhum|1601 Fleur|
+    1602 Bruyère|1603 Jasmin|1604 Jonquille|1605 Myosotis|1606 Œillet|1607 Rose|1608 Fleur des Glaces|
+    1611 Plante Médicinale|1621 Plante Magique|1701 Mouton|1702 Vache|1703 Téteux Parasite|1704 Cheval|2011 Lingot|
+    2021 Planche|2022 Papier|2031 Poudre Noire|2032 Brique|2033 Verre|2034 Caillou|2041 Acier|2051 Plastique|
+    2052 Caoutchouc|2061 Textile|2076 Carte Electronique|2081 Pneu|2082 Moteur|2101 Corde|
+    2102 Matériel de Faussaire|2103 Jumelles|2104 Équipement de Survie|2105 Outils de Voleur|2106 Trappe|2107 Lime|
+    2108 Stéthoscope|2109 Truelle|2110 Casque de Chantier|2111 Canne à Pêche|2112 Pioche|2121 Lanterne|
+    2122 Machine à Pomper|2198 Gadget|2199 Clef Vierge|2201 Cadenas|2202 Grille|2203 Porte Blindée|
+    2204 Alarme Électronique|2205 Défense Laser|2206 Coffre-Fort|2210 Porte Barricadée|2211 Télévision|2212 Caméra|
+    2213 Extincteur|2214 Mobilier|2215 Armature Antisismique|2216 Climatiseur|2231 Nain de Jardin|2241 Autel|
+    2291 Cour|2292 Infirmerie|2293 Cabine Téléphonique|2501 Manuel de Baratin|2502 Livre de Comptes|
+    2503 Code Juridique|2504 Livre Saint|2505 Manuel des Mystères|2506 Petit Livre Rouge de Red*Star|
+    2507 Recueil des Slogans du Palladium|2508 Collection de Cartes Bishônens|2509 Codex Evgueni|
+    2510 Prospectus Électoral|2511 Livre|2512 Jeu de Cartes|2513 Manuel de bricolage|2514 Réglementation|2515 Plan|
+    2520 Avion en Papier|2521 Journal|2531 Livre de Cuisine|2532 Portrait de la Grande Déesse|
+    2533 Plan de Cambrousse|2599 Faux Papiers|2601 Médicament Anti-Paralysie|2602 Médicament Anti-Mystiphrénie|
+    2603 Médicament Anti-Putréfaction|2604 Médicament Anti-Bolopolisme|2605 Médicament Anti-Elmérisme|
+    2606 Médicament Anti-Cécité|2607 Médicament Anti-Anorexie|2608 Médicament Anti-Dépression|
+    2609 Médicament Anti-Iglootisme|2610 Médicament Anti-Allergie Magique|2611 Médicament Anti-Stress|
+    2612 Médicament Anti-Malignisme|2619 Médicament Anti-Drogue|2620 Vaccin|2621 Baume de Soins|2622 Poison|
+    2623 Virus|2624 Poudre de Silence|2625 Gaz Lacrymogène|2626 Vitamine Jukramine|2627 Poison Lent|2631 Drogue|
+    2632 Acide|2633 Fiole de Vomi Sbleune|2710 Lettre d'Auguste à Auguste|2711 Lettre|2712 Carte|2721 Enveloppe|
+    2722 Colis|3041 Santiags à Roulettes|3042 Oreiller|3043 Patins à Glace|3044 Écharpe du Tovaritch Football Club|
+    3045 Manteau en Poils de Yak|3046 Uniforme Warrior 3000|3051 Chaussures de Combat|3053 Panoplie de Discrétion|
+    3054 Trousse de Maquillage|3055 Cape|3056 Vêtement Chic|3057 Cagoule|3058 Chaussette Monarchique|3061 Sac à Dos|
+    3062 Valise|3071 Tente|3075 Filet de pêche|3081 Parfum|3082 Shampoing Goréal|3083 Peinture Viridienne|
+    3084 Huile de Massage|3091 Fausse Main|3501 Détonateur|3502 Ordinateur|3503 Trousse Médicale|
+    3504 Agenda Électronique|3505 Radio|3506 Montre|3507 Téléphone Portable|3508 Localisateur|3509 Mouchard|
+    3510 Lunette de Visée|3521 Déflecteur Anti-Termondique|4001 Bâton|4002 Couteau|4003 Épée Courte|4004 Hache|
+    4005 Épée Longue|4006 Hallebarde|4011 Épée Magique|4021 Machette|4091 Rasoir|4099 Polochon|4101 Fronde|4111 Arc|
+    4112 Arc Long|4121 Revolver|4131 Fusil|4132 Mitraillette|4133 Fusil de Chasse|4141 Lance-Roquettes|
+    4151 Lance-Flammes|4191 Fouet|4201 Pierre de Fronde|4202 Flèche|4203 Balle|4204 Roquette|4251 Bombe|
+    4301 Bouclier|4302 Casque|4303 Gilet Pare-Balles|4304 Cuirasse|4351 Plaque de Protection|4401 Missile|
+    4402 Missile Nucléaire|5101 Voiture|5102 Voiture de Sport|5103 Camionnette|5104 Camion|5105 Bus|5106 Moto|
+    5107 Moto de Course|5108 Vélo|5111 Cheval Dressé|5201 Kayak|5202 Vedette|5203 Voilier|5204 Caravelle|5205 Cargo|
+    5211 Radeau|5301 Montgolfière|5302 Hélicoptère|5303 Jet Privé|5401 Composant de Véhicule Militaire|
+    5411 Composant de Navire de Guerre|5421 Composant d'Avion Militaire|5501 Essence|5511 Énergie (Homme)|
+    5512 Énergie (Bois)|5513 Énergie (Déchet)|5514 Énergie (Pétrole)|5515 Énergie (Uranium)|
+    5601 Siège Supplémentaire|5602 Système Antivol|5603 Réservoir Supplémentaire|5604 Catalyseur|
+    6001 Pentacle de Naar|6002 Anneau en Or|6003 Bague|6004 Collier en Or|6101 Guitare|6102 Ukulele|6103 Harmonica|
+    6104 Tambour|6105 Ocarina|6901 Boîte Kra20Kra|6902 Mini-Lexpagette Articulée|6903 Boule à Neige de Tokyo-3|
+    6904 Écran Magique Dukisse|6905 Canard en Plastique|6906 Cube Capsien|6907 Badge Libère ta Liberté|
+    6908 Statuette de Shneider Phineras|6909 Norgakra en Plastique|6910 Ours en Peluche|6911 Photo Érotique|
+    6912 Tableau|6913 Tchou Râleur|6914 Karash en Peluche|6915 Cigare|6916 Sculpture|6917 Petite Voiture|
+    6918 Petit Poney|6921 Objet Souvenir|6930 Savonnette|6931 Enclume|6932 Parapluie Blindé|
+    6933 Paire de Boules Quiès|6934 Crâne de Démon|6935 Banane Sauteuse|6936 Punching-Ball|6937 Bille de Verre|
+    6938 Chenille en Chiffon|6939 Anneaux de Couleur|6940 Insigne Militaire du Valégro|
+    6941 Insigne Militaire Kralandais|6942 Insigne Militaire Brun|6943 Insigne Militaire Palladionaute|
+    6944 Insigne Militaire Seelien|6945 Insigne Militaire Paradigmien|6946 Insigne Militaire Elmérien|
+    6947 Insigne Militaire Confédéré|6948 Insigne Militaire Ruthvène|6949 Insigne Militaire Rose|6950 Ossements|
+    6951 Vieille Godasse|6952 Œil Arraché|6953 Ballot de Thé|6961 Objet|6962 Déchet|6998 Objet Inconnu|
+    6999 Cadeau de Noël|7001 Pioche miniature de mineur kralandais|7002 Casque Ranger Jaune|
+    7003 Carte de membre redstarlinien|7004 Slip neuf sous blister 1er Elu|7005 Jambe de bois de Woodenleg|
+    7006 Canard de Bouletie|7007 Yahourt Appleburry|7008 Palladollar en Chocolat|7009 Masque de la Darkette|
+    7010 String de chasteté|7011 Boule à facettes|7012 Code honneur elmérien|7013 Sbleune rouge|7014 Sbleune vert|
+    7015 Sbleune jaune|7016 Cactus en pot|7017 Briquet rouge|7018 Briquet brun|7019 Briquet jaune|7020 Briquet bleu|
+    7021 Briquet vert|7022 Briquet mauve|7023 Briquet gris|7024 Briquet noir|7025 Peluche troll|
+    7027 Langue de Bolo Polo|7028 Bouby|7029 Bateau dans une bouteille|7030 Carotte des glaces|7031 Clef de Bunker|
+    7032 Masque éco-terroriste (no 1)|7033 Masque éco-terroriste (no 2)|7034 Grenade en plastique|7035 Bishônen n°1|
+    7036 Bishônen n°2|7037 Bishônen n°3|7038 Bishônen n°4|7039 Bishônen n°5|7040 Bishônen n°6|7041 Bishônen n°7|
+    7042 Bishônen n°8|7043 Poungi Articulé|7044 Ecrou de la machine Krapulax|7045 Marqueur poisse|
+    7046 Bat Boomerang|7047 Bûcher portatif|7048 Dark bougie naariste|7049 Plante carnivore en plastique|
+    7050 Bonnet de Noël|7051 Flocon de neige en cristal|7052 Poupée gonflable Mère Noël|
+    7053 Petit Papa Noël du Désert|7054 Père Vert, Grinch|7055 Fausse Moustache|7056 Nounours Blofeld II|
+    7057 Nœud rose|7058 Lunettes Ma vie en Rose|7059 Carte membre de l´Empire Rose Rechargé|7060 wPhone 4000|
+    7061 Marionnette de chat pour ventriloque|7062 La Perfection à l´État rose|
+    7063 Action Emperor Ernst Blofeld 2 pour officiers|7064 Action Emperor Ernst Blofeld 2 pour enfants|
+    7065 Cyber-télécommande|7066 Casque de Clone Warrior 4000|7067 Pinceau de peinture Rose|
+    7068 Clone d´Ernst Blofeld II|7069 Collier à clochette|7070 Gros bouton rose|7071 Kit-à-ondes|
+    7072 Boule de Noël de l´Empire Rose|7101 Vraie Résine de Démon Brun|7102 Potion de Soins|
+    7103 Potion de Rapidité|7104 Potion Neutralisante|7105 Potion Amnésique|7106 Élixir de Vision|
+    7107 Philtre d'Amour|7108 Potion de Lenteur|7111 Poudre d'Escampette|7199 Potion Inconnue|
+    7201 Bracelet de Force|7202 Diadème Psychique|7203 Collier de Charme|7204 Anneau de Pouvoir|
+    7205 Arcane de la Connaissance|7206 Globe de Cristal|7207 Collier de Protection|7221 Repoussoir à Monstres|
+    7222 Baguette Magique|7231 Pierre de Pouvoir (I)|7232 Pierre de Pouvoir (II)|7233 Pierre de Pouvoir (III)|
+    7299 Parchemin|7301 Encens|7302 Cierge|7501 Calice Nabla|7503 Siège Sacré de Naar|7505 Pièce Porte-Bonheur|
+    7507 Petite Culotte Sacrée|7509 Fleur Éternelle|7510 Vase Florissant|7511 Ovule Sacré|7513 Bâton de Vérité|
+    7514 Casque de Saint-Evgueni|7515 Saint Kraal|7516 Couronne de Ruthvénie|7519 L'Art de Gouverner Elmer Caps|
+    7520 Sceptre Décarboné de Sibéria|7521 Canard en Plastique de Chambou|7527 Rounne d'Acc|
+    7533 Bouteille de Gontrand de la Mortandière|7535 Manuscrit Original de Banshee!!!|
+    7539 Gravures Érotiques d'Hélène Nipournicontre|7540 Décret d'Annexion Préventive|7541 Perruque Cache-Misère|
+    7542 Dosimètre du Dernier Vivant|7547 Fourchette du Goûteur Royal|7551 Turban d'Iznogoud|7552 Lampe à Mysti|
+    7553 Unaussprechlichen Strukturen von Shinsei|7558 Arcanes Stratégiques de Franck le Mégalo|
+    7559 L'Art Diplomatique de Shinji|7560 Philosophie Syncrétique de Franck Mysti|7567 Bouton Airpé|
+    7571 Nuisette de Disco|7572 Armure d'Or|7575 Traité de Propriété du Niarkalistan|
+    7576 Méta-Concepts de Bolo Polo|7577 Clef de la Prison des Mystères|7578 Bretelles de Donjon|
+    7580 Statistiques du Pr. Jhiday|8101 Billet de Loterie|8102 Billet de Musée|8110 Action|
+    8111 Bon d'État - Kraland|8112 Bon d'État - Empire Brun|8113 Action Palladium Corp|
+    8114 Bon d'État - Théocratie Seelienne|8115 Bon d'État - Paradigme Vert|8116 Bon d'État - Khanat Elmérien|
+    8117 Bon d'État - Confédération Libre|8118 Bon d'État - Royaume de Ruthvénie|9101 Prostituée|9102 Prostitué|
+    9103 Courtisane|9104 Bishônen|9110 Chambre|9111 Soin|9112 Soutien Psychologique|9121 Discussion Philosophique|
+    9131 Voyage en Bateau|9132 Voyage en Train|9133 Voyage en Avion|9199 Épuration|9401 Stage - Baratin|
+    9402 Stage - Combat Mains Nues|9403 Stage - Combat Contact|9404 Stage - Combat Distance|9405 Stage - Commerce|
+    9406 Stage - Démolition|9407 Stage - Discrétion|9408 Stage - Éloquence|9409 Stage - Falsification|
+    9410 Stage - Foi|9411 Stage - Informatique|9412 Stage - Médecine|9413 Stage - Observation|
+    9414 Stage - Organisation|9415 Stage - Pouvoir|9416 Stage - Séduction|9417 Stage - Survie|9418 Stage - Vol|
+    9501 Implant - Baratin|9502 Implant - Combat Mains Nues|9503 Implant - Combat Contact|
+    9504 Implant - Combat Distance|9505 Implant - Commerce|9506 Implant - Démolition|9507 Implant - Discrétion|
+    9508 Implant - Éloquence|9509 Implant - Falsification|9510 Implant - Foi|9511 Implant - Informatique|
+    9512 Implant - Médecine|9513 Implant - Observation|9514 Implant - Organisation|9515 Implant - Pouvoir|
+    9516 Implant - Séduction|9517 Implant - Survie|9518 Implant - Vol|9801 Artefact Sans Effet|
+    9802 Artefact Utilisable|9803 Artefact Consommable|9804 Artefact de Téléportation|9805 Coffre|
+    9806 Clef du Coffre|9807 Artefact de Position|9808 Artefact Installable|9811 Artefact Force +1|
+    9812 Artefact Volonté +1|9813 Artefact Charme +1|9814 Artefact Gestion +1|9815 Artefact Intelligence +1|
+    9816 Artefact Perception +1|9821 Artefact Baratin +1|9822 Artefact Combat Mains Nues +1|
+    9823 Artefact Combat Contact +1|9824 Artefact Combat Distance +1|9825 Artefact Commerce +1|
+    9826 Artefact Démolition +1|9827 Artefact Discrétion +1|9828 Artefact Éloquence +1|
+    9829 Artefact Falsification +1|9830 Artefact Foi +1|9831 Artefact Informatique +1|9832 Artefact Médecine +1|
+    9833 Artefact Observation +1|9834 Artefact Organisation +1|9835 Artefact Pouvoir +1|9836 Artefact Séduction +1|
+    9837 Artefact Survie +1|9838 Artefact Vol +1|9841 Artefact de Temps|9842 Artefact de Moral|
+    9843 Artefact de Soin|9844 Artefact de Puissance|9845 Artefact de Confort|9846 Artefact de Bonne Santé|
+    9847 Artefact Majeur de Temps|9848 Artefact Majeur de Moral|9849 Artefact Majeur de Soin|
+    9850 Artefact Majeur de Puissance|9851 Artefact Majeur de Confort|9852 Artefact Majeur de Bonne Santé|
+    9998 Vieille Clef|9999 Clef
   `;
 
   const INSTALL_CSS = `

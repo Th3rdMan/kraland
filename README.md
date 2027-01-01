@@ -1,6 +1,6 @@
 # 🛋️ Kraland Confort
 
-![Version](https://img.shields.io/badge/Version-1.21.4-blue)
+![Version](https://img.shields.io/badge/Version-1.22.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -76,6 +76,9 @@
 - 🏳️ **Drapeau en fond de carte** (hors rapport)  
   Dans les groupes, la carte d’un joueur reprend en fond, très estompé, le drapeau de son empire. Les cartes des PNJ ne changent pas.
 
+- 🏅 **Poste des joueurs** (hors rapport)  
+  Dans les groupes, l’icône du poste actuel d’un joueur s’affiche à gauche de son petit drapeau : chef du gouvernement, ministre, directeur des Services Secrets, général, ambassadeur, chef de province ou de ville. Le titre est au survol. Le poste vient de la liste des citoyens de son empire, et non du texte sous le nom, que chacun écrit comme il veut. Les postes sans icône sur le site (capitaine, intendant…) n’en ont pas.
+
 - 🎴 **Carte de personnage** (hors rapport)  
   Sur les pages « Jouer », la carte de ton personnage est redessinée : le drapeau de ton empire, en entier, en bannière, puis l’avatar en entier (100 pixels de large), le nom, la fonction en entier, l’argent et les icônes de classes ; les caractéristiques en une bande ; les actions en boutons de même taille. Ce sont toujours les boutons du site, avec leurs clics et leurs infobulles. Sur la page Employés, où le site affiche « Employés » à la place de ton nom, le script remet le nom du personnage en cours, quel qu’il soit, en le lisant sur la page Bâtiments.
 
@@ -104,9 +107,9 @@
 
 ## 🎯 Objectif
 
-Kraland Confort ne touche qu’à l’affichage (le rapport, le menu « Jouer », la page Matériel, le cadre du bâtiment, les commerces, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar et le fond de carte des joueurs, le trait blanc de la barre de vie, et la carte de ton personnage). Il reste volontairement simple et passif :
+Kraland Confort ne touche qu’à l’affichage (le rapport, le menu « Jouer », la page Matériel, le cadre du bâtiment, les commerces, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar, le poste et le fond de carte des joueurs, le trait blanc de la barre de vie, et la carte de ton personnage). Il reste volontairement simple et passif :
 
-- pas de requête réseau, sauf les images de drapeaux, prises sur le serveur d’images du site, la page Bâtiments, lue une fois à chaque ouverture des pages Employés et Personnage pour y trouver ton nom, la fenêtre « Dormir », lue sans l’ouvrir à chaque page « Jouer » pour la barre de faim, la fenêtre du bâtiment où tu es, lue sans l’ouvrir quand son nom est coupé, et l’export quand tu le demandes : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
+- pas de requête réseau, sauf les images de drapeaux, prises sur le serveur d’images du site, la page Bâtiments, lue une fois à chaque ouverture des pages Employés et Personnage pour y trouver ton nom, la fenêtre « Dormir », lue sans l’ouvrir à chaque page « Jouer » pour la barre de faim, la fenêtre du bâtiment où tu es, lue sans l’ouvrir quand son nom est coupé, la liste des citoyens des empires des joueurs présents dans les groupes, relue au plus une fois par heure, et les icônes de poste, prises sur le serveur d’images du site, et l’export quand tu le demandes : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
 - pas d’action en jeu ;
 - pas de texte supprimé : tout est replié ou masqué, rien n’est effacé ;
 - pas de données envoyées ailleurs : les réglages, et le nom et l’avatar de ton personnage, restent dans le `localStorage` du navigateur.

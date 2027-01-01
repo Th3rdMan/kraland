@@ -3,8 +3,8 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.21.4
-// @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
+// @version      1.22.0
+// @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
 // @match        http://kraland.org/*
@@ -32,6 +32,7 @@
   const CLOSED_AISLES_KEY = 'krr-rayons-fermes';
   const NAME_KEY = 'krr-nom';
   const BUILDING_KEY = 'krr-batiment';
+  const RANKS_KEY = 'krr-postes';
 
   // Ce qui se replie : icône (Font Awesome, chargé par le site), nom du bouton, et pluriel pour la barre du haut
   const KINDS = {
@@ -57,6 +58,15 @@
 
   // Type abrégé d'un PNJ renommé : « Serveuse [Paysanne Eff.] »
   const NPC_TYPES = 'td > a.ds_game:has(button.xmini) > h4 .mini > sup';
+
+  // Petit drapeau du joueur (f8.png) ; listes des citoyens, dans l'ordre des drapeaux. Les indépendants (f9) n'ont pas de poste.
+  const FLAG_RE = /\/2\/world\/f([1-8])\.png$/;
+  const EMPIRES = ['kraland', 'empirebrun', 'palladium', 'theocratie', 'paradigme', 'khanat', 'confederation', 'ruthvenie'];
+  // Postes qui ont une image (/2/rank/8_1.png : Ministre de l'Information, Kraland) : chef du gouvernement, ministres
+  // et services secrets (1 à 10), général, ambassadeur, chef de province et chef de ville
+  const RANKS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 22, 24, 51, 101]);
+  // Une liste de citoyens est relue au bout d'une heure
+  const RANKS_AGE = 3600000;
 
   // Avatar du personnage, dans la colonne de gauche des pages « Jouer »
   const CARD_AVATAR = '#col-left > .list-group a.alert100';
@@ -1283,6 +1293,7 @@
     attempt(scanBuildings);
     scanStars(document);
     scanTypes(document);
+    attempt(scanRanks);
     new MutationObserver((mutations) => {
       for (const mu of mutations) {
         if (mu.type === 'childList') {
@@ -1305,6 +1316,7 @@
       attempt(scanItems);
       attempt(scanShops);
       attempt(scanBuildings);
+      attempt(scanRanks);
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'class'] });
   }
 
@@ -1366,6 +1378,63 @@
     const names = (known ? [known] : Object.values(LONG_TYPES)).flatMap((n) => n.split('/'));
     const matches = names.filter((n) => n.startsWith(start));
     return matches.length === 1 ? matches[0] : short;
+  }
+
+  // Drapeaux déjà vus, et listes des postes demandées (numéro d'empire -> promesse)
+  const rankedFlags = new WeakSet();
+  const rankLists = {};
+
+  // Icône du poste d'un joueur, à gauche de son drapeau. Le texte sous le nom est libre : le poste vient
+  // de la liste des citoyens de son empire.
+  function scanRanks() {
+    document.querySelectorAll(PLAYER_CARD + ' > .mention img[src*="/2/world/f"]').forEach((flag) => {
+      const m = FLAG_RE.exec(flag.src);
+      if (!m || rankedFlags.has(flag)) return;
+      rankedFlags.add(flag);
+      attempt(() => addRank(flag, m[1]));
+    });
+  }
+
+  async function addRank(flag, empire) {
+    const name = flag.closest('a.ds_game').querySelector('.list-group-item-heading');
+    rankLists[empire] = rankLists[empire] || readRanks(empire);
+    const ranks = await rankLists[empire];
+    const found = name && ranks.find((r) => r[0] === squish(name.textContent));
+    const mention = flag.closest('.mention');
+    if (!found || !mention || mention.querySelector('.krr-poste')) return;
+    const icon = el('img', 'krr-poste');
+    icon.src = '//img7.kraland.org/2/rank/' + found[1] + '_' + empire + '.png';
+    icon.alt = icon.title = found[2];
+    // Image absente du serveur : rien plutôt qu'une image cassée
+    icon.addEventListener('error', () => icon.remove());
+    mention.prepend(icon);
+  }
+
+  // Postes d'un empire qui ont une image : [[nom, numéro, titre], …]
+  async function readRanks(empire) {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(RANKS_KEY) || '{}') || {}; } catch (_) {} // stockage bloqué ou abîmé
+    const known = saved[empire];
+    if (known && Math.abs(Date.now() - known.date) < RANKS_AGE && Array.isArray(known.postes)) return known.postes;
+    try {
+      const response = await fetch('/monde/citoyens/' + EMPIRES[empire - 1]);
+      if (!response.ok) return [];
+      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      // Fonction : « 1008 » masqué, qui sert au tri, puis « Ministre de l'Information ». 1008 -> image 8, 2000 -> sans poste
+      const codes = [...page.querySelectorAll('tr > td:nth-child(3) > .invisible')];
+      if (!codes.length) return [];
+      const ranks = codes.map((code) => {
+        const cells = code.closest('tr').cells;
+        return [squish(cells[0].textContent), Number(code.textContent) - 1000, squish(cells[2].textContent.replace(code.textContent, ''))];
+      }).filter((r) => RANKS.has(r[1]));
+      try {
+        // Relu : une autre liste a pu être enregistrée entre-temps
+        const all = JSON.parse(localStorage.getItem(RANKS_KEY) || '{}') || {};
+        all[empire] = { date: Date.now(), postes: ranks };
+        localStorage.setItem(RANKS_KEY, JSON.stringify(all));
+      } catch (_) {} // stockage bloqué : relu à la page suivante
+      return ranks;
+    } catch (_) { return []; } // réseau indisponible
   }
 
   // ─── Carte de personnage ───────────────────────────────────────────────────────────────────────
@@ -2296,6 +2365,9 @@
       content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
       background: center / 106% auto no-repeat; opacity: .15;
     }${flagCss(PLAYER_CARD, 'background-image')}
+    /* Icône du poste, à gauche du drapeau et de la barre de vie */
+    .mention:has(> .krr-poste) { display: flex; align-items: flex-start; gap: 6px; }
+    .krr-poste { width: 24px; height: 24px; border-radius: 3px; }
     .krr-masque { display: none !important; }
     .krr-type-court { display: none; }
     .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }

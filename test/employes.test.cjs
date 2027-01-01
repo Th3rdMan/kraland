@@ -530,6 +530,64 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.match(other, /flag3\.gif/);
   });
 
+  await test('poste des joueurs : icône à gauche du drapeau selon la liste des citoyens, lue une fois par empire', async () => {
+    const context = await browser.newContext();
+    const p2 = await context.newPage();
+    const asked = [];
+    const player = (name, flag, text = '', pnj = '') => `<tr><td><a class="list-group-item ds_game alert1" href="#" style="display:block;width:300px;height:60px"><span class="mention pull-right" style="float:right"><div style="font-size:4px;">`
+      + `<img src="/2/world/f${flag}.png" alt="${flag}" width="20" height="13"><br><img src="/2/pdv1.png" width="20" height="8"></div></span>`
+      + `<img src="/avatars/x.gif" width="32" height="32" class="pull-left" alt=""><h4 class="list-group-item-heading nomargin">${name}${pnj}</h4><p class="list-group-item-text">${text}</p></a></td></tr>`;
+    const body = '<!DOCTYPE html><meta charset="utf-8"><table id="g">' + player('Gaspard <i></i>Tournesol', 8) + player('Zoé Lune', 8) + player('Léon Sable', 8, '[Ministre de la Guerre]')
+      + player('Ana Brume', 1) + player('Carriole', 8, '[Roi]', ' <button class="xmini">PNJ</button>') + player('Hugo Vent', 9) + player('Casse Image', 8) + '</table>';
+    const citizen = ([name, code, title]) => `<tr><td><a href="#">${name}</a></td><td><span class="invisible">2</span></td><td><span class="invisible">${code}</span>${title}</td><td></td></tr>`;
+    const lists = {
+      ruthvenie: [['Gaspard Tournesol', 1008, 'Ministre de l\'Information'], ['Zoé Lune', 1052, 'Capitaine Lunaire'], ['Léon Sable', 2000, ''], ['Carriole', 1001, 'Roi'], ['Casse Image', 1101, 'Comte Sable']],
+      kraland: [['Ana Brume', 1051, 'Gouverneure Brume']],
+    };
+    await context.route('**/groupes', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body }));
+    await context.route('**/monde/citoyens/*', (route) => {
+      const empire = route.request().url().split('/').pop();
+      asked.push(empire);
+      return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<table><tr><th>Nom</th><th>Sexe</th><th>Fonction</th></tr>' + lists[empire].map(citizen).join('') + '</table>' });
+    });
+    await context.route('**/2/rank/*', (route) => (route.request().url().includes('/101_') ? route.abort()
+      : route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"/>' })));
+    const read = async () => {
+      await p2.waitForFunction(() => document.querySelectorAll('.krr-poste').length === 2);
+      return p2.$$eval('#g a', (cards) => cards.map((a) => {
+        const icon = a.querySelector('.krr-poste');
+        if (!icon) return null;
+        const [i, f] = [icon, a.querySelector('[src*="/world/"]')].map((n) => n.getBoundingClientRect());
+        return [icon.src.split('/rank/')[1], icon.title, i.right <= f.left && f.left - i.right < 12 && i.top < f.bottom];
+      }));
+    };
+    const expected = [['8_8.png', 'Ministre de l\'Information', true], null, null, ['51_1.png', 'Gouverneure Brume', true], null, null, null];
+    // La deuxième visite se sert des listes gardées
+    for (let visit = 0; visit < 2; visit++) {
+      await p2.goto(url);
+      await p2.addScriptTag({ path: SCRIPT });
+      assert.deepEqual(await read(), expected);
+      // Groupe rechargé par le site
+      await p2.evaluate(() => { const g = document.querySelector('#g'); g.querySelectorAll('.krr-poste').forEach((n) => n.remove()); g.innerHTML = String(g.innerHTML); });
+      assert.deepEqual(await read(), expected);
+      assert.deepEqual([...asked].sort(), ['kraland', 'ruthvenie']);
+    }
+    // Plus d'une heure après : relues, et le poste perdu n'est plus affiché
+    lists.kraland = [['Ana Brume', 2000, '']];
+    lists.ruthvenie.push(['Léon Sable', 1002, 'Ministre de la Guerre']);
+    lists.ruthvenie.splice(2, 1);
+    await p2.evaluate(() => {
+      const all = JSON.parse(localStorage.getItem('krr-postes'));
+      Object.values(all).forEach((e) => { e.date -= 3700000; });
+      localStorage.setItem('krr-postes', JSON.stringify(all));
+    });
+    await p2.goto(url);
+    await p2.addScriptTag({ path: SCRIPT });
+    assert.deepEqual((await read()).map((r) => r && r[0]), ['8_8.png', null, '2_8.png', null, null, null, null]);
+    assert.equal(asked.length, 4);
+    await context.close();
+  });
+
   await test('drapeau réellement visible, estompé, par-dessus le fond opaque de la carte', async () => {
     // Couleur affichée dans une zone vide de la carte, entre le nom et le petit drapeau
     const color = async (id) => {

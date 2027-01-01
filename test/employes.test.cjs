@@ -394,7 +394,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.goto(url.replace('/groupes', '/jouer/commerce'));
     const row = (type, src) => installed(type, type + ' « Perso »', '').replace('/2/mat/11/1111.gif', src);
     await p2.evaluate((rows) => { document.getElementById('col-right').innerHTML = '<div class="dashboard"><div class="panel"><div class="panel-body">' + rows + '</div></div></div>'; },
-      row('Alarme Électronique', '/mort1.png') + row('Mobilier', '/vivant.png') + row('Objet inconnu', '/mort2.png') + row('Défense Laser', '/mort3.png'));
+      row('Alarme Électronique', '/mort1.png') + row('Mobilier', '/vivant.png') + row('Objet inconnu', '/mort2.png') + row('Défense Laser', '/mort3.png') + row('Clef Villa', '/mort5.png'));
     await p2.waitForFunction(() => [...document.querySelectorAll('#col-right a.ds_game > img')].every((i) => i.complete));
     asked.length = 0;
     await p2.addScriptTag({ path: SCRIPT });
@@ -402,7 +402,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.waitForFunction(() => document.querySelector('#col-right a.ds_game:last-child > img').src.includes('/2/mat/'));
     await p2.waitForTimeout(100);
     assert.deepEqual(await p2.$$eval('#col-right a.ds_game > img', (l) => l.map((i) => i.src.replace(/^.*?\/\/[^/]+/, ''))),
-      ['/2/mat/22/2204.gif', '/vivant.png', '/mort2.png', '/2/mat/22/2205.gif', '/2/mat/11/1191.gif']);
+      ['/2/mat/22/2204.gif', '/vivant.png', '/mort2.png', '/2/mat/22/2205.gif', '/2/mat/99/9999.gif', '/2/mat/11/1191.gif']);
     assert.equal(asked.filter((u) => u.includes('/2205')).length, 1); // une icône de base en échec n'est pas retentée
     await p2.close();
   });

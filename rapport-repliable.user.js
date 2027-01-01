@@ -1851,7 +1851,9 @@
   function restoreImage(img) {
     // Une icône du site qui échoue n'est pas retentée : pas de boucle
     if (!img.matches(ITEM_IMAGES) || img.src.includes('/2/mat/')) return;
-    const id = itemIcons().get(img.alt.trim());
+    const type = img.alt.trim();
+    // Les clefs portent le nom de leur bâtiment (« Clef Villa ») et ont toutes la même icône, absente de la liste des règles
+    const id = itemIcons().get(type) || (/^Clef(\s|$)/.test(type) ? '9999' : '');
     if (id) img.src = '//img7.kraland.org/2/mat/' + id.slice(0, 2) + '/' + id + '.gif';
   }
 

@@ -113,6 +113,8 @@ const menuPage = (body) => `<!DOCTYPE html><html><head><meta charset="utf-8"><st
 // Commerce d'un bâtiment, structure relevée sur le site : [nom, prix, second prix, icône, nom personnalisé]
 const shopRow = ([name, price, second, icon, note]) => `<a class="list-group-item ds_game alert5" href="#" title="Article"><span class="mention pull-right">${price}${second ? `<br><span class="xmini">${second}</span>` : ''}</span>`
   + ` <img src="/2/mat/11/1111.gif" width="32" height="32" class="pull-left" alt="" style="margin-right:3px;"> <h4 class="list-group-item-heading nomargin">${name}</h4> <p class="list-group-item-text">${icon ? `<i class="far fa-${icon}"></i> ` : ''}${note || ''}</p></a>`;
+const installed = (type, name, note) => shopRow([name, 'charge 1', '', '', note]).replace('alt=""', `alt="${type}"`);
+const INSTALLED = ['Cadenas', 'Grille', 'Caméra'].map((name) => installed(name, name, '&nbsp;'));
 const aisle = (name) => `<div class="list-group-item ds_forum"><h4 class="list-group-item-heading nomargin">${name}</h4></div>`;
 const shopPanel = (icon, body) => `<div class="panel panel-default"><div class="panel-heading"><h3 class="panel-title"><i class="fa fa-${icon}"></i> Titre</h3></div><div class="panel-body">${body}</div></div>`;
 const SHOP_BODY = shopRow(['Caisse', '', '', '', '100 Co']) + aisle('Nourriture') + shopRow(['Légume (102/200)', '187/125', '166/110', 'square']) + shopRow(['Tarte (0/40)', '187/125', '146/97', 'minus-square'])
@@ -348,8 +350,9 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       const panel = (icon) => '<div class="panel panel-default"><div class="panel-heading"><h3 class="panel-title"><i class="fa fa-' + icon + '"></i> Titre</h3></div><div class="panel-body">' + rows + '</div></div>';
       column.innerHTML = '<div class="dashboard">' + panel('charging-station') + panel('home') + '</div>';
       column.addEventListener('click', (e) => { window.clics = (window.clics || 0) + !!e.target.closest('a.ds_game'); });
-    }, ['Cadenas', 'Grille', 'Caméra'].map((name) => shopRow([name, 'charge 1', '', '', ''])).join(''));
+    }, INSTALLED.join(''));
     await p2.addScriptTag({ path: SCRIPT });
+    assert.equal(await p2.$$eval('.krr-installation', (l) => l.length), 3);
     const read = (n) => p2.$$eval(`.panel:nth-child(${n}) a.ds_game`, (list) => ({
       lignes: new Set(list.map((a) => a.getBoundingClientRect().top)).size,
       visibles: list.map((a) => [...a.children].filter((c) => c.offsetWidth).map((c) => c.tagName).join()),
@@ -360,6 +363,18 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.deepEqual([other.lignes, other.visibles[0].includes('H4')], [3, true]); // les autres cadres ne changent pas
     await p2.click('.panel:first-child a.ds_game:nth-child(2)');
     assert.equal(await p2.evaluate(() => window.clics), 1);
+    // Œuvres et objets nommés : ligne complète, sous les images ; seuls, le cadre ne change pas du tout
+    const art = [installed('Tableau', 'Tableau « Le Port »', 'Artiste : Zoé'), installed('Sculpture', 'Sculpture', ''), installed('Mobilier', 'Mobilier « Le Divan »', '')];
+    const show = async (rows) => {
+      await p2.evaluate((html) => { document.querySelector('.panel .panel-body').innerHTML = html; document.querySelector('.panel .panel-body').className = 'panel-body'; }, rows.join(''));
+      await p2.waitForTimeout(50);
+      return p2.$$eval('.panel:first-child a.ds_game', (list) => list.map((a) => [a.querySelector('img').alt, a.querySelector('h4').offsetWidth > 0, a.querySelector('.mention').offsetWidth > 0, Math.round(a.getBoundingClientRect().top)]));
+    };
+    const mixed = await show([...art, ...INSTALLED]);
+    assert.deepEqual(mixed.map((r) => r.slice(0, 3)), [['Tableau', true, true], ['Sculpture', true, true], ['Mobilier', true, true], ['Cadenas', false, false], ['Grille', false, false], ['Caméra', false, false]]);
+    assert.ok(mixed[3][3] < mixed[0][3] && mixed[0][3] < mixed[1][3] && mixed[1][3] < mixed[2][3]);
+    assert.ok((await show(art)).every((r) => r[1] && r[2]));
+    assert.equal(await p2.$$eval('.krr-installations', (l) => l.length), 0);
     await p2.close();
   });
 

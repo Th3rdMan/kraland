@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.28.0
+// @version      1.28.1
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste, et joueurs présents résumés en haut du Plateau. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -103,6 +103,9 @@
   const FOOD_MAX = 5;
   const FOOD_MAX_GOURMAND = 6;
   const CUT_RE = /\s*\(?(\.{3}|…)\)?$/;
+  // Installations d'un bâtiment, reconnues à l'icône du titre, et œuvres d'art
+  const INSTALLS = '.dashboard:not(.krr-materiel) > .panel > .panel-heading:has(.fa-charging-station) + .panel-body > a.ds_game:not(.krr-installation)';
+  const ART_RE = /^(Tableau|Sculpture)(?!\p{L})/u;
   // Commerce d'un bâtiment, reconnu à l'icône de son titre : contenu, et lignes pas encore mises en forme
   const SHOPS = '.panel > .panel-heading:has(.fa-hand-holding-usd) + .panel-body';
   const SHOP_ROWS = ':scope > .list-group-item:not(.krr-rayon, .krr-article)';
@@ -1306,6 +1309,7 @@
     attempt(() => scanStats(document));
     attempt(scanItems);
     attempt(scanShops);
+    attempt(scanInstalls);
     attempt(scanBuildings);
     scanStars(document);
     scanTypes(document);
@@ -1333,6 +1337,7 @@
       }
       attempt(scanItems);
       attempt(scanShops);
+      attempt(scanInstalls);
       attempt(scanBuildings);
       attempt(scanRanks);
       attempt(scanPresent);
@@ -1899,6 +1904,21 @@
       show(full[2]);
       localStorage.setItem(BUILDING_KEY, JSON.stringify({ batiment: key, nom: full[2] }));
     } catch (_) {} // réseau ou stockage indisponible : on garde ce qui est affiché
+  }
+
+  // ─── Installations ─────────────────────────────────────────────────────────────────────────────
+
+  // Cadenas, caméra… : seulement les images, côte à côte. Ce sont toujours les boutons du site, avec leur clic
+  // et leur infobulle (le nom). Un tableau, une sculpture ou un objet avec un nom ou une note à lui garde sa ligne.
+  function scanInstalls() {
+    document.querySelectorAll(INSTALLS).forEach((item) => {
+      const img = item.querySelector(':scope > img');
+      const name = squish(item.querySelector(':scope > h4')?.textContent || '');
+      const note = squish(item.querySelector(':scope > p')?.textContent || '');
+      if (!img || !name || name !== img.alt || note || ART_RE.test(name)) return;
+      item.classList.add('krr-installation');
+      item.parentElement.classList.add('krr-installations');
+    });
   }
 
   // ─── Commerce ──────────────────────────────────────────────────────────────────────────────────
@@ -3016,20 +3036,17 @@
     .krr-ligne-note:has(.krr-objet) > p { grid-column: 2 / 4; }
   `;
 
-  // Installations du bâtiment (cadenas, caméra…), reconnues à l'icône du titre
-  const INSTALL = '.dashboard:not(.krr-materiel) > .panel > .panel-heading:has(.fa-charging-station) + .panel-body';
-  // Seulement les images, côte à côte. Ce sont toujours les boutons du site : clic et infobulle (le nom) gardés.
   const INSTALL_CSS = `
-    ${INSTALL}:has(> a.ds_game) { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; }
-    ${INSTALL}:has(> a.ds_game)::before, ${INSTALL}:has(> a.ds_game)::after { display: none; }
-    ${INSTALL} > a.ds_game {
+    .krr-installations { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; }
+    .krr-installations::before, .krr-installations::after { display: none; }
+    .krr-installations > .krr-installation {
       display: flex; margin: 0; padding: 3px; border: 1px solid rgba(127, 127, 127, .25); border-radius: 5px; background: none; box-shadow: none;
     }
-    ${INSTALL} > a.ds_game:is(:hover, :focus-visible) { background: rgba(127, 127, 127, .25); }
-    ${INSTALL} > a.ds_game:has(.krr-jaune) { border-color: #f2c94c; }
-    ${INSTALL} > a.ds_game:has(.krr-rouge) { border-color: #e5534b; }
-    ${INSTALL} > a.ds_game:has(> img) > :not(img) { display: none; }
-    ${INSTALL} > a.ds_game > img { margin: 0 !important; background: none; }
+    .krr-installations > .krr-installation:is(:hover, :focus-visible) { background: rgba(127, 127, 127, .25); }
+    .krr-installation > :not(img) { display: none; }
+    .krr-installation > img { margin: 0 !important; background: none; }
+    /* Œuvres et objets nommés : leur ligne d'origine, sous les images */
+    .krr-installations > a.ds_game:not(.krr-installation) { order: 1; flex: 0 0 100%; margin: 0; border-radius: 4px; }
   `;
 
   const SHOP_CSS = `

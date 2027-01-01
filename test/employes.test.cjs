@@ -553,7 +553,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await context.route('**/2/rank/*', (route) => (route.request().url().includes('/101_') ? route.abort()
       : route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"/>' })));
     const read = async () => {
-      await p2.waitForFunction(() => document.querySelectorAll('.krr-poste').length === 2);
+      await p2.waitForFunction(() => document.querySelectorAll('.krr-poste').length === 3);
       return p2.$$eval('#g a', (cards) => cards.map((a) => {
         const icon = a.querySelector('.krr-poste');
         if (!icon) return null;
@@ -561,7 +561,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
         return [icon.src.split('/rank/')[1], icon.title, i.right <= f.left && f.left - i.right < 12 && i.top < f.bottom];
       }));
     };
-    const expected = [['8_8.png', 'Ministre de l\'Information', true], null, null, ['51_1.png', 'Gouverneure Brume', true], null, null, null];
+    const expected = [['8_8.png', 'Ministre de l\'Information', true], ['52.png', 'Capitaine Lunaire', true], null, ['51_1.png', 'Gouverneure Brume', true], null, null, null];
     // La deuxième visite se sert des listes gardées
     for (let visit = 0; visit < 2; visit++) {
       await p2.goto(url);
@@ -577,13 +577,13 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     lists.ruthvenie.push(['Léon Sable', 1002, 'Ministre de la Guerre']);
     lists.ruthvenie.splice(2, 1);
     await p2.evaluate(() => {
-      const all = JSON.parse(localStorage.getItem('krr-postes'));
+      const all = JSON.parse(localStorage.getItem('krr-postes-2'));
       Object.values(all).forEach((e) => { e.date -= 3700000; });
-      localStorage.setItem('krr-postes', JSON.stringify(all));
+      localStorage.setItem('krr-postes-2', JSON.stringify(all));
     });
     await p2.goto(url);
     await p2.addScriptTag({ path: SCRIPT });
-    assert.deepEqual((await read()).map((r) => r && r[0]), ['8_8.png', null, '2_8.png', null, null, null, null]);
+    assert.deepEqual((await read()).map((r) => r && r[0]), ['8_8.png', '52.png', '2_8.png', null, null, null, null]);
     assert.equal(asked.length, 4);
     await context.close();
   });

@@ -1,6 +1,6 @@
 # 🛋️ Kraland Confort
 
-![Version](https://img.shields.io/badge/Version-1.22.0-blue)
+![Version](https://img.shields.io/badge/Version-1.22.1-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -77,7 +77,7 @@
   Dans les groupes, la carte d’un joueur reprend en fond, très estompé, le drapeau de son empire. Les cartes des PNJ ne changent pas.
 
 - 🏅 **Poste des joueurs** (hors rapport)  
-  Dans les groupes, l’icône du poste actuel d’un joueur s’affiche à gauche de son petit drapeau : chef du gouvernement, ministre, directeur des Services Secrets, général, ambassadeur, chef de province ou de ville. Le titre est au survol. Le poste vient de la liste des citoyens de son empire, et non du texte sous le nom, que chacun écrit comme il veut. Les postes sans icône sur le site (capitaine, intendant…) n’en ont pas.
+  Dans les groupes, l’icône du poste actuel d’un joueur s’affiche à gauche de son petit drapeau : chef du gouvernement, ministre, directeur des Services Secrets, général, ambassadeur, chef de province ou de ville, capitaine, intendant, procureur, juge, sergent, commissaire… Le titre est au survol. Le poste vient de la liste des citoyens de son empire, et non du texte sous le nom, que chacun écrit comme il veut.
 
 - 🎴 **Carte de personnage** (hors rapport)  
   Sur les pages « Jouer », la carte de ton personnage est redessinée : le drapeau de ton empire, en entier, en bannière, puis l’avatar en entier (100 pixels de large), le nom, la fonction en entier, l’argent et les icônes de classes ; les caractéristiques en une bande ; les actions en boutons de même taille. Ce sont toujours les boutons du site, avec leurs clics et leurs infobulles. Sur la page Employés, où le site affiche « Employés » à la place de ton nom, le script remet le nom du personnage en cours, quel qu’il soit, en le lisant sur la page Bâtiments.

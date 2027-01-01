@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.22.0
+// @version      1.22.1
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -32,7 +32,7 @@
   const CLOSED_AISLES_KEY = 'krr-rayons-fermes';
   const NAME_KEY = 'krr-nom';
   const BUILDING_KEY = 'krr-batiment';
-  const RANKS_KEY = 'krr-postes';
+  const RANKS_KEY = 'krr-postes-2';
 
   // Ce qui se replie : icône (Font Awesome, chargé par le site), nom du bouton, et pluriel pour la barre du haut
   const KINDS = {
@@ -62,9 +62,10 @@
   // Petit drapeau du joueur (f8.png) ; listes des citoyens, dans l'ordre des drapeaux. Les indépendants (f9) n'ont pas de poste.
   const FLAG_RE = /\/2\/world\/f([1-8])\.png$/;
   const EMPIRES = ['kraland', 'empirebrun', 'palladium', 'theocratie', 'paradigme', 'khanat', 'confederation', 'ruthvenie'];
-  // Postes qui ont une image (/2/rank/8_1.png : Ministre de l'Information, Kraland) : chef du gouvernement, ministres
-  // et services secrets (1 à 10), général, ambassadeur, chef de province et chef de ville
-  const RANKS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 22, 24, 51, 101]);
+  // Postes dont l'image change avec l'empire (/2/rank/8_1.png : Ministre de l'Information, Kraland) : chef du gouvernement,
+  // ministres et services secrets (1 à 10), général, ambassadeur, chef de province et chef de ville.
+  // Les autres (capitaine, intendant, juge…) ont la même partout : /2/rank/52.png
+  const EMPIRE_RANKS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 22, 24, 51, 101]);
   // Une liste de citoyens est relue au bout d'une heure
   const RANKS_AGE = 3600000;
 
@@ -1403,14 +1404,14 @@
     const mention = flag.closest('.mention');
     if (!found || !mention || mention.querySelector('.krr-poste')) return;
     const icon = el('img', 'krr-poste');
-    icon.src = '//img7.kraland.org/2/rank/' + found[1] + '_' + empire + '.png';
+    icon.src = '//img7.kraland.org/2/rank/' + found[1] + (EMPIRE_RANKS.has(found[1]) ? '_' + empire : '') + '.png';
     icon.alt = icon.title = found[2];
     // Image absente du serveur : rien plutôt qu'une image cassée
     icon.addEventListener('error', () => icon.remove());
     mention.prepend(icon);
   }
 
-  // Postes d'un empire qui ont une image : [[nom, numéro, titre], …]
+  // Postes d'un empire : [[nom, numéro, titre], …]
   async function readRanks(empire) {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(RANKS_KEY) || '{}') || {}; } catch (_) {} // stockage bloqué ou abîmé
@@ -1426,7 +1427,7 @@
       const ranks = codes.map((code) => {
         const cells = code.closest('tr').cells;
         return [squish(cells[0].textContent), Number(code.textContent) - 1000, squish(cells[2].textContent.replace(code.textContent, ''))];
-      }).filter((r) => RANKS.has(r[1]));
+      }).filter((r) => r[1] > 0 && r[1] < 1000);
       try {
         // Relu : une autre liste a pu être enregistrée entre-temps
         const all = JSON.parse(localStorage.getItem(RANKS_KEY) || '{}') || {};

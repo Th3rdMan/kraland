@@ -1481,13 +1481,11 @@
     if (presentBox && presentBox.isConnected && presentKey === key) return;
     if (presentBox) presentBox.remove();
     presentKey = key;
-    // Même structure que les cadres des groupes : titre avec son bouton et son chevron, puis contenu
+    // Même structure que les cadres du site : titre avec son icône et son chevron, puis contenu
     presentBox = el('div', 'panel panel-default krr-presents');
     const heading = el('div', 'panel-heading');
     const title = el('h3', 'panel-title');
-    const icon = el('span', 'btn btn-default btn-xs');
-    icon.append(el('i', 'fa fa-users'));
-    title.append(icon, ' Ici : ' + players.length + ' joueurs' + (npcs ? ', ' + npcs + ' PNJ' : ''));
+    title.append(el('i', 'fa fa-users'), ' Ici : ' + players.length + ' joueurs' + (npcs ? ', ' + npcs + ' PNJ' : ''));
     const list = el('div', 'panel-body');
     players.forEach((p, index) => {
       const button = el('button', 'krr-present');
@@ -2487,7 +2485,6 @@
       content: ""; grid-area: 1 / 2; width: 24px; height: 24px; border-radius: 3px; background: center / cover no-repeat;
     }${flagCss(PLAYER_SIDE, 'background-image', '::after')}
     /* Joueurs présents, en haut du Plateau */
-    .krr-presents > .panel-heading .btn { pointer-events: none; }
     .krr-presents-plier { cursor: pointer; }
     .krr-presents > .panel-body:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 6px; }
     .krr-presents > .panel-body::before, .krr-presents > .panel-body::after { display: none; }

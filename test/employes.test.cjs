@@ -340,6 +340,29 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.close();
   });
 
+  await test('installations : images seules, côte à côte, encore cliquables', async () => {
+    const p2 = await browser.newPage();
+    await p2.goto(url.replace('/groupes', '/jouer/commerce'));
+    await p2.evaluate((rows) => {
+      const column = document.getElementById('col-right');
+      const panel = (icon) => '<div class="panel panel-default"><div class="panel-heading"><h3 class="panel-title"><i class="fa fa-' + icon + '"></i> Titre</h3></div><div class="panel-body">' + rows + '</div></div>';
+      column.innerHTML = '<div class="dashboard">' + panel('charging-station') + panel('home') + '</div>';
+      column.addEventListener('click', (e) => { window.clics = (window.clics || 0) + !!e.target.closest('a.ds_game'); });
+    }, ['Cadenas', 'Grille', 'Caméra'].map((name) => shopRow([name, 'charge 1', '', '', ''])).join(''));
+    await p2.addScriptTag({ path: SCRIPT });
+    const read = (n) => p2.$$eval(`.panel:nth-child(${n}) a.ds_game`, (list) => ({
+      lignes: new Set(list.map((a) => a.getBoundingClientRect().top)).size,
+      visibles: list.map((a) => [...a.children].filter((c) => c.offsetWidth).map((c) => c.tagName).join()),
+      taille: list.map((a) => Math.round(a.getBoundingClientRect().width) + 'x' + Math.round(a.getBoundingClientRect().height)),
+    }));
+    assert.deepEqual(await read(1), { lignes: 1, visibles: Array(3).fill('IMG'), taille: Array(3).fill('40x40') });
+    const other = await read(2);
+    assert.deepEqual([other.lignes, other.visibles[0].includes('H4')], [3, true]); // les autres cadres ne changent pas
+    await p2.click('.panel:first-child a.ds_game:nth-child(2)');
+    assert.equal(await p2.evaluate(() => window.clics), 1);
+    await p2.close();
+  });
+
   await test('commerce : catégorie repliée au clic ou au clavier, choix gardé après rechargement', async () => {
     const context = await browser.newContext();
     const p2 = await context.newPage();

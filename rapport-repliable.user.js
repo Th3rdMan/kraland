@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.27.0
+// @version      1.27.1
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste, et joueurs présents résumés en haut du Plateau. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -3017,10 +3017,16 @@
   `;
 
   const SHOP_CSS = `
-    .krr-commerce.panel-body { padding: 4px 6px 6px; container-type: inline-size; }
-    /* Une ligne : image, nom (et nom personnalisé dessous), stock, prix */
+    /* Une ligne : image, nom (et nom personnalisé dessous), stock, prix, second prix.
+       Les colonnes sont celles du cadre, partagées par toutes les lignes : stocks et prix restent alignés. */
+    .krr-commerce.panel-body {
+      display: grid; grid-template-columns: 38px minmax(0, 1fr) auto auto auto; column-gap: 10px; align-content: start;
+      padding: 4px 6px 6px; container-type: inline-size;
+    }
+    .krr-commerce.panel-body::before, .krr-commerce.panel-body::after { display: none; }
+    .krr-commerce > * { grid-column: 1 / -1; min-width: 0; }
     .krr-commerce > .krr-article {
-      display: grid; grid-template-columns: 30px minmax(0, 1fr) auto minmax(84px, auto); column-gap: 10px;
+      display: grid; grid-template-columns: subgrid;
       align-items: center; align-content: center;
       min-height: 34px; margin: 0; padding: 3px 8px; border: 0; border-radius: 4px; background: none; box-shadow: none;
     }
@@ -3045,19 +3051,20 @@
     .krr-stock-zero { background: #c9413a; color: #fff; }
     /* Les deux prix côte à côte, chacun dans sa colonne */
     .krr-article > .mention {
-      grid-area: 1 / 4 / span 2 / 5; float: none !important; color: var(--krr-commerce-texte); font-size: 14px; text-align: right; white-space: nowrap;
+      display: grid; grid-template-columns: subgrid; align-items: baseline;
+      grid-area: 1 / 4 / span 2 / 6; float: none !important; color: var(--krr-commerce-texte); font-size: 14px; text-align: right; white-space: nowrap;
     }
     .krr-article > .mention > br { display: none; }
-    .krr-article > .mention > .xmini { display: inline-block; min-width: 36px; margin-left: 6px; font-size: 12px; opacity: .65; }
-    .krr-article > .mention:not(:has(.xmini)) { padding-right: 42px; }
+    .krr-article > .mention > .xmini { margin-left: -4px; font-size: 12px; opacity: .65; }
     .krr-article:not(:has(.krr-stock)) > .mention:empty { display: none; }
+    /* Caisse : ni stock, ni prix, le texte prend toute la ligne */
+    .krr-article:not(:has(> .krr-stock, > .mention:not(:empty))) > :is(h4, p) { grid-column: 2 / -1; }
     /* Colonne étroite : le second prix repasse sous le premier, pour laisser la place au nom */
     @container (max-width: 340px) {
-      .krr-commerce > .krr-article { grid-template-columns: 28px minmax(0, 1fr) auto auto; column-gap: 6px; padding: 3px 4px; }
+      .krr-commerce > .krr-article { column-gap: 6px; padding: 3px 4px; }
       .krr-stock { min-width: 0; }
-      .krr-article > .mention { line-height: 1.2; }
-      .krr-article > .mention > .xmini { display: block; min-width: 0; margin: 0; }
-      .krr-article > .mention:not(:has(.xmini)) { padding-right: 0; }
+      .krr-article > .mention { display: block; line-height: 1.2; }
+      .krr-article > .mention > .xmini { display: block; margin: 0; }
     }
     /* Titre de catégorie */
     .krr-commerce > .krr-rayon {

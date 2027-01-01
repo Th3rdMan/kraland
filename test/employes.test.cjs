@@ -115,7 +115,7 @@ const shopRow = ([name, price, second, icon, note]) => `<a class="list-group-ite
   + ` <img src="/2/mat/11/1111.gif" width="32" height="32" class="pull-left" alt="" style="margin-right:3px;"> <h4 class="list-group-item-heading nomargin">${name}</h4> <p class="list-group-item-text">${icon ? `<i class="far fa-${icon}"></i> ` : ''}${note || ''}</p></a>`;
 const aisle = (name) => `<div class="list-group-item ds_forum"><h4 class="list-group-item-heading nomargin">${name}</h4></div>`;
 const shopPanel = (icon, body) => `<div class="panel panel-default"><div class="panel-heading"><h3 class="panel-title"><i class="fa fa-${icon}"></i> Titre</h3></div><div class="panel-body">${body}</div></div>`;
-const SHOP_BODY = shopRow(['Caisse', '', '', '', '100 Co']) + aisle('Nourriture') + shopRow(['Légume (102/200)', '18/8', '18/12', 'square']) + shopRow(['Tarte (0/40)', '20/16', '14/9', 'minus-square'])
+const SHOP_BODY = shopRow(['Caisse', '', '', '', '100 Co']) + aisle('Nourriture') + shopRow(['Légume (102/200)', '187/125', '166/110', 'square']) + shopRow(['Tarte (0/40)', '187/125', '146/97', 'minus-square'])
   + aisle('Repas') + shopRow(['Salade (79/80)', '17/10', '14/9', 'minus-square', 'Salade du port']) + shopRow(['Billet', '50', '', 'square']);
 const SHOP_PAGE = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>* { box-sizing: border-box; } body { font-family: Arial, sans-serif; } .pull-right { float: right !important; } .list-group-item { display: block; padding: 10px 15px; }</style></head><body><div id="col-right" style="width:405px">'
   + shopPanel('hand-holding-usd', SHOP_BODY) + shopPanel('home', SHOP_BODY) + '</div></body></html>';
@@ -325,6 +325,14 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
         ['Caisse', null, false, '100 Co', false, true], ['Légume', '102 / 200', false, null, false, true],
         ['Tarte', '0 / 40', true, null, true, true], ['Salade', '79 / 80', false, 'Salade du port', true, true], ['Billet', null, false, null, false, true],
       ], `largeur ${width}`);
+      // Étiquettes de même largeur, l'une sous l'autre, et prix alignés malgré des seconds prix de longueurs différentes
+      const columns = await p2.$$eval('.krr-article:has(.krr-stock)', (list) => list.map((a) => {
+        const box = a.querySelector('.krr-stock').getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNode(a.querySelector('.mention').firstChild);
+        return [box.left, box.right, range.getBoundingClientRect().right, a.querySelector('.xmini').getBoundingClientRect().right].map(Math.round).join();
+      }));
+      assert.equal(new Set(columns).size, 1, `largeur ${width} : ${columns.join(' | ')}`);
     }
     assert.equal(await p2.$$eval('.krr-commerce', (n) => n.length), 1);
     // Étiquette remplie selon le stock

@@ -191,6 +191,8 @@
 
   // Démarre le script. Appelé tout en bas du fichier, une fois les tables d'icônes définies.
   function start() {
+    if (alreadyRunning()) return;
+    document.documentElement.dataset.krrActif = '1';
     // Hors rapport, et avant lui : une erreur dans le rapport ne doit pas bloquer l'étiquette « Employé »
     attempt(startBoard);
 
@@ -208,8 +210,14 @@
     attempt(scan);
     attempt(applyFilters);
     watchReport();
-    // En capture, pour que nos boutons ne déclenchent pas les actions de la ligne
-    document.addEventListener('click', onClick, true);
+    // En capture, pour que nos boutons ne déclenchent pas les actions de la ligne. Sur la fenêtre, donc avant une ancienne
+    // copie du script (« Kraland Confort »), qui écoute le document : sinon elle annulerait aussitôt chaque clic.
+    window.addEventListener('click', onClick, true);
+  }
+
+  // Une autre copie du script est déjà active : celle-ci, ou « Kraland Confort », reconnue à ses styles
+  function alreadyRunning() {
+    return !!document.documentElement.dataset.krrActif || [...document.querySelectorAll('style')].some((s) => s.textContent.includes('.krr-btn'));
   }
 
   // Le rapport peut changer après coup (défilement infini, scripts du site)

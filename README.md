@@ -214,7 +214,7 @@ Une entrée mal découpée ou mal filtrée ? Copie son HTML (clic droit sur l’
 
 Une seule source suffit : c’est le même script, et l’extension le met ensuite à jour toute seule depuis celle choisie.
 
-Tu avais déjà « Kraland Confort » ? S’il ne passe pas tout seul à la 1.32.0, installe Kralifting, puis supprime l’ancien dans ton extension : c’est le même script.
+Tu avais déjà « Kraland Confort » ? S’il ne passe pas tout seul à la 1.32.0, installe Kralifting, puis supprime l’ancien dans ton extension : c’est le même script. Tant que les deux sont là, les boutons marchent quand même.
 
 À défaut, crée un nouveau script dans Tampermonkey et colles-y le contenu de [`rapport-repliable.user.js`](rapport-repliable.user.js).
 

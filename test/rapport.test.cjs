@@ -1523,6 +1523,27 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     assert.equal(new Set(tops).size, 1, 'boutons sur plusieurs lignes : ' + tops.join(', '));
   });
 
+  await test('ancienne copie « Kraland Confort » encore installée : un clic ouvre, le suivant referme', async () => {
+    const source = require('fs').readFileSync(SCRIPT, 'utf8');
+    // L'ancienne copie ne se sait pas en double, et écoute les clics sur le document
+    const old = source.replace('if (alreadyRunning()) return;', '').replace("document.documentElement.dataset.krrActif = '1';", '').replace("window.addEventListener('click', onClick", "document.addEventListener('click', onClick");
+    assert.ok(!/if \(alreadyRunning|krrActif = |window\.addEventListener\('click'/.test(old));
+    for (const copies of [[source, old], [old, source], [source, source]]) {
+      const p2 = await browser.newPage();
+      await p2.goto(page.url());
+      await p2.evaluate(() => localStorage.clear());
+      for (const content of copies) await p2.addScriptTag({ content });
+      const btn = p2.locator('#r-tournee .krr-btn[data-krr-kind="text"]');
+      const seen = [await btn.count()];
+      for (let i = 0; i < 2; i++) {
+        await btn.click();
+        seen.push(await btn.getAttribute('aria-expanded'));
+      }
+      await p2.close();
+      assert.deepEqual(seen, [1, 'true', 'false']);
+    }
+  });
+
   await test('aucune erreur JavaScript', async () => {
     assert.deepEqual(errors.map(String), []);
   });

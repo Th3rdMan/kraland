@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.28.0
+// @version      1.28.1
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste, et joueurs présents résumés en haut du Plateau. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -103,6 +103,9 @@
   const FOOD_MAX = 5;
   const FOOD_MAX_GOURMAND = 6;
   const CUT_RE = /\s*\(?(\.{3}|…)\)?$/;
+  // Installations d'un bâtiment, reconnues à l'icône du titre, et œuvres d'art
+  const INSTALLS = '.dashboard:not(.krr-materiel) > .panel > .panel-heading:has(.fa-charging-station) + .panel-body';
+  const ART_RE = /^(Tableau|Sculpture)(?!\p{L})/u;
   // Commerce d'un bâtiment, reconnu à l'icône de son titre : contenu, et lignes pas encore mises en forme
   const SHOPS = '.panel > .panel-heading:has(.fa-hand-holding-usd) + .panel-body';
   const SHOP_ROWS = ':scope > .list-group-item:not(.krr-rayon, .krr-article)';
@@ -1306,6 +1309,7 @@
     attempt(() => scanStats(document));
     attempt(scanItems);
     attempt(scanShops);
+    attempt(scanInstalls);
     attempt(scanBuildings);
     scanStars(document);
     scanTypes(document);
@@ -1333,6 +1337,7 @@
       }
       attempt(scanItems);
       attempt(scanShops);
+      attempt(scanInstalls);
       attempt(scanBuildings);
       attempt(scanRanks);
       attempt(scanPresent);
@@ -1832,6 +1837,15 @@
 
   // ─── Matériel ──────────────────────────────────────────────────────────────────────────────────
 
+  // Les guillemets d'un nom ne restent jamais seuls en bout de ligne
+  function bindQuotes(name) {
+    for (const node of name.childNodes) {
+      if (node.nodeType !== Node.TEXT_NODE) continue;
+      const text = node.textContent.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»');
+      if (text !== node.textContent) node.textContent = text;
+    }
+  }
+
   // Page Matériel : chaque colonne devient une seule carte, avec un objet par ligne. Tout est fait en CSS
   // sur les éléments du site ; ici, on pose seulement les classes et on retouche les espaces des noms.
   function scanItems() {
@@ -1846,12 +1860,7 @@
         board.style.setProperty('--krr-materiel-fond', getComputedStyle(item.closest('.panel')).backgroundColor);
         board.classList.add('krr-materiel');
       }
-      // Les guillemets ne restent jamais seuls en bout de ligne
-      for (const node of name.childNodes) {
-        if (node.nodeType !== Node.TEXT_NODE) continue;
-        const text = node.textContent.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»');
-        if (text !== node.textContent) node.textContent = text;
-      }
+      bindQuotes(name);
       const note = item.querySelector(':scope > p');
       if (note && note.textContent.trim()) item.classList.add('krr-ligne-note');
       item.classList.add('krr-ligne');
@@ -1899,6 +1908,32 @@
       show(full[2]);
       localStorage.setItem(BUILDING_KEY, JSON.stringify({ batiment: key, nom: full[2] }));
     } catch (_) {} // réseau ou stockage indisponible : on garde ce qui est affiché
+  }
+
+  // ─── Installations ─────────────────────────────────────────────────────────────────────────────
+
+  // Cadenas, caméra… : seulement les images, côte à côte. Ce sont toujours les boutons du site, avec leur clic
+  // et leur infobulle (le nom). Seuls les tableaux et les sculptures gardent leur ligne, sans la charge.
+  // Tout est recalculé à chaque passage : si le site change le contenu du cadre, rien de périmé ne reste.
+  function scanInstalls() {
+    document.querySelectorAll(INSTALLS).forEach((body) => {
+      let found = false;
+      body.querySelectorAll(':scope > a.ds_game').forEach((item) => {
+        const name = squish(item.querySelector(':scope > h4')?.textContent || '');
+        const art = ART_RE.test(name);
+        const small = !!name && !!item.querySelector(':scope > img') && !art;
+        item.classList.toggle('krr-oeuvre', art);
+        if (art) bindQuotes(item.querySelector(':scope > h4'));
+        item.classList.toggle('krr-installation', small);
+        if (!small) return;
+        found = true;
+        // Objet nommé (« Mobilier « Le Divan » ») : le site ne met que son type dans l'infobulle
+        if (item.dataset.originalTitle) {
+          if (item.dataset.originalTitle !== name) item.dataset.originalTitle = name;
+        } else if (item.title !== name) item.title = name;
+      });
+      body.classList.toggle('krr-installations', found);
+    });
   }
 
   // ─── Commerce ──────────────────────────────────────────────────────────────────────────────────
@@ -3016,20 +3051,22 @@
     .krr-ligne-note:has(.krr-objet) > p { grid-column: 2 / 4; }
   `;
 
-  // Installations du bâtiment (cadenas, caméra…), reconnues à l'icône du titre
-  const INSTALL = '.dashboard:not(.krr-materiel) > .panel > .panel-heading:has(.fa-charging-station) + .panel-body';
-  // Seulement les images, côte à côte. Ce sont toujours les boutons du site : clic et infobulle (le nom) gardés.
   const INSTALL_CSS = `
-    ${INSTALL}:has(> a.ds_game) { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; }
-    ${INSTALL}:has(> a.ds_game)::before, ${INSTALL}:has(> a.ds_game)::after { display: none; }
-    ${INSTALL} > a.ds_game {
+    .krr-installations { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; }
+    .krr-installations::before, .krr-installations::after { display: none; }
+    .krr-installations > .krr-installation {
       display: flex; margin: 0; padding: 3px; border: 1px solid rgba(127, 127, 127, .25); border-radius: 5px; background: none; box-shadow: none;
     }
-    ${INSTALL} > a.ds_game:is(:hover, :focus-visible) { background: rgba(127, 127, 127, .25); }
-    ${INSTALL} > a.ds_game:has(.krr-jaune) { border-color: #f2c94c; }
-    ${INSTALL} > a.ds_game:has(.krr-rouge) { border-color: #e5534b; }
-    ${INSTALL} > a.ds_game:has(> img) > :not(img) { display: none; }
-    ${INSTALL} > a.ds_game > img { margin: 0 !important; background: none; }
+    .krr-installations > .krr-installation:is(:hover, :focus-visible) { background: rgba(127, 127, 127, .25); }
+    .krr-installation > :not(img) { display: none; }
+    .krr-installation > img { margin: 0 !important; background: none; }
+    .krr-installation:has(.krr-jaune) { border-color: #f2c94c !important; }
+    .krr-installation:has(.krr-rouge) { border-color: #e5534b !important; }
+    /* Tableaux et sculptures : la charge est un simple texte, à côté de l'étoile, qui reste */
+    .krr-oeuvre > .mention { font-size: 0; }
+    .krr-oeuvre > .mention > .krr-employe { font-size: 10px; }
+    /* Leur ligne d'origine, sous les images */
+    .krr-installations > a.ds_game:not(.krr-installation) { order: 1; flex: 0 0 100%; margin: 0; border-radius: 4px; }
   `;
 
   const SHOP_CSS = `

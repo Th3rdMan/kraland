@@ -2715,7 +2715,7 @@
     '4/14': ['Lame Violente', 'x-heavy', '<path d="M5 13 15 3h6v6L11 19ZM3 11l10 10M8 16l-6 6"/>'],
     '4/15': ['Lame avec Panache', 'x-style', '<path d="M7 17c9-1 14-6 14-14-4 6-8 9-13 10M4 12c0 5 3 8 8 8M7 17l-5 5M7 2v6M4 5h6"/>'],
     '4/21': ['Tireur d\'Élite', 'crosshair', '<circle cx="12" cy="12" r="10"/><line x1="22" x2="18" y1="12" y2="12"/><line x1="6" x2="2" y1="12" y2="12"/><line x1="12" x2="12" y1="6" y2="2"/><line x1="12" x2="12" y1="22" y2="18"/>'],
-    '4/23': ['Guérilla', 'x-rifle', '<path d="M2 12v7l6-3h8v-4ZM16 13h6M12 16c0 2 1 4 3 5M6 8c1-4 6-6 13-6 0 5-6 8-13 6Z"/>'],
+    '4/23': ['Guérilla', 'x-rifle', '<path d="M2 12v8l6-4h8v-4ZM16 14h6M10 16c0 3 .5 5 3 6M12 8C7 8 5 6 4 2c5 0 8 2 8 6ZM12 8c5 0 7-2 8-6-5 0-8 2-8 6Z"/>'],
     '4/24': ['Desperado', 'x-revolver', '<rect x="7" y="4" width="6" height="8" rx="1.5"/><path d="M13 5h9v4h-9M7 6 4 3M7 10c-3 2-4 6-4 11h5c0-4 .5-6 2-9M9 16h2c3 0 4-2 4-7"/>'],
     // Pouvoirs, sorcellerie (12)
     '5/1': ['Abjuration', 'shield', '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>'],
@@ -2745,7 +2745,7 @@
     // Pouvoirs psychiques (3)
     '5/101': ['Télépathie', 'x-telepathy', '<circle cx="5" cy="14" r="2.5"/><circle cx="19" cy="14" r="2.5"/><path d="M1.5 22a3.5 3.5 0 0 1 7 0M15.5 22a3.5 3.5 0 0 1 7 0M4 7a11 11 0 0 1 16 0M8.5 9.5a5 5 0 0 1 7 0"/>'],
     '5/102': ['Télékinésie', 'x-levitate', '<path d="m12 2 6 3v6l-6 3-6-3V5ZM6 5l6 3 6-3M12 8v6M8 18q4 2 8 0M4 20.5q8 3.5 16 0"/>'],
-    '5/106': ['Projection Astrale', 'x-astral', '<circle cx="12" cy="5" r="3"/><path d="M6 17c0-3.5 2.5-5 6-5s6 1.5 6 5M9 21.5h13"/><circle cx="4" cy="20.5" r="1.5"/>'],
+    '5/106': ['Projection Astrale', 'x-astral', '<circle cx="7" cy="13" r="3"/><path d="M2 22a5 5 0 0 1 10 0"/><circle cx="17" cy="5" r="3"/><path d="M14.5 12.5a5 5 0 0 1 7.5 4.5"/>'],
   };
 
   // ─── Styles ────────────────────────────────────────────────────────────────────────────────────

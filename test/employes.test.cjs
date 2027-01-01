@@ -446,6 +446,9 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.addScriptTag({ path: SCRIPT });
     assert.equal(await width(), natural);
     assert.ok(await p2.$eval('.modal table', (t) => t.offsetWidth <= 433));
+    await p2.$eval('.modal tr:last-child td:last-child', (td) => { td.textContent = 'Interminable'.repeat(12); });
+    assert.equal(await width(), natural);
+    assert.ok(await p2.$eval('.modal table', (t) => t.offsetWidth <= 433));
     await p2.close();
   });
 

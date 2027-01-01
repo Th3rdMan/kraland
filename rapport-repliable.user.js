@@ -3257,6 +3257,8 @@
   // l'écrase, et le chiffre choisi ne se voit plus.
   const WINDOW_CSS = `
     .modal td > select.form-control[name^="c["] { width: auto; }
+    /* Un nom long sans espace se coupe, au lieu de sortir de la fenêtre */
+    .modal td:has(> select.form-control[name^="c["]) + td { overflow-wrap: anywhere; }
   `;
 
   const SHOP_CSS = `

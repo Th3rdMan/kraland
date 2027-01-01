@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.23.1
+// @version      1.24.0
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste, et joueurs présents résumés en haut du Plateau. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -89,6 +89,7 @@
   };
   // Page Matériel, et ses objets pas encore mis en forme
   const ITEMS_PAGE = /^\/jouer\/materiel(\/|$)/;
+  const LOAD = '#col-right .dashboard > .well:not(:has(.krr-stat-trait))';
   const ITEMS = '#col-right .dashboard > .panel a.ds_game:not(.krr-ligne)';
   // Cadre du bâtiment où l'on est, reconnu à son bouton PdB : « Hôtel « Chez Zoé » », parfois coupé par « (...) »
   const BUILDINGS = '.panel:not(.krr-batiment):has(> .panel-body a.btn.alert41)';
@@ -1703,6 +1704,7 @@
   // sur les éléments du site ; ici, on pose seulement les classes et on retouche les espaces des noms.
   function scanItems() {
     if (!ITEMS_PAGE.test(location.pathname)) return;
+    document.querySelectorAll(LOAD).forEach(showLoad);
     document.querySelectorAll(ITEMS).forEach((item) => {
       const name = item.querySelector(':scope > h4');
       if (!name) return;
@@ -1879,6 +1881,34 @@
     btn.classList.add('krr-stat');
     column.classList.add('krr-stat-colonne');
     barColumn.classList.add('krr-stat-barre');
+  }
+
+  // « Charge 11.52/30 · Armure 1 point » : la charge prend la forme des PV, le reste passe dessous.
+  // Le texte du site est seulement masqué. À l'inverse des PV, c'est une charge élevée qui est en rouge.
+  function showLoad(well) {
+    const m = /^(Charge)\s*:?\s*(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)\s*·?\s*(.*)$/.exec(squish(well.textContent));
+    if (!m) return;
+    const [value, max] = [m[2], m[3]].map((n) => Number(n.replace(',', '.')));
+    const ratio = max > 0 ? value / max : 1;
+    const original = el('span', 'krr-stat-origine');
+    original.append(...well.childNodes);
+    const line = el('div', 'krr-charge-ligne');
+    const [name, count] = statParts(m[1], m[2], m[3], 0);
+    line.append(name, count, statLine(Math.min(1, ratio), loadLevel(ratio)));
+    well.append(original, line);
+    if (m[4]) {
+      const rest = el('div', 'krr-charge-reste');
+      rest.textContent = m[4];
+      well.append(rest);
+    }
+    well.classList.add('krr-charge');
+    well.classList.toggle('krr-surcharge', value > max);
+  }
+
+  // Vert jusqu'à 60 %, orange jusqu'à 90 %, rouge au-delà
+  function loadLevel(ratio) {
+    if (ratio <= 0.6) return 'success';
+    return ratio <= 0.9 ? 'warning' : 'danger';
   }
 
   // Le nom, « valeur / maximum » et le trait
@@ -2660,6 +2690,13 @@
     .krr-materiel > .panel > .panel-heading { padding: 10px 14px; border: 0; background: none; }
     .krr-materiel > .panel > .panel-heading > .panel-title { font-size: 12px; line-height: 16px; opacity: .75; }
     .krr-materiel > .panel > .panel-body { margin: -6px 0 0; padding: 0 6px 6px; border: 0; background: none; box-shadow: none; }
+    /* Charge totale, comme les PV */
+    .krr-charge.well { padding: 10px 14px; }
+    .krr-charge-ligne { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; font-size: 13px; line-height: 18px; }
+    .krr-charge-ligne b { font-size: 15px; }
+    .krr-charge-ligne > .krr-stat-trait.progress { margin-top: 3px; }
+    .krr-charge-reste { margin-top: 8px; font-size: 12px; line-height: 16px; opacity: .75; }
+    .krr-surcharge .krr-stat-compte { color: #e5534b; }
     /* Une ligne : image, nom (et note dessous), charge et étoile */
     .krr-materiel .krr-ligne.ds_game {
       display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; align-content: center;

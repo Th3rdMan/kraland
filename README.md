@@ -1,6 +1,6 @@
 # 🛋️ Kraland Confort
 
-![Version](https://img.shields.io/badge/Version-1.23.1-blue)
+![Version](https://img.shields.io/badge/Version-1.24.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -89,7 +89,7 @@
   Sur les pages « Jouer », les pages Plateau, Matériel, Personnage, Bâtiments et Employés passent en boutons sous la carte de ton personnage, sauf celle où tu es déjà. Sur tout le site (forum, règles… compris), « Jouer » n’a plus de menu déroulant : un clic mène droit au Plateau.
 
 - 🎒 **Page Matériel** (hors rapport)  
-  Chaque colonne devient une seule carte, avec un objet par ligne : l’image dans un petit cadre sans fond, le nom, puis la charge. Le cadre d’un objet personnalisé prend la couleur de son étoile. L’inventaire tient ainsi sur bien moins de hauteur, sans rien masquer ; l’ordre des objets, les clics et le repli des catégories restent ceux du site.
+  Chaque colonne devient une seule carte, avec un objet par ligne : l’image dans un petit cadre sans fond, le nom, puis la charge. Le cadre d’un objet personnalisé prend la couleur de son étoile. L’inventaire tient ainsi sur bien moins de hauteur, sans rien masquer ; l’ordre des objets, les clics et le repli des catégories restent ceux du site. Ta charge totale s’affiche en barre, comme les PV : verte jusqu’à 60 %, orange jusqu’à 90 %, rouge au-delà ; en surcharge, le chiffre passe en rouge aussi.
 
 - 🏨 **Nom du bâtiment en entier** (hors rapport)  
   Le cadre du bâtiment où tu es porte son type en titre (« Hôtel »), et dessous son nom seul, en entier même quand le site le coupe.

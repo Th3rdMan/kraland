@@ -262,6 +262,38 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.close();
   });
 
+  await test('page Matériel : charge en barre, couleur selon le poids, texte du site gardé', async () => {
+    const p2 = await browser.newPage();
+    await p2.goto(url.replace('/groupes', '/jouer/materiel'));
+    const well = (text) => p2.evaluate((t) => {
+      const old = document.querySelector('.dashboard > .well');
+      if (old) old.remove();
+      document.querySelector('.dashboard').insertAdjacentHTML('afterbegin', `<div class="well panel panel-default"> ${t} </div>`);
+    }, text);
+    const read = () => p2.$eval('.dashboard > .well', (w) => [
+      w.innerText.replace(/\s+/g, ' ').trim(), w.querySelector('.progress-bar').className.split('-').pop(), w.querySelector('.progress-bar').style.width,
+      getComputedStyle(w.querySelector('.krr-stat-compte')).color === 'rgb(229, 83, 75)', w.querySelector('.krr-stat-origine').textContent.trim(),
+    ]);
+    await well('Charge 11.52/30 · Armure 1 point');
+    await p2.addScriptTag({ path: SCRIPT });
+    const cases = [['11.52', 'success', '38%'], ['18', 'success', '60%'], ['18.3', 'warning', '61%'], ['27', 'warning', '90%'], ['28.4', 'danger', '95%'], ['30', 'danger', '100%'], ['33.1', 'danger', '100%', true]];
+    for (const [value, level, width, over = false] of cases) {
+      const text = `Charge ${value}/30 · Armure 1 point`;
+      await well(text);
+      await p2.waitForSelector('.krr-charge .krr-stat-trait', { state: 'attached' });
+      assert.deepEqual(await read(), [`Charge ${value} / 30 Armure 1 point`, level, width, over, text]);
+    }
+    // Le site récrit le texte sur place : la barre suit
+    await p2.$eval('.dashboard > .well', (w) => { w.textContent = 'Charge 3/30'; });
+    await p2.waitForSelector('.krr-charge .krr-stat-trait', { state: 'attached' });
+    assert.deepEqual(await read(), ['Charge 3 / 30', 'success', '10%', false, 'Charge 3/30']);
+    // Texte inconnu : rien n'est touché
+    await well('Entrepôt');
+    await p2.waitForTimeout(300);
+    assert.equal(await p2.$eval('.dashboard > .well', (w) => w.innerHTML.trim()), 'Entrepôt');
+    await p2.close();
+  });
+
   await test('mise en page du matériel : seulement sur la page Matériel', async () => {
     const p2 = await browser.newPage();
     await p2.goto(url.replace('/groupes', '/jouer/autre'));

@@ -264,6 +264,27 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.close();
   });
 
+  await test('page Matériel : ce qu’un autre script ajoute à un objet passe dessous, sur toute la largeur', async () => {
+    const p2 = await browser.newPage();
+    await p2.goto(url.replace('/groupes', '/jouer/materiel'));
+    await p2.addScriptTag({ path: SCRIPT });
+    await p2.waitForSelector('.krr-ligne');
+    const out = await p2.$$eval('#col-right a.ds_game', (list) => list.map((a) => {
+      const top = () => ['img.pull-left', 'h4', '.mention'].map((s) => a.querySelector(s).getBoundingClientRect()).map((b) => [b.left, b.top, b.width].map(Math.round).join());
+      const before = top();
+      a.insertAdjacentHTML('beforeend', '<div>Énergie (essence) : 120 / 250<ul><li>Bois</li><li>Clef Vierge (5)</li></ul></div><div><input><button>Déposer</button></div><p>Note ajoutée</p><img width="20" height="20">');
+      const [content, form, note, image] = [...a.children].slice(-4).map((n) => n.getBoundingClientRect());
+      const css = getComputedStyle(a);
+      const inner = a.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+      const low = Math.max(...['img.pull-left', 'h4', 'p', '.mention'].map((s) => a.querySelector(s).getBoundingClientRect().bottom));
+      return [top().join() === before.join(), Math.round(content.width - inner), Math.round(form.width - inner), content.top >= low - 1, form.top >= content.bottom - 1,
+        Math.round(note.width - inner), note.height > 0 && note.top >= form.bottom - 1, image.top >= note.bottom - 1];
+    }));
+    assert.deepEqual(out, out.map(() => [true, 0, 0, true, true, 0, true, true]));
+    assert.equal(out.length, 4);
+    await p2.close();
+  });
+
   await test('page Matériel : charge en barre, couleur selon le poids, texte du site gardé', async () => {
     const p2 = await browser.newPage();
     await p2.goto(url.replace('/groupes', '/jouer/materiel'));

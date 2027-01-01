@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.33.0
+// @version      1.34.0
 // @description  Un coup de neuf pour Kraland : un rapport plus court, des groupes plus lisibles, et une carte de personnage, un matériel et des commerces redessinés.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -74,7 +74,7 @@
   const BOARD_PAGE = /^\/jouer(\/plateau(\/.*)?)?\/?$/;
   // Joueurs présents : cadre affiché à partir de 5, et couleur de chaque empire, dans l'ordre des drapeaux
   const PRESENT_MIN = 5;
-  const EMPIRE_COLORS = ['#c8362b', '#8a5a2b', '#dbbb34', '#3f7fb5', '#4caf50', '#8a5a9a', '#8a8f8a', '#2e8b57', '#9fb36a'];
+  const EMPIRE_COLORS = ['#c8362b', '#8a5a2b', '#dbbb34', '#3f7fb5', '#4caf50', '#8a5a9a', '#8a8f8a', '#0e8074', '#9fb36a'];
 
   // Avatar du personnage, dans la colonne de gauche des pages « Jouer »
   const CARD_AVATAR = '#col-left > .list-group a.alert100';
@@ -87,6 +87,10 @@
     bat: ['home', '#62c462'],
     pnj: ['users', '#ee5f5b'],
   };
+  // Fenêtre d'un personnage (joueur ou PNJ), reconnue au bouton de son groupe et à sa grande image. Celle d'un groupe en a une petite.
+  const SHEETS = '#ajax-order h3:not(.krr-fiche):has(> a.btn .fa-user-friends):has(> .pull-right > img[width="80"])';
+  // « Le Baron (30/30 PV) » : le site met les PV de tes employés dans leur nom
+  const SHEET_HP_RE = /\s*\((\d+)\s*\/\s*(\d+) PV\)\s*$/;
   // Page Matériel, et ses objets pas encore mis en forme
   const ITEMS_PAGE = /^\/jouer\/materiel(\/|$)/;
   const LOAD_BOX = '#col-right .dashboard > .well';
@@ -1313,7 +1317,7 @@
 
   // Retouche les pages du jeu (cartes des groupes, carte de personnage, PV, PM et PP, matériel, commerce), y compris quand elles se rechargent
   function startBoard() {
-    addStyle(GROUP_CSS + STAT_CSS + CARD_CSS + PAGES_CSS + ITEMS_CSS + INSTALL_CSS + SHOP_CSS + WINDOW_CSS);
+    addStyle(GROUP_CSS + STAT_CSS + CARD_CSS + PAGES_CSS + ITEMS_CSS + INSTALL_CSS + SHOP_CSS + SHEET_CSS + WINDOW_CSS);
     attempt(watchImages);
     attempt(() => scanCards(document));
     attempt(directPlay);
@@ -1326,6 +1330,7 @@
     scanTypes(document);
     attempt(scanRanks);
     attempt(scanPresent);
+    attempt(scanSheets);
     attempt(scanVocations);
     new MutationObserver((mutations) => {
       for (const mu of mutations) {
@@ -1353,6 +1358,7 @@
       attempt(scanBuildings);
       attempt(scanRanks);
       attempt(scanPresent);
+      attempt(scanSheets);
       attempt(scanVocations);
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'class'] });
   }
@@ -2098,6 +2104,167 @@
     } catch (_) {
       return [];
     }
+  }
+
+  // ─── Fenêtre d'un personnage ───────────────────────────────────────────────────────────────────
+
+  // Personnage dont la description est ouverte : elle le reste quand on change d'onglet, ce qui recharge la fenêtre
+  let openSheet = null;
+  // Ce qu'il faut pour remplir une fenêtre déjà mise en forme : titre -> { id, hp, info, name, shown }
+  const sheets = new WeakMap();
+
+  function scanSheets() {
+    // Fenêtre fermée : le site la retire de la page. À la prochaine, la description repart fermée.
+    if (!document.getElementById('ajax-order')) openSheet = null;
+    document.querySelectorAll(SHEETS).forEach(drawSheet);
+    document.querySelectorAll('#ajax-order .krr-fiche').forEach(fillSheet);
+  }
+
+  // Avatar, nom, statut, empire et vie, puis la description, ouverte d'un clic. L'image et les liens du site sont gardés.
+  function drawSheet(title) {
+    const nameNode = [...title.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim()).pop();
+    if (!nameNode) return;
+    const id = sheetId(title);
+    const side = title.querySelector(':scope > .pull-right');
+    const links = side.querySelector(':scope > .mini') || el('div', 'mini');
+    const isPlayer = !!links.querySelector('a[href*="communaute/membres/"]');
+    title.classList.add('krr-fiche', isPlayer ? 'krr-fiche-joueur' : 'krr-fiche-pnj');
+    links.classList.add('krr-fiche-liens');
+    links.prepend(title.querySelector(':scope > a.btn'));
+    title.append(links);
+
+    const hp = SHEET_HP_RE.exec(nameNode.textContent);
+    const info = el('div', 'krr-fiche-infos');
+    const name = el('div', 'krr-fiche-nom');
+    nameNode.textContent = squish(nameNode.textContent.replace(SHEET_HP_RE, ''));
+    name.append(nameNode);
+    info.append(name);
+    title.append(info);
+    sheets.set(title, { id, hp, info, name, shown: null });
+    foldDescription(title, id);
+  }
+
+  // La carte du Plateau a ce qui manque à la fenêtre : « alert3 » suivi du numéro du personnage. Elle peut arriver ou
+  // changer après l'ouverture (groupe rechargé, icône du poste) : on ne refait cette partie que si elle a changé.
+  function fillSheet(title) {
+    const sheet = sheets.get(title);
+    if (!sheet) return;
+    const { id, hp, info, name } = sheet;
+    const card = id && document.querySelector('td > a.ds_game.alert3' + id);
+    if (!card && sheet.shown !== null) return;
+    const badges = card ? [...card.querySelectorAll('h4 > button.xmini, h4 > .krr-employe')] : [];
+    const line = card && card.querySelector('.list-group-item-text');
+    const status = line ? squish(line.textContent) : '';
+    const images = card ? [...card.querySelectorAll('.mention img')].map((img) => img.src) : [];
+    const key = JSON.stringify([badges.map((b) => b.className), status, images]);
+    if (sheet.shown === key) return;
+    sheet.shown = key;
+    name.querySelectorAll('span').forEach((badge) => badge.remove());
+    info.querySelectorAll(':scope > :not(.krr-fiche-nom)').forEach((part) => part.remove());
+    for (const badge of badges) {
+      const copy = el('span', badge.className);
+      copy.textContent = badge.textContent;
+      name.append(' ', copy);
+    }
+    if (status) {
+      const text = el('div', 'krr-fiche-statut');
+      text.textContent = status;
+      info.append(text);
+    }
+    const state = sheetState(card, hp);
+    if (state.children.length) info.append(state);
+  }
+
+  // Numéro du personnage : choisi dans le menu de la fenêtre, sinon dans le formulaire
+  function sheetId(title) {
+    const form = title.closest('form') || title.parentElement;
+    const field = form.querySelector('select[name="top"]') || form.querySelector('input[name="n[102]"]');
+    return field && /^\d+$/.test(field.value) ? field.value : null;
+  }
+
+  // Poste et drapeau, puis la vie : en chiffres si le site les donne, sinon son niveau
+  function sheetState(card, hp) {
+    const state = el('div', 'krr-fiche-etat');
+    const post = card && card.querySelector('.krr-poste');
+    const flag = card && card.querySelector('.mention img[src*="/2/world/f"]');
+    const life = card && card.querySelector(LIFE);
+    if (post) state.append(post.cloneNode());
+    if (flag) {
+      const box = el('span', 'krr-fiche-drapeau');
+      box.append(flag.cloneNode());
+      state.append(box);
+    }
+    if (hp && Number(hp[2])) {
+      const box = el('span', 'krr-fiche-pv');
+      box.append(...statParts('PV', hp[1], hp[2], Math.min(1, hp[1] / hp[2])));
+      state.append(box);
+    } else if (life) {
+      const box = el('span', 'krr-fiche-vie');
+      box.append(life.cloneNode());
+      state.append(box);
+    }
+    return state;
+  }
+
+  // Le site met la description dans un bloc, entre le nom et les onglets
+  function foldDescription(title, id) {
+    let text = title.nextElementSibling;
+    while (text && text.matches('p:empty')) text = text.nextElementSibling;
+    if (!text || !text.matches('div:not(.panel)')) return;
+    text.classList.add('krr-fiche-texte');
+    if (!hasContent(text)) {
+      text.hidden = true;
+      return;
+    }
+    const button = el('button', 'krr-fiche-lire');
+    const chevron = faIcon('chevron-down');
+    button.type = 'button'; // sinon, il enverrait le formulaire de la fenêtre
+    button.append(faIcon('book-open'), 'Description', chevron);
+    const show = (open) => {
+      text.hidden = !open;
+      button.setAttribute('aria-expanded', String(open));
+      chevron.className = 'fa fa-chevron-' + (open ? 'up' : 'down');
+      if (open) fixColors(text);
+    };
+    button.addEventListener('click', () => {
+      openSheet = text.hidden ? id : null;
+      show(text.hidden);
+    });
+    title.after(button);
+    show(!!id && openSheet === id);
+  }
+
+  // Couleurs choisies par les joueurs, illisibles sur ce fond (bleu foncé en thème sombre…) : même teinte, mélangée à du
+  // blanc ou du noir jusqu'à un contraste de 4,5. Un texte qui a son propre fond garde sa couleur.
+  function fixColors(box) {
+    const back = pageBackground(box.closest('.modal-content') || document.body);
+    const target = luminance(back) < 0.18 ? 255 : 0;
+    for (const node of box.querySelectorAll('*')) {
+      const color = (getComputedStyle(node).color.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+      if (color.length < 3 || contrast(color, back) >= 4.5 || ownBackground(node, box)) continue;
+      let fixed = color;
+      for (let part = 0.1; part <= 1 && contrast(fixed, back) < 4.5; part += 0.1) fixed = color.map((c) => Math.round(c + (target - c) * part));
+      node.style.setProperty('color', 'rgb(' + fixed.join(', ') + ')', 'important');
+    }
+  }
+
+  function ownBackground(node, box) {
+    for (let e = node; e !== box; e = e.parentElement) {
+      const style = getComputedStyle(e);
+      if (style.backgroundImage !== 'none' || !/^(transparent|rgba\(.*, 0\))$/.test(style.backgroundColor)) return true;
+    }
+    return false;
+  }
+
+  // Luminance et contraste du WCAG
+  function luminance(color) {
+    const [r, g, b] = color.map((c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+
+  function contrast(a, b) {
+    const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+    return (high + 0.05) / (low + 0.05);
   }
 
   // ─── PV, PM et PP ──────────────────────────────────────────────────────────────────────────────
@@ -2938,7 +3105,7 @@
     .krr-voc { display: inline-block; vertical-align: middle; }
     .krr-type-court { display: none; }
     /* Bouton PNJ neutre : le site l'écrit en blanc sur presque blanc. !important : au survol, il repasse le texte en blanc. */
-    h4 > .btn-secondary.xmini { background-color: #f0f0f0 !important; color: #272b30 !important; text-shadow: none; }
+    :is(h4, .krr-fiche-nom) > .btn-secondary.xmini { background-color: #f0f0f0 !important; color: #272b30 !important; text-shadow: none; }
     .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }
     /* !important : au survol, le site passe tout le texte de la carte en blanc */
     .krr-employe.krr-rouge { background-color: #e5534b !important; border-color: #e5534b !important; color: #fff !important; }
@@ -3296,6 +3463,64 @@
     .krr-oeuvre > .mention > .krr-employe { font-size: 10px; }
     /* Leur ligne d'origine, sous les images */
     .krr-installations > a.ds_game:not(.krr-installation) { order: 1; flex: 0 0 100%; margin: 0; border-radius: 4px; }
+  `;
+
+  // En-tête de la fenêtre d'un personnage : drapeau en fond pour un joueur, comme sur sa carte
+  const SHEET_CSS = `
+    h3.krr-fiche {
+      position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; overflow: hidden;
+      margin: 14px 0 0; padding: 10px 12px; border-radius: 6px 6px 0 0; background: rgba(127, 127, 127, .12); font-size: 14px; line-height: 1.43;
+    }
+    .krr-fiche-joueur::before { content: ""; position: absolute; inset: 0; z-index: -1; background: center / 106% auto no-repeat; opacity: .28; }
+    ${flagCss('.krr-fiche-joueur', 'background-image')}
+    .krr-fiche > .pull-right { float: none !important; flex: none; }
+    .krr-fiche > .pull-right > img { display: block; width: 80px; height: 80px; border-radius: 6px; object-fit: cover; }
+    .krr-fiche-pnj > .pull-right > img { width: 64px; height: 64px; }
+    .krr-fiche-infos { flex: 1; min-width: 0; }
+    .krr-fiche-nom { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; font-size: 20px; font-weight: bold; line-height: 1.2; overflow-wrap: anywhere; }
+    .krr-fiche-nom > .btn { pointer-events: none; }
+    .krr-fiche-nom > .btn-secondary { border-color: rgba(127, 127, 127, .5); }
+    .krr-fiche-statut { overflow-wrap: anywhere; }
+    .krr-fiche-etat { display: flex; align-items: center; gap: 5px; margin-top: 6px; }
+    .krr-fiche-etat > .krr-poste, .krr-fiche-drapeau { flex: none; width: 22px; height: 22px; border-radius: 3px; }
+    /* Le grand drapeau recouvre le petit, flou à cette taille */
+    .krr-fiche-drapeau { position: relative; overflow: hidden; }
+    .krr-fiche-drapeau > img { display: block; width: 22px; height: 22px; object-fit: cover; }
+    .krr-fiche-drapeau::after { content: ""; position: absolute; inset: 0; background: center / cover no-repeat; }
+    ${flagCss('.krr-fiche-drapeau', 'background-image', '::after')}
+    .krr-fiche-vie, .krr-fiche-pv { width: 130px; margin-left: 4px; }
+    .krr-fiche-vie { display: flex; }
+    .krr-fiche-vie > :is(${LIFE}) { width: 130px; height: 5px; clip-path: inset(0 round 3px); }
+    .krr-fiche-pv { display: flex; flex-wrap: wrap; justify-content: space-between; font-size: 12px; font-weight: normal; line-height: 16px; }
+    /* Groupe, profil et kramail */
+    .krr-fiche > .krr-fiche-liens { order: 1; align-self: flex-start; display: flex; gap: 6px; margin: 0 !important; }
+    .krr-fiche-liens > a, .krr-fiche-liens > a.btn {
+      display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 28px; height: 28px; padding: 0;
+      border: 0; border-radius: 5px; background: rgba(0, 0, 0, .5); box-shadow: none; color: #fff; font-size: 12px; text-decoration: none;
+    }
+    .krr-fiche-liens > a:is(:hover, :focus-visible) { background: rgba(0, 0, 0, .75); color: #fff; }
+    .krr-fiche-liens > a > .fa { color: inherit; font-size: 12px; }
+    /* Description */
+    .krr-fiche-lire {
+      display: block; width: 100%; padding: 7px; border: 0; border-radius: 0 0 6px 6px; background: rgba(127, 127, 127, .2);
+      color: inherit; font-size: 12px; line-height: 16px; text-align: center;
+    }
+    .krr-fiche-lire:hover { background: rgba(127, 127, 127, .32); }
+    .krr-fiche-lire > .fa { margin: 0 5px; font-size: 11px; }
+    .krr-fiche-lire[aria-expanded="true"] { border-radius: 0; }
+    .krr-fiche-texte:not([hidden]) {
+      min-height: 0 !important; max-height: 40vh; overflow: auto; padding: 10px 14px; border-radius: 0 0 6px 6px;
+      background: rgba(127, 127, 127, .1); overflow-wrap: anywhere;
+    }
+    /* Paragraphe vide du site, qui écarterait la description de son bouton */
+    .krr-fiche-texte[hidden], .krr-fiche-lire + p:empty { display: none; }
+    .krr-fiche-texte img { max-width: 100%; height: auto; }
+    .krr-fiche ~ .panel { margin-top: 14px; }
+    @media (max-width: 480px) {
+      h3.krr-fiche { flex-wrap: wrap; }
+      .krr-fiche > .krr-fiche-liens { order: 0; margin-left: auto !important; }
+      .krr-fiche-infos { flex: 0 0 100%; }
+    }
   `;
 
   // Fenêtres d'action (« Donner »…) : la liste du nombre d'objets garde sa largeur. Sinon un nom d'objet très long

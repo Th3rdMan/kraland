@@ -1,6 +1,6 @@
 # ✨ Kralifting
 
-![Version](https://img.shields.io/badge/Version-1.33.0-blue)
+![Version](https://img.shields.io/badge/Version-1.34.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -108,6 +108,9 @@ Le script s’appelait « Kraland – Rapport épuré » jusqu’à la 1.10.1, p
 
 - 🔢 **Nombre d’objets toujours visible** (hors rapport)  
   Dans les fenêtres d’action comme « Donner », un objet au nom très long écrasait les listes, et le chiffre choisi ne se voyait plus. Elles gardent maintenant leur largeur.
+
+- 🪪 **Fenêtre d’un personnage** (hors rapport)  
+  Quand tu cliques sur un personnage, l’en-tête de la fenêtre reprend sa carte du Plateau : avatar, nom, statut, poste, empire et vie, avec le drapeau en fond pour un joueur. Les boutons groupe, profil et kramail sont réunis à droite. Les PV de tes employés, que le site écrit dans leur nom, deviennent une barre. La description s’ouvre en cliquant sur « Description », et le reste quand tu changes d’onglet. Ses couleurs trop proches du fond sont éclaircies (ou foncées en thème clair). Pour un personnage absent du Plateau, il n’y a que ce que dit la fenêtre.
 
 - 🛒 **Commerces compacts** (hors rapport)  
   Dans un bâtiment, chaque article du commerce tient sur une ligne : image, nom, stock dans une étiquette qui se remplit de vert selon la quantité (rouge à zéro) et prix côte à côte. Des titres de colonnes disent ce que sont ces chiffres : stock, prix d’achat et de vente, et prix moyens dans le cybermonde (explication au survol). Un clic sur le titre d’une catégorie (Nourriture, Repas…) la replie, et le choix est mémorisé. Les clics sur les articles et leurs infobulles restent ceux du site.

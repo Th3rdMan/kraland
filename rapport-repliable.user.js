@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.29.0
+// @version      1.29.1
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste, et joueurs présents résumés en haut du Plateau. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -2409,6 +2409,7 @@
     ['trophy', 'Combat gagné', word('gagné\\s+le\\s+combat')],
     // Frapper à la porte d'un bâtiment n'est pas un coup de poing
     ['porte-coups', 'Frapper à la porte', word('frapp\\p{L}*(?=\\s+à\\s+la\\s+porte(?!\\p{L}))')],
+    ['fist-raised', 'Duel', word('entamé\\s+un\\s+duel')],
     ['fist-raised', 'Combat', word('attaqué|attaque|frappé|blessé|tué|combat|bagarre')],
     ['skull', 'Assassinat', word('assassiné|assassinée|assassiner|assassinat')],
     ['link', 'Capture', word('ligoté|ligotée|capturé|capturée')],

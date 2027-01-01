@@ -709,6 +709,7 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
       ['Vous avez frappé à la porte du bâtiment Campus Universitaire « Centre du Val » depuis l\'intérieur : « En avant ! »', 'porte-coups'],
       ['Hector Lune frappe à la porte du bâtiment.', 'porte-coups'],
       ['Vous avez frappé Hector Lune.', 'fist-raised'],
+      ['Vous avez entamé un duel contre Hector Lune.', 'fist-raised'],
       ['Vous avez produit 1 Stage - Pouvoir Hasard.', 'chalkboard-teacher'],
       ['Vous avez consommé 1 Stage - Pouvoir Hasard.', 'graduation-cap'],
       ['Vous avez produit 6 Briques et vous avez touché 27 Co (et payé 3 Co d\'impôts).', 'cogs'],

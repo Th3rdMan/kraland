@@ -6,7 +6,7 @@
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
 [![Author: Th3rD](https://img.shields.io/badge/github-Th3rdMan-181717?logo=github)](https://github.com/Th3rdMan)
 
-**Kralifting** donne un coup de neuf à [Kraland Interactif](http://www.kraland.org). Seul l’affichage change : le script ne joue jamais à ta place.
+**Kralifting** donne un coup de neuf à [Kraland Interactif](http://www.kraland.org).
 
 - 📜 **Rapport** : chaque entrée tient en une ligne. Le texte et les détails s’ouvrent d’un clic, et l’onglet **Seulement moi** ne garde que ce qui te concerne.
 - 👥 **Groupes** : on voit tout de suite qui est joueur, PNJ ou employé, avec son empire, son poste et sa vie.
@@ -127,7 +127,6 @@ Le script s’appelait « Kraland – Rapport épuré » jusqu’à la 1.10.1, p
 
 Kralifting ne change que l’affichage. Il reste volontairement simple et passif :
 
-- **aucune action en jeu** ;
 - **rien n’est supprimé** : tout est replié ou masqué ;
 - **aucune donnée envoyée ailleurs** : les réglages, et le nom et l’avatar de ton personnage, restent dans le `localStorage` du navigateur.
 

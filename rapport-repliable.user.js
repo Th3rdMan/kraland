@@ -4,7 +4,7 @@
 // @author       Th3rD
 // @license      GPL-3.0-or-later
 // @version      1.32.1
-// @description  Un coup de neuf pour Kraland : un rapport plus court, des groupes plus lisibles, et une carte de personnage, un matériel et des commerces redessinés. Seul l'affichage change : le script ne joue jamais à ta place.
+// @description  Un coup de neuf pour Kraland : un rapport plus court, des groupes plus lisibles, et une carte de personnage, un matériel et des commerces redessinés.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
 // @match        http://kraland.org/*

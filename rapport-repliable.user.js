@@ -2003,13 +2003,21 @@
       const name = shop.querySelector('a.list-group-item > h4');
       if (name) shop.style.setProperty('--krr-commerce-texte', getComputedStyle(name).color);
       rows.forEach((row) => (row.matches('a') ? drawArticle(row) : drawAisle(row)));
-      if (!shop.querySelector(':scope > .krr-entete')) addShopHeader(shop);
+      placeShopHeader(shop);
       foldAisles(shop);
     });
   }
 
   // Titres des colonnes, au-dessus de la première catégorie. Leur sens vient des règles du site (« Commerce »).
-  function addShopHeader(shop) {
+  // Sans catégorie ni stock, pas de titres ; si le site en ajoute ensuite, les titres se remettent au-dessus.
+  function placeShopHeader(shop) {
+    const first = shop.querySelector(':scope > .krr-rayon') || shop.querySelector(':scope > .krr-article:has(> .krr-stock)');
+    if (!first) return;
+    const header = shop.querySelector(':scope > .krr-entete') || shopHeader();
+    if (header.nextElementSibling !== first) first.before(header);
+  }
+
+  function shopHeader() {
     const header = el('div', 'krr-entete');
     for (const [text, title] of [
       ['Stock', 'Quantité en stock / stock maximum'],
@@ -2021,8 +2029,7 @@
       label.title = title;
       header.append(label);
     }
-    const first = shop.querySelector(':scope > .krr-rayon') || shop.querySelector(':scope > .krr-article:has(> .krr-stock)');
-    shop.insertBefore(header, first);
+    return header;
   }
 
   function drawArticle(row) {
@@ -3358,7 +3365,7 @@
       .krr-stock { min-width: 0; }
       .krr-entete { column-gap: 6px; padding: 4px 4px 0; }
       .krr-entete > :nth-child(2) { grid-column: 4 / 6; }
-      .krr-entete > :nth-child(3) { display: none; }
+      .krr-entete > :nth-child(3) { grid-area: 2 / 4 / auto / 6; }
       .krr-article > .mention { display: block; line-height: 1.2; }
       .krr-article > .mention > .xmini { display: block; margin: 0; }
     }

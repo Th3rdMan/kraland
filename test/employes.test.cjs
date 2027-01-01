@@ -380,22 +380,43 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     });
     assert.deepEqual(aligned, [true, true, true]);
     await p2.$eval('#col-right', (c) => { c.style.width = '290px'; });
-    assert.deepEqual(await read(), [[true, 'Stock', 'Achat/Vente']]);
+    assert.deepEqual(await read(), [[true, 'Stock', 'Achat/Vente', 'Moy.']]);
+    // Cadre étroit : « Moy. » passe sous « Achat/Vente », comme les prix
+    assert.ok(await p2.$eval('.krr-entete', (h) => {
+      const [stock, price, mean] = [...h.children].map((c) => c.getBoundingClientRect());
+      return stock.top === price.top && mean.top >= price.bottom && Math.round(mean.right) === Math.round(price.right);
+    }));
     await p2.evaluate((html) => { document.querySelector('.krr-commerce').insertAdjacentHTML('beforeend', html); }, shopRow(['Fruit (1/2)', '3/2', '2/1', 'square']));
     await p2.waitForTimeout(50);
     assert.equal((await read()).length, 1);
     for (const aisleTitle of await p2.$$('.krr-rayon')) await aisleTitle.click();
     assert.deepEqual(await read(), [[true]]);
+    // Articles avec stock ajoutés après coup : les titres se placent au-dessus
+    const order = () => p2.$$eval('.krr-commerce > *', (l) => l.map((n) => (n.matches('.krr-entete') ? 'TITRES' : n.querySelector('h4').textContent.trim())));
+    const add = async (where, html) => {
+      await p2.evaluate(([w, h]) => { document.querySelector('.krr-commerce').insertAdjacentHTML(w, h); }, [where, html]);
+      await p2.waitForTimeout(50);
+    };
+    await p2.evaluate((html) => { document.querySelector('.krr-commerce').innerHTML = html; }, shopRow(['Billet', '50', '', 'square']));
+    await p2.waitForTimeout(50);
+    assert.deepEqual(await order(), ['Billet']);
+    await add('beforeend', shopRow(['Fruit (1/2)', '3/2', '2/1', 'square']));
+    assert.deepEqual(await order(), ['Billet', 'TITRES', 'Fruit']);
+    await add('afterbegin', shopRow(['Pain (1/2)', '3/2', '2/1', 'square']));
+    assert.deepEqual(await order(), ['TITRES', 'Pain', 'Billet', 'Fruit']);
     await p2.close();
   });
 
   await test('bouton PNJ neutre : texte foncé, même si le site le passe en blanc', async () => {
     const p2 = await browser.newPage();
     await p2.goto(url);
-    await p2.addStyleTag({ content: '.btn, a:hover * { color: #fff; }' });
-    await p2.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<h4 id="pnj"><button class="btn btn-secondary btn-xs xmini">PNJ</button> <button class="btn btn-warning btn-xs xmini">PNJ</button></h4>'); });
+    await p2.addStyleTag({ content: '.btn { color: #fff; } a.ds_game:hover * { color: #fff !important; }' });
+    await p2.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<a class="ds_game" href="#"><h4 id="pnj">Nom <button class="btn btn-secondary btn-xs xmini">PNJ</button> <button class="btn btn-warning btn-xs xmini">PNJ</button></h4></a>'); });
     await p2.addScriptTag({ path: SCRIPT });
-    assert.deepEqual(await p2.$$eval('#pnj > button', (l) => l.map((b) => getComputedStyle(b).color)), ['rgb(39, 43, 48)', 'rgb(255, 255, 255)']);
+    const colors = () => p2.$$eval('#pnj, #pnj > button', (l) => l.map((b) => getComputedStyle(b).color));
+    assert.deepEqual((await colors()).slice(1), ['rgb(39, 43, 48)', 'rgb(255, 255, 255)']);
+    await p2.hover('#pnj');
+    assert.deepEqual(await colors(), ['rgb(255, 255, 255)', 'rgb(39, 43, 48)', 'rgb(255, 255, 255)']); // le survol a bien lieu
     await p2.close();
   });
 

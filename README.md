@@ -1,12 +1,12 @@
-# 🛋️ Kraland Confort
+# ✨ Kralifting
 
-![Version](https://img.shields.io/badge/Version-1.31.0-blue)
+![Version](https://img.shields.io/badge/Version-1.32.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
 [![Author: Th3rD](https://img.shields.io/badge/github-Th3rdMan-181717?logo=github)](https://github.com/Th3rdMan)
 
-**Kraland Confort** est un userscript pour [Kraland Interactif](http://www.kraland.org) qui rend le jeu plus agréable à lire : rapport privé nettoyé, cartes des groupes plus parlantes. Il s’appelait « Kraland – Rapport épuré » jusqu’à la 1.10.1.
+**Kralifting** est un userscript pour [Kraland Interactif](http://www.kraland.org) qui rend le jeu plus agréable à lire : rapport privé nettoyé, cartes des groupes plus parlantes. Il s’appelait « Kraland – Rapport épuré » jusqu’à la 1.10.1, puis « Kraland Confort » jusqu’à la 1.31.0.
 
 **Dans le rapport**, chaque entrée n’affiche plus que sa date et l’action : le texte, les effets et les longues listes de noms se déplient à la demande. Un onglet **Seulement moi** ne garde que ce qui concerne ton personnage, et tes changements de pièces peuvent être masqués. Rien n’est supprimé : tout se réaffiche d’un clic. Le rapport complet peut aussi être téléchargé en JSON.
 
@@ -122,7 +122,7 @@
 
 ## 🎯 Objectif
 
-Kraland Confort ne touche qu’à l’affichage (le rapport, le menu « Jouer », la page Matériel, le cadre du bâtiment, ses installations, les commerces, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar, le poste et le fond de carte des joueurs, la barre de vie, les images des vocations, les images mortes des objets, la largeur des listes d’objets dans les fenêtres d’action, et la carte de ton personnage). Il reste volontairement simple et passif :
+Kralifting ne touche qu’à l’affichage (le rapport, le menu « Jouer », la page Matériel, le cadre du bâtiment, ses installations, les commerces, et dans les groupes l’étoile des employés, le type des PNJ, l’avatar, le poste et le fond de carte des joueurs, la barre de vie, les images des vocations, les images mortes des objets, la largeur des listes d’objets dans les fenêtres d’action, et la carte de ton personnage). Il reste volontairement simple et passif :
 
 - pas de requête réseau, sauf les images de drapeaux, prises sur le serveur d’images du site, la page Bâtiments, lue une fois à chaque ouverture des pages Employés et Personnage pour y trouver ton nom, la fenêtre « Dormir », lue sans l’ouvrir à chaque page « Jouer » pour la barre de faim, la page Matériel, lue à chaque page « Jouer » pour la barre de charge, la fenêtre du bâtiment où tu es, lue sans l’ouvrir quand son nom est coupé, la liste des citoyens des empires des joueurs présents dans les groupes, relue au plus une fois par heure, les icônes de base des objets dont l’image est morte et les icônes de poste, prises sur le serveur d’images du site, et l’export quand tu le demandes : il lit alors les pages du rapport une à une, comme si tu les ouvrais ;
 - pas d’action en jeu ;
@@ -213,6 +213,8 @@ Une entrée mal découpée ou mal filtrée ? Copie son HTML (clic droit sur l’
    - depuis GitHub : ouvre le [script](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js), l’extension propose de l’installer.
 
 Une seule source suffit : c’est le même script, et l’extension le met ensuite à jour toute seule depuis celle choisie.
+
+Tu avais déjà « Kraland Confort » ? S’il ne passe pas tout seul à la 1.32.0, installe Kralifting, puis supprime l’ancien dans ton extension : c’est le même script.
 
 À défaut, crée un nouveau script dans Tampermonkey et colles-y le contenu de [`rapport-repliable.user.js`](rapport-repliable.user.js).
 

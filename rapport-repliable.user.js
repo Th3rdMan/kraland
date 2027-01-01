@@ -2879,7 +2879,8 @@
     ${PLAYER_SIDE} br { display: none; }
     ${PLAYER_SIDE} :is(.krr-poste, img[src*="/2/world/f"]) { grid-area: 1 / 1; width: 24px; height: 24px; border-radius: 3px; }
     ${PLAYER_SIDE} img[src*="/2/world/f"] { grid-column: 2; object-fit: cover; object-position: center; }
-    ${PLAYER_SIDE} img[src*="/2/pdv"] { grid-area: 2 / 1 / auto / span 2; width: 52px; height: 5px; max-width: none; clip-path: inset(0 round 3px); }
+    ${PLAYER_SIDE} img[src*="/2/pdv"] { grid-area: 2 / 1 / auto / span 2; }
+    ${PLAYER_SIDE} :is(${LIFE}) { width: 52px; height: 5px; max-width: none; clip-path: inset(0 round 3px); }
     ${PLAYER_SIDE}::after {
       content: ""; grid-area: 1 / 2; width: 24px; height: 24px; border-radius: 3px; background: center / cover no-repeat;
     }${flagCss(PLAYER_SIDE, 'background-image', '::after')}

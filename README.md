@@ -86,7 +86,7 @@
   Sur les pages « Jouer », la carte de ton personnage est redessinée : le drapeau de ton empire, en entier, en bannière, puis l’avatar en entier (100 pixels de large), le nom, la fonction en entier, l’argent et les icônes de classes ; les caractéristiques en une bande ; les actions en boutons de même taille. Ce sont toujours les boutons du site, avec leurs clics et leurs infobulles. Sur la page Employés, où le site affiche « Employés » à la place de ton nom, le script remet le nom du personnage en cours, quel qu’il soit, en le lisant sur la page Bâtiments.
 
 - 🧩 **Icônes de vocation** (hors rapport)  
-  Les 96 vocations (carrières, types, politique, combat, pouvoirs) ont chacune une icône au trait, dans un même style et à la couleur du texte, à la place des images du site : sur la carte de ton personnage, où elles occupent toute la largeur, et dans les pages des règles. L’image d’origine est masquée, pas supprimée. Une vocation inconnue du script garde la sienne.
+  Les 96 vocations (carrières, types, politique, combat, pouvoirs) ont chacune une icône au trait, dans un même style et à la couleur du texte, à la place des images du site : sur la carte de ton personnage, où elles occupent toute la largeur, et dans les pages des règles. Sur la carte, six segments sous chaque icône montrent ton niveau, de 1 à 6. L’image d’origine est masquée, pas supprimée. Une vocation inconnue du script garde la sienne.
 
 - 🧭 **Menu « Jouer » en boutons** (hors rapport)  
   Sur les pages « Jouer », les pages Plateau, Matériel, Personnage, Bâtiments et Employés passent en boutons sous la carte de ton personnage, sauf celle où tu es déjà. Sur tout le site (forum, règles… compris), « Jouer » n’a plus de menu déroulant : un clic mène droit au Plateau.

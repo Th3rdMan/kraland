@@ -1634,7 +1634,10 @@
     if (job) completeJob(job);
     header.prepend(avatar);
     name.after(...[job, coins && coins.parentElement, classes].filter(Boolean));
-    if (classes) classes.classList.add('krr-carte-classes');
+    if (classes) {
+      classes.classList.add('krr-carte-classes');
+      attempt(() => addLevels(classes));
+    }
     // L'étoile n'est pas une classe : elle passe dans le coin, en face de la croix
     if (star) header.prepend(star);
 
@@ -1650,6 +1653,19 @@
     attempt(() => addPageButtons(card));
     attempt(() => addGauges(card));
     if (job) attempt(() => addCardRank(job, name, named));
+  }
+
+  // Niveau de chaque vocation, lu dans son infobulle (« Artiste 6 ») : six segments sous l'icône, remplis jusqu'au niveau
+  function addLevels(classes) {
+    for (const button of classes.querySelectorAll(':scope > a')) {
+      const m = /\s([1-6])$/.exec((button.dataset.originalTitle || button.title).trim());
+      if (!m) continue;
+      const level = el('span', 'krr-niveau');
+      level.style.setProperty('--krr-niveau', m[1]);
+      level.setAttribute('role', 'img');
+      level.setAttribute('aria-label', 'niveau ' + m[1] + ' sur 6');
+      button.append(level);
+    }
   }
 
   // Ton poste : son icône à la place du petit drapeau, que la bannière montre déjà. Le drapeau est seulement masqué,
@@ -2876,6 +2892,12 @@
     .krr-carte-classes > .btn { margin: 0 !important; border: 0; background: none; box-shadow: none; text-shadow: none; color: inherit; }
     .krr-carte-classes > .btn > :is(img, .krr-voc) { display: block; border-radius: 4px; }
     .krr-carte-classes > .btn > .krr-voc { width: 30px; height: 30px; }
+    /* Six segments de 4 px, espacés d'1 px */
+    .krr-niveau {
+      display: block; width: 29px; height: 4px; margin: 5px auto 0;
+      background: linear-gradient(90deg, currentColor calc(var(--krr-niveau) * 5px), rgba(127, 127, 127, .45) 0);
+      mask: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 5px);
+    }
     .krr-carte-classes > .btn:hover > :is(img, .krr-voc) { outline: 2px solid; outline-offset: 2px; }
     /* Dans les coins de la bannière : l'étoile et la croix */
     .krr-carte-entete > :is(.btn.alert107, #slide-submenu) {

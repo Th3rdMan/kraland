@@ -755,6 +755,9 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     });
     assert.deepEqual(card, ['none', 'img', 'Artiste', 30, false]); // le bouton a déjà son infobulle
     // Numéros et noms relevés dans les menus des règles du site
+    // Niveau : six segments, tous remplis pour « Artiste 6 »
+    assert.deepEqual(await page.$$eval('.krr-carte .krr-niveau', (l) => l.map((n) => [n.getAttribute('aria-label'), n.style.getPropertyValue('--krr-niveau'), n.getBoundingClientRect().width, n.previousElementSibling.matches('.krr-voc')])),
+      [['niveau 6 sur 6', '6', 29, true]]);
     const names = {
       1: "27 Agriculteur|25 Architecte|14 Artiste|6 Assassin|22 Astrologue|17 Avocat|26 Cambrioleur|21 Criminel|12 Diplomate|15 Espion|3 Explorateur|20 Faussaire|19 Informaticien|2 Inquisiteur|24 Marin|23 Mécanicien|10 Médecin|9 Mentat|4 Mercenaire|8 Missionnaire|16 Négociant|1 Officier|7 Prêtre|13 Prostitué|11 Sorcier|5 Terroriste|18 Trafiquant",
       2: "53 Aérien|14 Agile|12 Ascète|11 Calme|3 Charismatique|1 Fort|4 Gestionnaire|7 Gourmand|5 Intellectuel|52 Maritime|50 Mutant|10 Mystique|6 Observateur|8 Optimiste|15 Pilier de Bar|51 Sylvestre|9 Vif|13 Violent|2 Volontaire",

@@ -3,8 +3,8 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.22.2
-// @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
+// @version      1.23.0
+// @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste, et joueurs présents résumés en haut du Plateau. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
 // @match        http://kraland.org/*
@@ -68,6 +68,12 @@
   const EMPIRE_RANKS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 22, 24, 51, 101]);
   // Une liste de citoyens est relue au bout d'une heure
   const RANKS_AGE = 3600000;
+
+  // Plateau : /jouer, /jouer/plateau, et ses suites (/jouer/plateau/200002-8647-…)
+  const BOARD_PAGE = /^\/jouer(\/plateau(\/.*)?)?\/?$/;
+  // Joueurs présents : cadre affiché à partir de 5, et couleur de chaque empire, dans l'ordre des drapeaux
+  const PRESENT_MIN = 5;
+  const EMPIRE_COLORS = ['#c8362b', '#8a5a2b', '#dbbb34', '#3f7fb5', '#4caf50', '#8a5a9a', '#8a8f8a', '#2e8b57', '#9fb36a'];
 
   // Avatar du personnage, dans la colonne de gauche des pages « Jouer »
   const CARD_AVATAR = '#col-left > .list-group a.alert100';
@@ -1295,6 +1301,7 @@
     scanStars(document);
     scanTypes(document);
     attempt(scanRanks);
+    attempt(scanPresent);
     new MutationObserver((mutations) => {
       for (const mu of mutations) {
         if (mu.type === 'childList') {
@@ -1318,6 +1325,7 @@
       attempt(scanShops);
       attempt(scanBuildings);
       attempt(scanRanks);
+      attempt(scanPresent);
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'class'] });
   }
 
@@ -1436,6 +1444,76 @@
       } catch (_) {} // stockage bloqué : relu à la page suivante
       return ranks;
     } catch (_) { return []; } // réseau indisponible
+  }
+
+  // Cadre en haut du Plateau : l'avatar de chaque joueur présent, dans l'ordre de la page. Un clic mène à sa carte.
+  let presentBox = null;
+  let presentKey = '';
+
+  function presentPlayers() {
+    return [...document.querySelectorAll(PLAYER_CARD + ' > .mention img[src*="/2/world/f"]')].map((flag) => {
+      const card = flag.closest('a.ds_game');
+      const name = card.querySelector('.list-group-item-heading');
+      const avatar = card.querySelector('img.pull-left');
+      const rank = card.querySelector('.krr-poste');
+      const empire = /\/f(\d)\.png$/.exec(flag.src);
+      return { card, name: name ? squish(name.textContent) : '', avatar: avatar ? avatar.src : '', rank: rank ? rank.title : '', empire: empire ? Number(empire[1]) : 0 };
+    }).filter((p) => p.name && p.avatar);
+  }
+
+  function groupOf(card) {
+    return card.closest('.panel:has(> .panel-heading)');
+  }
+
+  function scanPresent() {
+    if (!BOARD_PAGE.test(location.pathname)) return;
+    const players = presentPlayers();
+    const group = players.length >= PRESENT_MIN ? groupOf(players[0].card) : null;
+    if (!group) {
+      if (presentBox) presentBox.remove();
+      presentBox = null;
+      return;
+    }
+    const npcs = document.querySelectorAll('td > a.ds_game:has(> .mention img[src*="/2/world/f"])').length - players.length;
+    // Refait seulement si quelque chose a changé : cette fonction passe à chaque retouche de la page
+    const key = JSON.stringify([npcs, players.map((p) => [p.name, p.avatar, p.rank, p.empire])]);
+    if (presentBox && presentBox.isConnected && presentKey === key) return;
+    if (presentBox) presentBox.remove();
+    presentKey = key;
+    presentBox = el('div', 'panel krr-presents');
+    const title = el('div', 'krr-presents-titre');
+    title.append(el('i', 'fa fa-users'), ' Ici : ' + players.length + ' joueurs' + (npcs ? ', ' + npcs + ' PNJ' : ''));
+    const list = el('div', 'krr-presents-liste');
+    players.forEach((p, index) => {
+      const button = el('button', 'krr-present');
+      button.type = 'button';
+      button.title = p.name + (p.rank ? ' — ' + p.rank : '');
+      button.style.setProperty('--krr-empire', EMPIRE_COLORS[p.empire - 1] || 'transparent');
+      const image = el('img', '');
+      image.src = p.avatar;
+      image.alt = p.name;
+      button.append(image);
+      button.addEventListener('click', () => showPlayer(p.name, index));
+      list.append(button);
+    });
+    presentBox.append(title, list);
+    group.before(presentBox);
+  }
+
+  // Défile jusqu'à la carte du joueur et l'éclaire un instant ; groupe replié : jusqu'au titre du groupe.
+  // La carte est recherchée au moment du clic, car le site recharge les groupes.
+  function showPlayer(name, index) {
+    const players = presentPlayers();
+    const player = players[index] && players[index].name === name ? players[index] : players.find((p) => p.name === name);
+    if (!player) return;
+    const target = player.card.getClientRects().length ? player.card : groupOf(player.card);
+    if (!target) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+    target.classList.remove('krr-vise');
+    void target.offsetWidth; // relance l'animation si on reclique
+    target.classList.add('krr-vise');
+    setTimeout(() => target.classList.remove('krr-vise'), 2500);
   }
 
   // ─── Carte de personnage ───────────────────────────────────────────────────────────────────────
@@ -2388,6 +2466,19 @@
     ${PLAYER_SIDE}::after {
       content: ""; grid-area: 1 / 2; width: 24px; height: 24px; border-radius: 3px; background: center / cover no-repeat;
     }${flagCss(PLAYER_SIDE, 'background-image', '::after')}
+    /* Joueurs présents, en haut du Plateau */
+    .krr-presents { padding: 10px 12px; }
+    .krr-presents-titre { margin-bottom: 8px; font-size: 12px; opacity: .75; }
+    .krr-presents-liste { display: flex; flex-wrap: wrap; gap: 6px; }
+    .krr-present {
+      width: 34px; height: 34px; padding: 0; overflow: hidden; cursor: pointer;
+      border: 0; border-bottom: 3px solid var(--krr-empire); border-radius: 4px; background: none;
+    }
+    .krr-present > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+    .krr-present:is(:hover, :focus-visible) { outline: 2px solid #fff; outline-offset: 1px; }
+    html:not(.krr-sombre) .krr-present:is(:hover, :focus-visible) { outline-color: #333; }
+    @keyframes krr-vise { 0%, 60% { outline-color: #f2c94c; } 100% { outline-color: transparent; } }
+    .krr-vise { outline: 3px solid transparent; outline-offset: -3px; animation: krr-vise 2.4s; }
     .krr-masque { display: none !important; }
     .krr-type-court { display: none; }
     .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }

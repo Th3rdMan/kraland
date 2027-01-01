@@ -1399,10 +1399,9 @@
   function vocationIcon(key, img) {
     const [name, , body] = VOCATIONS[key];
     const size = parseInt(img.getAttribute('width'), 10) || 24;
-    const template = document.createElement('template');
-    template.innerHTML = '<svg class="krr-voc" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
-      + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
-    const icon = template.content.firstChild;
+    const drawing = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg" class="krr-voc" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+      + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>', 'image/svg+xml');
+    const icon = document.importNode(drawing.documentElement, true);
     icon.setAttribute('width', size);
     icon.setAttribute('height', size);
     icon.style.cssText = img.style.cssText;

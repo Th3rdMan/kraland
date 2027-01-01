@@ -869,17 +869,56 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       const asked = p2.waitForEvent(text ? 'requestfinished' : 'requestfailed', (r) => r.url().includes('/ajx/'));
       await p2.addScriptTag({ path: SCRIPT });
       await asked;
-      if (expected) await p2.waitForSelector('.krr-faim', { timeout: 3000 });
+      if (expected) await p2.waitForSelector('.krr-faim > i', { state: 'attached', timeout: 3000 });
       else await p2.waitForTimeout(200);
       const out = await p2.evaluate(() => {
-        const bars = document.querySelectorAll('.c100 + .krr-faim');
-        const [icon, line] = bars.length === 1 ? bars[0].children : [];
+        const bars = document.querySelectorAll('.krr-faim:not(:empty)');
+        const [icon, count, line] = bars.length === 1 ? bars[0].children : [];
         const colors = { 'rgb(46, 139, 46)': 'success', 'rgb(111, 207, 111)': 'success', 'rgb(217, 120, 0)': 'warning', 'rgb(248, 148, 6)': 'warning', 'rgb(201, 48, 44)': 'danger', 'rgb(240, 123, 118)': 'danger' };
         const level = icon && colors[getComputedStyle(icon).color];
-        return icon ? [bars[0].title.match(/^[^.]*\./)[0], line.firstChild.style.width, line.firstChild.matches('.progress-bar-' + level) && level] : null;
+        return icon ? [count.textContent === bars[0].title.match(/^Faim : ([^.]*)\./)[1] && bars[0].title.match(/^[^.]*\./)[0], line.firstChild.style.width, line.firstChild.matches('.progress-bar-' + level) && level] : null;
       });
       assert.deepEqual(out, expected, String(text));
     }
+    await context.close();
+  });
+
+  await test('charge sur la carte : lue sur la page Matériel, sous les PV, à la hauteur de la faim ; sans réponse, aucune place perdue', async () => {
+    const context = await browser.newContext();
+    const p2 = await context.newPage();
+    const script = '<scr' + 'ipt>window.essai = [".alert11", function () { updateAjax( \'ajax-order\', \'2-1-100101-1\', \'456\' ); }];</scr' + 'ipt>';
+    const open = async (load, food, path = '/jouer/perso') => {
+      const well = load ? `<div class="well panel panel-default"> Charge ${load} · Armure 1 point </div>` : '';
+      const column = `<div id="col-right"><div class="dashboard">${well}</div></div>`;
+      let asked = 0;
+      await context.unrouteAll();
+      await context.route('**/jouer/perso', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: menuPage(CARD + script) }));
+      await context.route('**/jouer/materiel', (route) => {
+        if (path !== '/jouer/materiel') asked += 1;
+        return route.fulfill({ contentType: 'text/html; charset=utf-8', body: menuPage((path === '/jouer/materiel' ? CARD + script : '') + column) });
+      });
+      await context.route('**/ajx/**', (route) => (food ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<div class="alert">vous ne pouvez plus gagner du CT en mangeant avant de dormir.</div>' }) : route.abort()));
+      await p2.goto(url.replace('/groupes', path));
+      await p2.addScriptTag({ path: SCRIPT });
+      await p2.waitForTimeout(300);
+      const out = await p2.evaluate(() => {
+        const [food, load] = ['.krr-faim', '.krr-poids'].map((s) => document.querySelector(s));
+        if (!load) return [document.querySelectorAll('.krr-jauge').length];
+        const [a, b, clock, stats] = [food, load, document.querySelector('.c100'), document.querySelector('.krr-carte-etat').children[1]].map((n) => n.getBoundingClientRect());
+        const bar = load.querySelector('.progress-bar');
+        return [load.title, load.textContent, bar && bar.className.split('-').pop(), load.classList.contains('krr-surcharge'),
+          a.top === b.top && a.height === b.height && Math.abs(a.width - b.width) < 1 && a.top >= clock.bottom && b.left === stats.left, food.childElementCount];
+      });
+      return [...out, asked];
+    };
+    assert.deepEqual(await open('11.52/30', true), ['Charge : 11.52 / 30', '11.52 / 30', 'success', false, true, 3, 1]);
+    assert.deepEqual(await open('22.5/30', true), ['Charge : 22.5 / 30', '22.5 / 30', 'warning', false, true, 3, 1]);
+    assert.deepEqual(await open('33.1/30', false), ['Charge : 33.1 / 30 (surcharge)', '33.1 / 30', 'danger', true, true, 0, 1]);
+    // La faim seule garde sa place
+    assert.deepEqual(await open(null, true), ['', '', null, false, true, 3, 1]);
+    assert.deepEqual(await open(null, false), [0, 1]);
+    // Sur la page Matériel, lue sur place
+    assert.deepEqual(await open('28/30', true, '/jouer/materiel'), ['Charge : 28 / 30', '28 / 30', 'danger', false, true, 3, 0]);
     await context.close();
   });
 

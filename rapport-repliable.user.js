@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.24.0
+// @version      1.25.0
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste, et joueurs présents résumés en haut du Plateau. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -89,7 +89,8 @@
   };
   // Page Matériel, et ses objets pas encore mis en forme
   const ITEMS_PAGE = /^\/jouer\/materiel(\/|$)/;
-  const LOAD = '#col-right .dashboard > .well:not(:has(.krr-stat-trait))';
+  const LOAD_BOX = '#col-right .dashboard > .well';
+  const LOAD = LOAD_BOX + ':not(:has(.krr-stat-trait))';
   const ITEMS = '#col-right .dashboard > .panel a.ds_game:not(.krr-ligne)';
   // Cadre du bâtiment où l'on est, reconnu à son bouton PdB : « Hôtel « Chez Zoé » », parfois coupé par « (...) »
   const BUILDINGS = '.panel:not(.krr-batiment):has(> .panel-body a.btn.alert41)';
@@ -111,6 +112,7 @@
   const WRONG_NAMES = ['Employés', 'Personnage'];
   // Page « Jouer » légère où le site affiche le vrai nom
   const NAME_PAGE = '/jouer/bat';
+  const LOAD_PAGE = '/jouer/materiel';
   // Boutons PV, PM et PP du personnage, dans la colonne de gauche du plateau, et PdB du bâtiment où il est
   const STATS = 'a.btn.alert141, a.btn.alert142, a.btn.alert143, a.btn.alert41';
 
@@ -1580,29 +1582,62 @@
     card.style.setProperty('--krr-carte-fond', getComputedStyle(panel).backgroundColor);
     card.classList.add('krr-carte');
     attempt(() => addPageButtons(card));
-    attempt(() => addFood(card));
+    attempt(() => addGauges(card));
   }
 
-  // Petite barre de faim, sous l'horloge du CT : les heures de CT déjà gagnées en mangeant depuis le dernier sommeil.
+  // Sous l'horloge, la faim ; sous les PV, PM et PP, la charge. Leur place est gardée dès le départ,
+  // pour que les boutons du dessous ne bougent pas quand les réponses du site arrivent.
+  async function addGauges(card) {
+    const state = card.querySelector('.krr-carte-etat');
+    const [food, load] = [el('div', 'krr-jauge krr-faim'), el('div', 'krr-jauge krr-poids')];
+    state.append(food, load);
+    const drawn = await Promise.all([fillFood(card, food), fillLoad(load)]);
+    if (!drawn.includes(true)) [food, load].forEach((box) => box.remove());
+  }
+
+  // Icône, « valeur / maximum » et trait, tous de la même couleur
+  function fillGauge(box, icon, value, max, ratio, level) {
+    const [, count] = statParts('', value, max, 0);
+    box.classList.add('krr-jauge-' + level);
+    box.append(el('i', 'fa fa-' + icon), count, statLine(ratio, level));
+  }
+
+  // Le site ne donne la charge que sur la page Matériel : ailleurs, on lit cette page sans l'ouvrir
+  async function fillLoad(box) {
+    let page = document;
+    if (!ITEMS_PAGE.test(location.pathname)) {
+      try {
+        const response = await fetch(LOAD_PAGE);
+        if (!response.ok) return false;
+        page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      } catch (_) { return false; } // réseau indisponible
+    }
+    const load = [...page.querySelectorAll(LOAD_BOX)].map((well) => readLoad(well.querySelector('.krr-stat-origine') || well)).find(Boolean);
+    if (!load) return false;
+    const over = load.ratio > 1;
+    fillGauge(box, 'weight-hanging', load.value, load.max, Math.min(1, load.ratio), loadLevel(load.ratio));
+    box.classList.toggle('krr-surcharge', over);
+    box.title = 'Charge : ' + load.value + ' / ' + load.max + (over ? ' (surcharge)' : '');
+    return true;
+  }
+
+  // Faim : les heures de CT déjà gagnées en mangeant depuis le dernier sommeil.
   // Le site ne donne que ce qu'il reste à gagner, dans la fenêtre du bouton Dormir : on la lit sans l'ouvrir.
   // Si sa phrase n'est pas comprise, pas de barre.
-  async function addFood(card) {
-    const place = card.querySelector('.krr-carte-etat .c100').parentElement;
+  async function fillFood(card, box) {
     const type = card.querySelector('a.alert102');
     const gourmand = !!type && /^Gourmand(?!\p{L})/u.test(type.dataset.originalTitle || type.title);
     const page = await readWindow(SLEEP_WINDOW);
     const left = page && foodLeft(page);
-    if (left === null || !place.isConnected) return;
+    if (left === null) return false;
     const max = Math.max((gourmand ? FOOD_MAX_GOURMAND : FOOD_MAX) * 60, left);
     const eaten = max - left;
     const hours = (minutes) => Math.floor(minutes / 60) + (minutes % 60 ? ':' + String(minutes % 60).padStart(2, '0') : '');
     // Vert rassasié, rouge à jeun, orange entre les deux : l'icône et le trait
     const level = eaten === 0 ? 'danger' : left === 0 ? 'success' : 'warning';
-    const box = el('div', 'krr-faim krr-faim-' + level);
     box.title = 'Faim : ' + hours(eaten) + ' / ' + hours(max) + ' h. ' + (left ? 'Vous pouvez encore gagner ' + hours(left) + ' h de CT en mangeant avant de dormir' : 'Vous ne pouvez plus gagner de CT en mangeant avant de dormir');
-    box.append(el('i', 'fa fa-drumstick-bite'), statLine(eaten / max, level));
-    place.classList.add('krr-carte-horloge');
-    place.append(box);
+    fillGauge(box, 'drumstick-bite', hours(eaten), hours(max) + ' h', eaten / max, level);
+    return true;
   }
 
   // « Limite : vous ne pouvez plus gagner du CT en mangeant avant de dormir. » -> 0.
@@ -1886,23 +1921,29 @@
   // « Charge 11.52/30 · Armure 1 point » : la charge prend la forme des PV, le reste passe dessous.
   // Le texte du site est seulement masqué. À l'inverse des PV, c'est une charge élevée qui est en rouge.
   function showLoad(well) {
-    const m = /^(Charge)\s*:?\s*(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)\s*·?\s*(.*)$/.exec(squish(well.textContent));
-    if (!m) return;
-    const [value, max] = [m[2], m[3]].map((n) => Number(n.replace(',', '.')));
-    const ratio = max > 0 ? value / max : 1;
+    const load = readLoad(well);
+    if (!load) return;
     const original = el('span', 'krr-stat-origine');
     original.append(...well.childNodes);
     const line = el('div', 'krr-charge-ligne');
-    const [name, count] = statParts(m[1], m[2], m[3], 0);
-    line.append(name, count, statLine(Math.min(1, ratio), loadLevel(ratio)));
+    const [name, count] = statParts('Charge', load.value, load.max, 0);
+    line.append(name, count, statLine(Math.min(1, load.ratio), loadLevel(load.ratio)));
     well.append(original, line);
-    if (m[4]) {
+    if (load.rest) {
       const rest = el('div', 'krr-charge-reste');
-      rest.textContent = m[4];
+      rest.textContent = load.rest;
       well.append(rest);
     }
     well.classList.add('krr-charge');
-    well.classList.toggle('krr-surcharge', value > max);
+    well.classList.toggle('krr-surcharge', load.ratio > 1);
+  }
+
+  // Les nombres gardent l'écriture du site ; `rest` est ce qui suit (l'armure)
+  function readLoad(node) {
+    const m = /^Charge\s*:?\s*(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)\s*·?\s*(.*)$/.exec(squish(node.textContent));
+    if (!m) return null;
+    const [value, max] = [m[1], m[2]].map((n) => Number(n.replace(',', '.')));
+    return { value: m[1], max: m[2], ratio: max > 0 ? value / max : Number(value > 0), rest: m[3] };
   }
 
   // Vert jusqu'à 60 %, orange jusqu'à 90 %, rouge au-delà
@@ -2628,11 +2669,10 @@
     .krr-carte .panel-default > .panel-heading { padding: 9px 14px; border: 0; background: none; }
     .krr-carte .panel-default .panel-title { font-size: 14px; }
     /* Horloge, PV, PM et PP */
-    .krr-carte .krr-carte-etat { display: flex; align-items: center; gap: 14px; padding: 10px 14px !important; }
+    .krr-carte .krr-carte-etat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 18px; align-items: center; padding: 10px 14px !important; }
     .krr-carte-etat > * { float: none; width: auto; padding: 0; }
-    /* Les barres sur un peu plus de la moitié de la largeur, l'horloge centrée dans le reste */
-    .krr-carte-etat > :first-child { flex: none; margin: 0 auto; }
-    .krr-carte-etat > :last-child { flex: 0 1 52%; min-width: 0; }
+    /* Deux moitiés égales : l'horloge centrée dans la première, et la faim ou la charge sous chacune */
+    .krr-carte-etat > :has(> .c100) { justify-self: center; }
     .krr-carte-etat .row { margin: 0; }
     .krr-carte-etat .krr-stat-colonne { padding: 0; }
     .krr-carte .c100 { margin: 0; background-color: rgba(127, 127, 127, .3); }
@@ -2641,17 +2681,16 @@
     .krr-carte .c100 :is(.bar, .fill) { width: 66px; height: 66px; border-width: 7px; }
     .krr-carte .c100::after { top: 7px; left: 7px; width: 66px; height: 66px; background-color: var(--krr-carte-fond); }
     .krr-carte .c100 > span { color: inherit; }
-    /* Faim : une icône et un trait fin, de la largeur de l'horloge */
-    .krr-carte-etat > .krr-carte-horloge { display: flex; flex-direction: column; align-items: stretch; gap: 7px; }
-    .krr-faim { display: flex; align-items: center; gap: 5px; padding: 0 4px; cursor: help; }
-    .krr-faim > i { font-size: 10px; }
-    .krr-faim-success > i { color: #2e8b2e; }
-    .krr-faim-warning > i { color: #d97800; }
-    .krr-faim-danger > i { color: #c9302c; }
-    .krr-sombre .krr-faim-success > i { color: #6fcf6f; }
-    .krr-sombre .krr-faim-warning > i { color: #f89406; }
-    .krr-sombre .krr-faim-danger > i { color: #f07b76; }
-    .krr-faim > .krr-stat-trait.progress { flex: 1; height: 4px; margin: 0; }
+    /* Faim et charge : comme les PV, avec une icône à la place du nom */
+    .krr-jauge { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; min-height: 25px; font-size: 12px; line-height: 18px; cursor: help; }
+    .krr-jauge:empty { cursor: auto; }
+    .krr-jauge > i { font-size: 11px; }
+    .krr-jauge-success > i { color: #2e8b2e; }
+    .krr-jauge-warning > i { color: #d97800; }
+    .krr-jauge-danger > i { color: #c9302c; }
+    .krr-sombre .krr-jauge-success > i { color: #6fcf6f; }
+    .krr-sombre .krr-jauge-warning > i { color: #f89406; }
+    .krr-sombre .krr-jauge-danger > i { color: #f07b76; }
     /* Actions : quatre par ligne, toutes de la même taille */
     .krr-carte .krr-carte-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 12px 14px; }
     .krr-carte-actions > hr { display: none; }

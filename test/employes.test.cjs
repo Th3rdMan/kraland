@@ -363,6 +363,42 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.close();
   });
 
+  await test('commerce : titres des colonnes, une seule fois, masqués quand tout est replié', async () => {
+    const p2 = await browser.newPage();
+    await p2.goto(url.replace('/groupes', '/jouer/commerce'));
+    await p2.addScriptTag({ path: SCRIPT });
+    const read = () => p2.$$eval('.krr-entete', (l) => l.map((h) => [h.previousElementSibling.textContent.includes('Caisse'), ...[...h.children].filter((c) => c.offsetWidth).map((c) => c.textContent)]));
+    assert.deepEqual(await read(), [[true, 'Stock', 'Achat/Vente', 'Moy.']]);
+    // Chaque titre au-dessus de sa colonne
+    const aligned = await p2.evaluate(() => {
+      const right = (n) => Math.round(n.getBoundingClientRect().right);
+      const [stock, price, mean] = document.querySelector('.krr-entete').children;
+      const row = document.querySelector('.krr-article:has(.krr-stock)');
+      const range = document.createRange();
+      range.selectNode(row.querySelector('.mention').firstChild);
+      return [right(stock) === right(row.querySelector('.krr-stock')), right(price) === right(range), right(mean) === right(row.querySelector('.xmini'))];
+    });
+    assert.deepEqual(aligned, [true, true, true]);
+    await p2.$eval('#col-right', (c) => { c.style.width = '290px'; });
+    assert.deepEqual(await read(), [[true, 'Stock', 'Achat/Vente']]);
+    await p2.evaluate((html) => { document.querySelector('.krr-commerce').insertAdjacentHTML('beforeend', html); }, shopRow(['Fruit (1/2)', '3/2', '2/1', 'square']));
+    await p2.waitForTimeout(50);
+    assert.equal((await read()).length, 1);
+    for (const aisleTitle of await p2.$$('.krr-rayon')) await aisleTitle.click();
+    assert.deepEqual(await read(), [[true]]);
+    await p2.close();
+  });
+
+  await test('bouton PNJ neutre : texte foncé, même si le site le passe en blanc', async () => {
+    const p2 = await browser.newPage();
+    await p2.goto(url);
+    await p2.addStyleTag({ content: '.btn, a:hover * { color: #fff; }' });
+    await p2.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<h4 id="pnj"><button class="btn btn-secondary btn-xs xmini">PNJ</button> <button class="btn btn-warning btn-xs xmini">PNJ</button></h4>'); });
+    await p2.addScriptTag({ path: SCRIPT });
+    assert.deepEqual(await p2.$$eval('#pnj > button', (l) => l.map((b) => getComputedStyle(b).color)), ['rgb(39, 43, 48)', 'rgb(255, 255, 255)']);
+    await p2.close();
+  });
+
   await test('installations : images seules, côte à côte, encore cliquables', async () => {
     const p2 = await browser.newPage();
     await p2.goto(url.replace('/groupes', '/jouer/commerce'));

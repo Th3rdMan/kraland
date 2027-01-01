@@ -98,7 +98,7 @@
   Le cadre du bâtiment où tu es porte son type en titre (« Hôtel »), et dessous son nom seul, en entier même quand le site le coupe.
 
 - 🔒 **Installations en images** (hors rapport)  
-  Les installations du bâtiment (cadenas, grille, caméra, extincteur…) se réduisent à leurs images, côte à côte. Le nom est au survol, et un clic fait la même chose qu’avant. Les tableaux, les sculptures et les objets qui portent un nom à eux gardent leur ligne, avec leur titre et leur artiste.
+  Les installations du bâtiment (cadenas, grille, caméra, extincteur…) se réduisent à leurs images, côte à côte. Le nom est au survol, et un clic fait la même chose qu’avant. Les tableaux et les sculptures gardent leur ligne, avec leur titre et leur artiste.
 
 - 🛒 **Commerces compacts** (hors rapport)  
   Dans un bâtiment, chaque article du commerce tient sur une ligne : image, nom, stock dans une étiquette qui se remplit de vert selon la quantité (rouge à zéro) et prix côte à côte. Un clic sur le titre d’une catégorie (Nourriture, Repas…) la replie, et le choix est mémorisé. Les clics sur les articles et leurs infobulles restent ceux du site.

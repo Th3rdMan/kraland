@@ -363,16 +363,17 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.deepEqual([other.lignes, other.visibles[0].includes('H4')], [3, true]); // les autres cadres ne changent pas
     await p2.click('.panel:first-child a.ds_game:nth-child(2)');
     assert.equal(await p2.evaluate(() => window.clics), 1);
-    // Œuvres et objets nommés : ligne complète, sous les images ; seuls, le cadre ne change pas du tout
-    const art = [installed('Tableau', 'Tableau « Le Port »', 'Artiste : Zoé'), installed('Sculpture', 'Sculpture', ''), installed('Mobilier', 'Mobilier « Le Divan »', '')];
+    // Tableaux et sculptures : ligne complète, sous les images ; seuls, le cadre ne change pas du tout. Le mobilier est en image, son nom au survol.
+    const art = [installed('Tableau', 'Tableau « Le Port »', 'Artiste : Zoé'), installed('Sculpture', 'Sculpture', '')];
     const show = async (rows) => {
       await p2.evaluate((html) => { document.querySelector('.panel .panel-body').innerHTML = html; document.querySelector('.panel .panel-body').className = 'panel-body'; }, rows.join(''));
       await p2.waitForTimeout(50);
       return p2.$$eval('.panel:first-child a.ds_game', (list) => list.map((a) => [a.querySelector('img').alt, a.querySelector('h4').offsetWidth > 0, a.querySelector('.mention').offsetWidth > 0, Math.round(a.getBoundingClientRect().top)]));
     };
-    const mixed = await show([...art, ...INSTALLED]);
-    assert.deepEqual(mixed.map((r) => r.slice(0, 3)), [['Tableau', true, true], ['Sculpture', true, true], ['Mobilier', true, true], ['Cadenas', false, false], ['Grille', false, false], ['Caméra', false, false]]);
-    assert.ok(mixed[3][3] < mixed[0][3] && mixed[0][3] < mixed[1][3] && mixed[1][3] < mixed[2][3]);
+    const mixed = await show([...art, installed('Mobilier', 'Mobilier « Le Divan »', ''), ...INSTALLED]);
+    assert.deepEqual(mixed.map((r) => r.slice(0, 3)), [['Tableau', true, true], ['Sculpture', true, true], ['Mobilier', false, false], ['Cadenas', false, false], ['Grille', false, false], ['Caméra', false, false]]);
+    assert.ok(mixed[2][3] < mixed[0][3] && mixed[0][3] < mixed[1][3]);
+    assert.equal(await p2.$eval('.panel:first-child a.ds_game:nth-child(3)', (a) => a.title), 'Mobilier « Le Divan »');
     assert.ok((await show(art)).every((r) => r[1] && r[2]));
     assert.equal(await p2.$$eval('.krr-installations', (l) => l.length), 0);
     await p2.close();

@@ -1909,13 +1909,15 @@
   // ─── Installations ─────────────────────────────────────────────────────────────────────────────
 
   // Cadenas, caméra… : seulement les images, côte à côte. Ce sont toujours les boutons du site, avec leur clic
-  // et leur infobulle (le nom). Un tableau, une sculpture ou un objet avec un nom ou une note à lui garde sa ligne.
+  // et leur infobulle (le nom). Seuls les tableaux et les sculptures gardent leur ligne.
   function scanInstalls() {
     document.querySelectorAll(INSTALLS).forEach((item) => {
       const img = item.querySelector(':scope > img');
       const name = squish(item.querySelector(':scope > h4')?.textContent || '');
-      const note = squish(item.querySelector(':scope > p')?.textContent || '');
-      if (!img || !name || name !== img.alt || note || ART_RE.test(name)) return;
+      if (!img || !name || ART_RE.test(name)) return;
+      // Objet nommé (« Mobilier « Le Divan » ») : le site ne met que son type dans l'infobulle
+      if (item.dataset.originalTitle) item.dataset.originalTitle = name;
+      else item.title = name;
       item.classList.add('krr-installation');
       item.parentElement.classList.add('krr-installations');
     });
@@ -3045,7 +3047,9 @@
     .krr-installations > .krr-installation:is(:hover, :focus-visible) { background: rgba(127, 127, 127, .25); }
     .krr-installation > :not(img) { display: none; }
     .krr-installation > img { margin: 0 !important; background: none; }
-    /* Œuvres et objets nommés : leur ligne d'origine, sous les images */
+    .krr-installation:has(.krr-jaune) { border-color: #f2c94c !important; }
+    .krr-installation:has(.krr-rouge) { border-color: #e5534b !important; }
+    /* Tableaux et sculptures : leur ligne d'origine, sous les images */
     .krr-installations > a.ds_game:not(.krr-installation) { order: 1; flex: 0 0 100%; margin: 0; border-radius: 4px; }
   `;
 

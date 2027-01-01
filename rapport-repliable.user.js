@@ -3052,13 +3052,13 @@
        au lieu de passer derrière les cadres ; sous 992 px, la colonne garde toute la largeur de la page. */
     .col-md-1 > .krr-pages { margin-top: 4px; }
     .mini-submenu.krr-page {
-      box-sizing: border-box; width: auto; min-width: 70px; border-color: rgba(0, 0, 0, .4); border-bottom-color: var(--krr-page-couleur); cursor: pointer;
+      box-sizing: border-box; width: 70px; border-color: rgba(0, 0, 0, .4); border-bottom-color: var(--krr-page-couleur); cursor: pointer;
       font-size: 10px;
     }
     .mini-submenu.krr-page > .icon-bar { display: none; }
-    @media (max-width: 991px) { .mini-submenu.krr-page { width: 70px; } }
     @media (min-width: 992px) {
-      .col-md-1 > .krr-pages { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(min-content, 1fr); }
+      /* 70 px : la colonne en fait 50 à 70 selon la fenêtre, et la gouttière de 30 px qui suit absorbe l'écart */
+      .col-md-1 > .krr-pages { width: 70px; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: 100%; }
     }
     /* Carte étroite (220 px dans une fenêtre moyenne) */
     @container (max-width: 260px) { .krr-page { padding-left: 1px; padding-right: 1px; font-size: 10px; } }

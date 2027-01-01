@@ -588,15 +588,16 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       document.querySelector('#col-left').insertAdjacentHTML('afterbegin', '<div class="mini-submenu" style="display:none"><span class="icon-bar">-</span><span class="icon-bar">-</span></div>');
       document.querySelector('.mini-submenu').onclick = () => { window.rouvre = (window.rouvre || 0) + 1; };
     });
-    await p2.addStyleTag({ content: '* { box-sizing: border-box; } body { font-family: Arial, sans-serif; } .col-md-1 { width: 70px; } .col-md-3 { width: 270px; }' });
+    await p2.addStyleTag({ content: '* { box-sizing: border-box; } body { font-family: Arial, sans-serif; } @media (min-width: 992px) { .col-md-1 { width: 51px; } .col-md-3 { width: 270px; } }' });
     await p2.addScriptTag({ path: SCRIPT });
     // Ce que fait le site quand on ferme puis rouvre la carte
+    // Fermée, la colonne peut ne faire que 51 px : les boutons débordent un peu, mais restent dans la gouttière de 30 px
     const read = (open) => p2.evaluate((o) => {
       const column = document.querySelector('#col-left');
       column.className = o ? 'col-md-3' : 'col-md-1';
       document.querySelector('.krr-carte').style.display = o ? '' : 'none';
       const boxes = [...document.querySelectorAll('.krr-pages > a')].map((a) => a.getBoundingClientRect());
-      return { lignes: new Set(boxes.map((b) => b.top)).size, depasse: Math.max(...boxes.map((b) => b.right)) > column.getBoundingClientRect().right };
+      return { lignes: new Set(boxes.map((b) => b.top)).size, depasse: Math.max(...boxes.map((b) => b.right)) > column.getBoundingClientRect().right + (o ? 0 : 29) || [...document.querySelectorAll('.krr-pages > a')].some((a) => a.scrollWidth > a.clientWidth) };
     }, open);
     assert.deepEqual(await read(true), { lignes: 1, depasse: false });
     assert.deepEqual(await read(false), { lignes: 4, depasse: false });
@@ -608,7 +609,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.$eval('.mini-submenu', (b) => { b.style.display = 'none'; });
     assert.deepEqual(await read(true), { lignes: 1, depasse: false });
     await p2.setViewportSize({ width: 800, height: 800 });
-    assert.equal((await read(false)).lignes, 1);
+    assert.deepEqual(await read(false), { lignes: 1, depasse: false });
     await p2.close();
   });
 

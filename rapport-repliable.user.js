@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.30.0
+// @version      1.30.1
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste, et joueurs présents résumés en haut du Plateau. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -1305,7 +1305,7 @@
 
   // Retouche les pages du jeu (cartes des groupes, carte de personnage, PV, PM et PP, matériel, commerce), y compris quand elles se rechargent
   function startBoard() {
-    addStyle(GROUP_CSS + STAT_CSS + CARD_CSS + PAGES_CSS + ITEMS_CSS + INSTALL_CSS + SHOP_CSS);
+    addStyle(GROUP_CSS + STAT_CSS + CARD_CSS + PAGES_CSS + ITEMS_CSS + INSTALL_CSS + SHOP_CSS + WINDOW_CSS);
     attempt(watchImages);
     attempt(() => scanCards(document));
     attempt(directPlay);
@@ -3251,6 +3251,14 @@
     .krr-oeuvre > .mention > .krr-employe { font-size: 10px; }
     /* Leur ligne d'origine, sous les images */
     .krr-installations > a.ds_game:not(.krr-installation) { order: 1; flex: 0 0 100%; margin: 0; border-radius: 4px; }
+  `;
+
+  // Fenêtres d'action (« Donner »…) : la liste du nombre d'objets garde sa largeur. Sinon un nom d'objet très long
+  // l'écrase, et le chiffre choisi ne se voit plus.
+  const WINDOW_CSS = `
+    .modal td > select.form-control[name^="c["] { width: auto; }
+    /* Un nom long sans espace se coupe, au lieu de sortir de la fenêtre */
+    .modal td:has(> select.form-control[name^="c["]) + td { overflow-wrap: anywhere; }
   `;
 
   const SHOP_CSS = `

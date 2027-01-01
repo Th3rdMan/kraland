@@ -425,6 +425,33 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.close();
   });
 
+  await test('fenêtre « Donner » : un nom très long n’écrase plus les listes', async () => {
+    const p2 = await browser.newPage();
+    await p2.goto(url.replace('/groupes', '/jouer/commerce'));
+    await p2.addStyleTag({ content: '* { box-sizing: border-box; } .form-control { display: block; width: 100%; padding: 6px 12px; font-size: 14px; }' });
+    await p2.evaluate(() => {
+      const row = (name) => '<tr><td><select name="c[1]" class="form-control"><option>0</option><option>1</option></select></td><td>' + name + '</td></tr>';
+      document.body.insertAdjacentHTML('beforeend', '<div class="modal"><div style="width:433px"><table>' + row('Truelle') + row('Tableau « ' + 'Un nom interminable '.repeat(6) + '»') + '</table></div></div>');
+    });
+    const width = () => p2.$eval('.modal select', (s) => s.offsetWidth);
+    const natural = await p2.evaluate(() => {
+      const s = document.querySelector('.modal select').cloneNode(true);
+      s.style.cssText = 'width:auto;display:inline-block';
+      document.body.append(s);
+      const w = s.offsetWidth;
+      s.remove();
+      return w;
+    });
+    assert.ok(await width() < natural);
+    await p2.addScriptTag({ path: SCRIPT });
+    assert.equal(await width(), natural);
+    assert.ok(await p2.$eval('.modal table', (t) => t.offsetWidth <= 433));
+    await p2.$eval('.modal tr:last-child td:last-child', (td) => { td.textContent = 'Interminable'.repeat(12); });
+    assert.equal(await width(), natural);
+    assert.ok(await p2.$eval('.modal table', (t) => t.offsetWidth <= 433));
+    await p2.close();
+  });
+
   await test('commerce : catégorie repliée au clic ou au clavier, choix gardé après rechargement', async () => {
     const context = await browser.newContext();
     const p2 = await context.newPage();

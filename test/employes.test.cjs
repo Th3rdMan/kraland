@@ -721,14 +721,14 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
         const ctx = Object.assign(document.createElement('canvas'), { width: 20, height: 8 }).getContext('2d');
         ctx.drawImage(img, 0, 0);
         const at = (x, y) => [...ctx.getImageData(x, y, 1, 1).data].slice(0, 3).join();
-        return { size: [img.width, img.height], row: Array.from({ length: 20 }, (_, x) => at(x, 4)), column: Array.from({ length: 8 }, (_, y) => at(10, y)) };
+        return { size: [img.width, img.height], row: Array.from({ length: 20 }, (_, x) => at(x, 5)), column: Array.from({ length: 8 }, (_, y) => at(10, y)) };
       }, shot.toString('base64'));
       assert.deepEqual(size, [20, 8]);
       // Colonnes de la couleur du niveau (sans les deux bouts, arrondis), puis le fond de la barre ; rien de l'image du site (#fff et #333)
       const full = [20, 15, 10, 5, 0][k];
       assert.deepEqual(row.slice(1, -1).map((c) => c === color), row.slice(1, -1).map((_, x) => x + 1 < full), `niveau ${k + 1} : ${row}`);
       assert.ok(!row.some((c) => ['255,0,255', '51,51,51', '255,255,255'].includes(c)), String(row));
-      assert.deepEqual(column.map((c) => c === '255,0,255'), [true, true, false, false, false, false, true, true]);
+      assert.deepEqual(column.map((c) => c === '255,0,255'), [true, true, true, true, false, false, false, false]);
     }
   });
 

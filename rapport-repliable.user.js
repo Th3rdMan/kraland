@@ -2846,7 +2846,7 @@
     /* Barre de vie sous le drapeau : un trait fin et arrondi, comme les PV. L'image du site (20 × 8, pixelisée, à tour
        blanc) est poussée hors de son cadre, et la barre est peinte en fond. Son numéro donne le niveau, de 1 (plein) à 5 (vide). */
     ${LIFE} {
-      --krr-vide: rgba(127, 127, 127, .35); object-fit: none; object-position: 200px 0; clip-path: inset(2px 0 round 2px);
+      --krr-vide: rgba(127, 127, 127, .35); object-fit: none; object-position: 200px 0; clip-path: inset(4px 0 0 round 2px);
       background: linear-gradient(var(--krr-vie, transparent) 0 0) 0 0 / var(--krr-niveau, 0) 100% no-repeat var(--krr-vide);
     }
     .krr-sombre :is(${LIFE}) { --krr-vide: #1c1e22; }

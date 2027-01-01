@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.30.1
+// @version      1.30.2
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste, et joueurs présents résumés en haut du Plateau. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -3106,6 +3106,8 @@
     /* Objet à étoile : sa note (artiste, qualité) passe sous la charge, pour tenir sur une ligne */
     .krr-ligne-note:has(.krr-objet) > .mention { grid-row: 1; }
     .krr-ligne-note:has(.krr-objet) > p { grid-column: 2 / 4; }
+    /* Ajout d'un autre script (contenu d'un véhicule…) : dessous, sur toute la largeur, et non dans la colonne de l'image */
+    .krr-ligne > :not(img, h4, p, .mention) { grid-column: 1 / -1; min-width: 0; }
   `;
 
   // Numéro de l'icône de base de chaque type d'objet, d'après la « Liste du Matériel » des règles

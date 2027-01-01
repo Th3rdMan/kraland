@@ -577,9 +577,12 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       assert.deepEqual([...asked].sort(), ['kraland', 'ruthvenie']);
     }
     // Sans poste, le drapeau et la barre restent alignés sur les autres ; la carte d'un PNJ ne change pas
-    const sides = await p2.$$eval('#g a', (cards) => [0, 2, 4].map((n) => ['world', 'pdv'].map((s) => { const r = cards[n].querySelector(`[src*="/${s}"]`).getBoundingClientRect(); return [r.left, r.width, r.height].join(); })));
+    const sides = await p2.$$eval('#g a', (cards) => [0, 2, 4].map((n) => ['world', 'pdv'].map((s) => { const r = cards[n].querySelector(`[src*="/${s}"]`).getBoundingClientRect(); return [r.left, r.width, r.height, r.top - cards[n].getBoundingClientRect().top].join(); })));
+    // Le grand drapeau recouvre le petit, qui reste dessous au cas où il ne se charge pas
+    assert.deepEqual(await p2.$$eval('#g .mention', (list) => [0, 3, 4].map((n) => [/flag\d/.exec(getComputedStyle(list[n], '::after').backgroundImage)?.[0], getComputedStyle(list[n].querySelector('[src*="/world/"]')).content])),
+      [['flag8', 'normal'], ['flag1', 'normal'], [undefined, 'normal']]);
     assert.deepEqual(sides[1], sides[0]);
-    assert.ok(sides[2][0].endsWith(',20,13') && sides[2][1].endsWith(',20,8'), String(sides[2]));
+    assert.ok(sides[2][0].includes(',20,13,') && sides[2][1].includes(',20,8,'), String(sides[2]));
     // Plus d'une heure après : relues, et le poste perdu n'est plus affiché
     lists.kraland = [['Ana Brume', 2000, '']];
     lists.ruthvenie.push(['Léon Sable', 1002, 'Ministre de la Guerre']);

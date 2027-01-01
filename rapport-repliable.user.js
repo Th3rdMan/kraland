@@ -2342,9 +2342,8 @@
   const PLAYER_CARD = 'td > a.ds_game:not(:has(button.xmini, '
     + 'img.pull-left:is([src*="/2/npc/"], [src*="/2/mat/"], [src*="/2/map/"])))';
   // Grand drapeau (flag8.gif, 200 × 140) de chaque petit drapeau du site (f8.png, 20 × 13)
-  const flagUrl = (n) => `url("//img7.kraland.org/2/world/flag${n}.gif")`;
-  const flagCss = (selector, property) => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `
-    ${selector}:has(img[src$="/2/world/f${n}.png"])::before { ${property}: ${flagUrl(n)}; }`).join('');
+  const flagCss = (selector, property, layer = '::before') => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `
+    ${selector}:has(img[src$="/2/world/f${n}.png"])${layer} { ${property}: url("//img7.kraland.org/2/world/flag${n}.gif"); }`).join('');
   // Poste, drapeau et barre de vie, à droite de la carte d'un joueur
   const PLAYER_SIDE = PLAYER_CARD + ' > .mention:has(img[src*="/2/world/f"])';
 
@@ -2370,14 +2369,17 @@
       background: center / 106% auto no-repeat; opacity: .15;
     }${flagCss(PLAYER_CARD, 'background-image')}
     /* Icône du poste et drapeau en deux carrés égaux, et la barre de vie dessous, sur la largeur des deux (même sans poste,
-       pour que les barres se comparent). Le petit drapeau (20 × 13) serait flou : le grand le remplace, symbole au centre. */
+       pour que les barres se comparent). Le petit drapeau (20 × 13) est flou à cette taille : le grand le recouvre, symbole au centre.
+       S'il ne se charge pas, le petit reste visible. */
     ${PLAYER_SIDE} { display: grid; grid-template-columns: 24px 24px; gap: 1px 4px; }
     ${PLAYER_SIDE} > div { display: contents; }
     ${PLAYER_SIDE} br { display: none; }
     ${PLAYER_SIDE} :is(.krr-poste, img[src*="/2/world/f"]) { grid-area: 1 / 1; width: 24px; height: 24px; border-radius: 3px; }
     ${PLAYER_SIDE} img[src*="/2/world/f"] { grid-column: 2; object-fit: cover; object-position: center; }
     ${PLAYER_SIDE} img[src*="/2/pdv"] { grid-area: 2 / 1 / auto / span 2; width: 52px; height: 8px; object-fit: fill; image-rendering: pixelated; }
-    ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `${PLAYER_SIDE} img[src$="/2/world/f${n}.png"] { content: ${flagUrl(n)}; }`).join('\n    ')}
+    ${PLAYER_SIDE}::after {
+      content: ""; grid-area: 1 / 2; width: 24px; height: 24px; border-radius: 3px; background: center / cover no-repeat;
+    }${flagCss(PLAYER_SIDE, 'background-image', '::after')}
     .krr-masque { display: none !important; }
     .krr-type-court { display: none; }
     .krr-employe.btn { pointer-events: none; cursor: default; background-image: none; text-shadow: none; box-shadow: none; }

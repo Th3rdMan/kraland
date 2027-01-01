@@ -407,6 +407,58 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.close();
   });
 
+  await test('fenêtre d’un personnage : en-tête, vie, liens, description ouverte d’un clic', async () => {
+    const p2 = await browser.newPage({ viewport: { width: 900, height: 700 } });
+    await p2.route('**/2/world/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="140"/>' }));
+    await p2.goto(url);
+    const unit = (id, name, { type = '', badge = '', line = '&nbsp;', life = 1, star = '' } = {}) => `<tr><td><a class="list-group-item ds_game alert3${id}" href="#"><span class="mention pull-right"><div><img src="/2/world/f5.png"><br><img src="/2/pdv${life}.png" width="20" height="8"></div></span>`
+      + `<img src="${badge ? '/2/npc/236.jpg' : '/avatars/a.gif'}" width="32" height="32" class="pull-left"><h4 class="list-group-item-heading">${name} ${type}${badge ? `<button type="button" class="btn ${badge} btn-xs xmini">PNJ</button>` : ''}${star}</h4><p class="list-group-item-text">${line}</p></a></td></tr>`;
+    const sheet = (id, name, { text = 'Bonjour', player = false, size = 80 } = {}) => `<form onsubmit="window.envoi = 1; return false"><select name="top"><option value="${id}" selected>x</option></select><h3><div class="pull-right"><img src="/avatars/a.gif" width="${size}" height="${size}"> `
+      + (player ? '<div class="mini center" style="margin-top:2px;"><a href="communaute/membres/x-2-1" target="_blank"><i class="fa fa-user f7"></i></a> <a href="kramail/post/x-10-1" target="_blank"><i class="fa fa-envelope f7"></i></a> </div>' : '')
+      + ` </div><a class="btn btn-default btn-xs" href="javascript:window.boutonGroupe=1;void 0"><i class="fa fa-user-friends"></i></a> ${name}</h3><p></p><div style="min-height:50px;">${text}</div><p></p><div class="panel">Onglets</div></form>`;
+    await p2.evaluate((rows) => {
+      document.body.style.background = '#272b30';
+      document.body.style.color = '#c8c8c8';
+      document.body.insertAdjacentHTML('beforeend', '<table>' + rows + '</table><div class="modal"><div class="modal-content" style="background:#2e3338;width:560px"><div id="ajax-order"></div></div></div>');
+    }, unit(182757, 'Zoé Martel', { line: '[Libraire]', life: 2 }) + unit(284212, 'Le Héron', { type: '<span class="mini"><sup>[Kanard Hosti.]</sup></span> ', badge: 'btn-secondary', star: ' <img src="/2/star0.gif">' })
+      + unit(286187, 'Paysanne', { badge: 'btn-secondary' }) + unit(286190, 'Paysanne', { badge: 'btn-secondary', life: 4 }));
+    await p2.addScriptTag({ path: SCRIPT });
+    const show = async (html) => {
+      await p2.evaluate((h) => { document.getElementById('ajax-order').innerHTML = h; }, html);
+      await p2.waitForTimeout(60);
+      return p2.evaluate(() => {
+        const q = (s) => document.querySelector('#ajax-order ' + s);
+        const t = (s) => (q(s) ? q(s).textContent.replace(/\s+/g, ' ').trim() : null);
+        return {
+          nom: t('.krr-fiche-nom'), statut: t('.krr-fiche-statut'), pv: t('.krr-fiche-pv'), vie: q('.krr-fiche-vie img') && q('.krr-fiche-vie img').getAttribute('src'),
+          liens: document.querySelectorAll('#ajax-order .krr-fiche-liens > a').length, drapeau: !!q('.krr-fiche-drapeau'), ouverte: !!q('.krr-fiche-texte') && q('.krr-fiche-texte').offsetHeight > 0, bouton: !!q('.krr-fiche-lire'),
+        };
+      });
+    };
+    const blue = sheet(182757, 'Zoé Martel', { player: true, text: '<span style="color:#22c">Bleu</span> <span style="color:#22c;background:#fff">Fond</span> <b style="color:#fff">Blanc</b>' });
+    assert.deepEqual(await show(blue), { nom: 'Zoé Martel', statut: '[Libraire]', pv: null, vie: '/2/pdv2.png', liens: 3, drapeau: true, ouverte: false, bouton: true });
+    assert.ok(await p2.$eval('.krr-fiche-joueur', (h) => getComputedStyle(h, '::before').backgroundImage.includes('flag5')));
+    // La description s'ouvre sans envoyer le formulaire, et le reste après un changement d'onglet, pour ce personnage seulement
+    await p2.click('.krr-fiche-lire');
+    assert.equal(await p2.evaluate(() => window.envoi), undefined);
+    assert.equal((await show(blue)).ouverte, true);
+    const colors = await p2.$$eval('.krr-fiche-texte > *', (l) => l.map((n) => getComputedStyle(n).color));
+    const [r, g, b] = colors[0].match(/\d+/g).map(Number);
+    assert.ok(b > r && r === g && r > 100, colors[0]); // plus clair, toujours bleu
+    assert.deepEqual(colors.slice(1), ['rgb(34, 34, 204)', 'rgb(255, 255, 255)']);
+    // Employé : PV sortis du nom, type en entier, étiquettes ; le bouton du groupe marche encore
+    assert.deepEqual(await show(sheet(284212, 'Le Héron (12/30 PV)')), { nom: 'Le Héron PNJ Employé', statut: '[Kanard Hostile]', pv: 'PV12 / 30', vie: null, liens: 1, drapeau: true, ouverte: false, bouton: true });
+    await p2.click('.krr-fiche-liens > a');
+    await p2.waitForFunction(() => window.boutonGroupe === 1, null, { timeout: 3000 });
+    // Deux PNJ du même nom : chacun sa vie
+    assert.deepEqual([(await show(sheet(286187, 'Paysanne'))).vie, (await show(sheet(286190, 'Paysanne'))).vie], ['/2/pdv1.png', '/2/pdv4.png']);
+    // Absent du Plateau, sans description ; puis un groupe, qui ne change pas
+    assert.deepEqual(await show(sheet(999, 'Inconnu', { text: '' })), { nom: 'Inconnu', statut: null, pv: null, vie: null, liens: 1, drapeau: false, ouverte: false, bouton: false });
+    await show(sheet(300, 'Groupe', { size: 32 }));
+    assert.equal(await p2.$$eval('.krr-fiche, .krr-fiche-lire', (l) => l.length), 0);
+    await p2.close();
+  });
+
   await test('bouton PNJ neutre : texte foncé, même si le site le passe en blanc', async () => {
     const p2 = await browser.newPage();
     await p2.goto(url);

@@ -153,7 +153,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       res.end(GIF);
       return;
     }
-    if (req.url === '/2/pdv1.png') {
+    if (/^\/2\/pdv[1-5]\.png$/.test(req.url)) {
       // Même découpe que l'image du site : 2 lignes blanches, puis la jauge
       res.writeHead(200, { 'Content-Type': 'image/svg+xml' });
       res.end('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="8"><path fill="#fff" d="M0 0h20v2H0z"/><path fill="#333" d="M0 2h20v6H0z"/></svg>');
@@ -709,19 +709,29 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.deepEqual(gaps, { joueur: centered, pnj: centered, 'pnj-image-perso': centered, 'pnj-sans-bouton': centered, objet: site, batiment: site });
   });
 
-  await test('barre de vie : 2 lignes blanches et bord masqués, tour un peu transparent, jauge et taille inchangées', async () => {
-    const shot = await page.locator('#vie img').screenshot();
-    const rows = await page.evaluate(async (data) => {
-      const img = new Image();
-      img.src = 'data:image/png;base64,' + data;
-      await img.decode();
-      const ctx = Object.assign(document.createElement('canvas'), { width: 20, height: 8 }).getContext('2d');
-      ctx.drawImage(img, 0, 0);
-      return [img.width, img.height, ...Array.from({ length: 8 }, (_, y) => [...ctx.getImageData(10, y, 1, 1).data].slice(0, 3).join())];
-    }, shot.toString('base64'));
-    const frame = rows[5];
-    assert.ok(!['255,0,255', '51,51,51'].includes(frame), 'tour mélangé au fond : ' + frame);
-    assert.deepEqual(rows, [20, 8, ...Array(3).fill('255,0,255'), frame, '51,51,51', '51,51,51', frame, '255,0,255']);
+  await test('barre de vie : trait fin, longueur et couleur selon le niveau, image du site cachée, taille inchangée', async () => {
+    const dark = await page.evaluate(() => { const c = document.documentElement.classList; const had = c.contains('krr-sombre'); c.add('krr-sombre'); return had; });
+    const colors = ['98,196,98', '242,201,76', '248,148,6', '229,83,75', null];
+    for (const [k, color] of colors.entries()) {
+      await page.$eval('#vie img', (img, n) => { img.src = `/2/pdv${n}.png`; return img.decode(); }, k + 1);
+      const shot = await page.locator('#vie img').screenshot();
+      const { size, row, column, corners } = await page.evaluate(async (data) => {
+        const img = new Image();
+        img.src = 'data:image/png;base64,' + data;
+        await img.decode();
+        const ctx = Object.assign(document.createElement('canvas'), { width: 20, height: 8 }).getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const at = (x, y) => [...ctx.getImageData(x, y, 1, 1).data].slice(0, 3).join();
+        return { size: [img.width, img.height], row: Array.from({ length: 20 }, (_, x) => at(x, 5)), column: Array.from({ length: 8 }, (_, y) => at(10, y)), corners: [at(0, 4), at(19, 4), at(0, 7), at(19, 7)] };
+      }, shot.toString('base64'));
+      assert.deepEqual(size, [20, 8]);
+      // Colonnes de la couleur du niveau (sans les deux bouts, arrondis), puis le fond de la barre ; rien de l'image du site (#fff et #333)
+      const full = [20, 15, 10, 5, 0][k];
+      assert.deepEqual(row.slice(1, -1), row.slice(1, -1).map((_, x) => (x + 1 < full ? color : '28,30,34')), `niveau ${k + 1} : ${row}`);
+      assert.ok(!corners.some((c) => [color, '28,30,34'].includes(c)), 'coins arrondis : ' + corners);
+      assert.deepEqual(column.map((c) => c === '255,0,255'), [true, true, true, true, false, false, false, false]);
+    }
+    if (!dark) await page.evaluate(() => document.documentElement.classList.remove('krr-sombre'));
   });
 
   await test('drapeau en fond : cartes des joueurs seulement, sous le contenu', async () => {
@@ -768,9 +778,9 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
         if (!icon) return null;
         const [i, f] = [icon, a.querySelector('[src*="/world/"]')].map((n) => n.getBoundingClientRect());
         const v = a.querySelector('[src*="/pdv"]').getBoundingClientRect();
-        // Deux carrés égaux côte à côte, et 4 px dessous la barre (3 px rognés de chaque côté, 6 en haut), d'un bord à l'autre
+        // Deux carrés égaux côte à côte, et 4 px dessous la barre, d'un bord à l'autre
         return [icon.src.split('/rank/')[1], icon.title, i.width === 24 && i.height === 24 && f.width === 24 && f.height === 24
-          && getComputedStyle(a.querySelector('[src*="/pdv"]')).objectFit === 'fill' && getComputedStyle(a.querySelector('[src*="/world/"]')).objectPosition === '50% 50%' && i.top === f.top && i.right < f.left && v.left + 3 === i.left && v.right - 3 === f.right && v.top + 6 === f.bottom + 4];
+          && getComputedStyle(a.querySelector('[src*="/world/"]')).objectPosition === '50% 50%' && i.top === f.top && i.right < f.left && v.left === i.left && v.right === f.right && v.top === f.bottom + 4 && v.height === 5];
       }));
     };
     const expected = [['8_8.png', 'Ministre de l\'Information', true], ['52.png', 'Capitaine Lunaire', true], null, ['51_1.png', 'Gouverneure Brume', true], null, null, null];
@@ -791,6 +801,8 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
       [['flag8', 'normal'], ['flag1', 'normal'], [undefined, 'normal']]);
     assert.deepEqual(sides[1], sides[0]);
     assert.ok(sides[2][0].includes(',20,13,') && sides[2][1].includes(',20,8,'), String(sides[2]));
+    // Niveau de vie inconnu : l'image du site garde sa taille et n'est pas repeinte
+    assert.deepEqual(await p2.$eval('#g a [src*="/pdv"]', (img) => { img.src = '/2/pdv6.png'; const c = getComputedStyle(img); return [c.width, c.height, c.objectPosition, c.backgroundImage]; }), ['20px', '8px', '0% 0%', 'none']);
     // Plus d'une heure après : relues, et le poste perdu n'est plus affiché
     lists.kraland = [['Ana Brume', 2000, '']];
     lists.ruthvenie.push(['Léon Sable', 1002, 'Ministre de la Guerre']);

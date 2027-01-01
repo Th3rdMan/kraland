@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.23.0
+// @version      1.23.1
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste, et joueurs présents résumés en haut du Plateau. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -33,6 +33,7 @@
   const NAME_KEY = 'krr-nom';
   const BUILDING_KEY = 'krr-batiment';
   const RANKS_KEY = 'krr-postes-2';
+  const PRESENT_CLOSED_KEY = 'krr-presents-replies';
 
   // Ce qui se replie : icône (Font Awesome, chargé par le site), nom du bouton, et pluriel pour la barre du haut
   const KINDS = {
@@ -1480,10 +1481,12 @@
     if (presentBox && presentBox.isConnected && presentKey === key) return;
     if (presentBox) presentBox.remove();
     presentKey = key;
-    presentBox = el('div', 'panel krr-presents');
-    const title = el('div', 'krr-presents-titre');
+    // Même structure que les cadres du site : titre avec son icône et son chevron, puis contenu
+    presentBox = el('div', 'panel panel-default krr-presents');
+    const heading = el('div', 'panel-heading');
+    const title = el('h3', 'panel-title');
     title.append(el('i', 'fa fa-users'), ' Ici : ' + players.length + ' joueurs' + (npcs ? ', ' + npcs + ' PNJ' : ''));
-    const list = el('div', 'krr-presents-liste');
+    const list = el('div', 'panel-body');
     players.forEach((p, index) => {
       const button = el('button', 'krr-present');
       button.type = 'button';
@@ -1496,7 +1499,22 @@
       button.addEventListener('click', () => showPlayer(p.name, index));
       list.append(button);
     });
-    presentBox.append(title, list);
+    // Pas la classe « clickable » du site : son script replierait le cadre en même temps que le nôtre
+    const fold = el('span', 'pull-right krr-presents-plier');
+    const chevron = el('i', '');
+    fold.append(chevron);
+    const show = (closed) => {
+      list.hidden = closed;
+      fold.title = closed ? 'Déplier' : 'Replier';
+      chevron.className = 'glyphicon glyphicon-chevron-' + (closed ? 'down' : 'up');
+    };
+    fold.addEventListener('click', () => {
+      show(!list.hidden);
+      saveFlag(PRESENT_CLOSED_KEY, list.hidden);
+    });
+    show(loadFlag(PRESENT_CLOSED_KEY));
+    heading.append(title, ' ', fold);
+    presentBox.append(heading, list);
     group.before(presentBox);
   }
 
@@ -2467,11 +2485,11 @@
       content: ""; grid-area: 1 / 2; width: 24px; height: 24px; border-radius: 3px; background: center / cover no-repeat;
     }${flagCss(PLAYER_SIDE, 'background-image', '::after')}
     /* Joueurs présents, en haut du Plateau */
-    .krr-presents { padding: 10px 12px; }
-    .krr-presents-titre { margin-bottom: 8px; font-size: 12px; opacity: .75; }
-    .krr-presents-liste { display: flex; flex-wrap: wrap; gap: 6px; }
+    .krr-presents-plier { cursor: pointer; }
+    .krr-presents > .panel-body:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 6px; }
+    .krr-presents > .panel-body::before, .krr-presents > .panel-body::after { display: none; }
     .krr-present {
-      width: 34px; height: 34px; padding: 0; overflow: hidden; cursor: pointer;
+      aspect-ratio: 1; min-width: 0; padding: 0; overflow: hidden; cursor: pointer;
       border: 0; border-bottom: 3px solid var(--krr-empire); border-radius: 4px; background: none;
     }
     .krr-present > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; }

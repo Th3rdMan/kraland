@@ -611,14 +611,14 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     let body = many;
     await context.route('**/monde/citoyens/*', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<table><tr><td>Bob</td><td></td><td><span class="invisible">1052</span>Capitaine Lunaire</td></tr></table>' }));
     await context.route('**/2/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>' }));
-    await context.route(/\/(jouer\/(plateau|pnj)|forum)/, (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!DOCTYPE html><meta charset="utf-8"><div class="dashboard">' + body + '</div>' }));
+    await context.route(/\/(jouer\/(plateau|pnj)|forum)/, (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!DOCTYPE html><meta charset="utf-8"><style>.glyphicon { display: inline-block; width: 15px; height: 15px; }</style><div class="dashboard">' + body + '</div>' }));
     const open = async (path) => {
       await p2.goto(url.replace('/groupes', path));
       await p2.addScriptTag({ path: SCRIPT });
     };
     const read = () => p2.evaluate(() => {
       const boxes = document.querySelectorAll('.krr-presents');
-      return boxes.length && [boxes.length, boxes[0].nextElementSibling.id, boxes[0].firstChild.textContent.trim(), [...boxes[0].querySelectorAll('.krr-present')].map((b) => b.title)];
+      return boxes.length && [boxes.length, boxes[0].nextElementSibling.id, boxes[0].querySelector('.panel-heading > .panel-title').textContent.trim(), [...boxes[0].querySelectorAll('.krr-present')].map((b) => b.title)];
     });
     const all = [1, 'g1', 'Ici : 5 joueurs, 1 PNJ', ['Ana', 'Bob — Capitaine Lunaire', 'Cid', 'Dora', 'Éva']];
     await open('/jouer/plateau/200002-1');
@@ -639,6 +639,15 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await p2.evaluate(() => { document.querySelector('.krr-vise').classList.remove('krr-vise'); document.querySelector('#g2 > .panel-body').style.display = 'none'; scrollTo(0, 0); });
     await p2.click('.krr-present[title="Cid"]');
     assert.deepEqual(await seen(), [['g2', true]]);
+    // Replié, et encore replié après un rechargement de la page
+    const folded = () => p2.$eval('.krr-presents', (b) => [getComputedStyle(b.querySelector('.panel-body')).display === 'none', b.querySelector('.glyphicon').className]);
+    await p2.click('.krr-presents-plier');
+    assert.deepEqual(await folded(), [true, 'glyphicon glyphicon-chevron-down']);
+    await open('/jouer/plateau');
+    assert.deepEqual(await folded(), [true, 'glyphicon glyphicon-chevron-down']);
+    await p2.click('.krr-presents-plier');
+    assert.deepEqual(await folded(), [false, 'glyphicon glyphicon-chevron-up']);
+    await p2.waitForFunction(() => document.querySelector('.krr-present[title*="Capitaine"]'));
     // Un joueur part : il n'en reste que 4, le cadre disparaît ; il revient, le cadre aussi
     const row = await p2.evaluate(() => { const r = document.querySelector('#g3 tr'); const html = r.outerHTML; r.remove(); return html; });
     await p2.waitForFunction(() => !document.querySelector('.krr-presents'));

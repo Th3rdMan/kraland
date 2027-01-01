@@ -1,9 +1,9 @@
 // ==UserScript==
-// @name         Kraland Confort
+// @name         Kralifting
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.31.0
+// @version      1.32.0
 // @description  Rend Kraland plus agréable à lire. Rapport privé nettoyé (texte et détails repliés, icône par type d'action, onglet « Seulement moi », changements de pièces masquables, export JSON). Dans les groupes : étiquette « Employé » à la place de l'étoile, type des PNJ renommés en toutes lettres, avatar des joueurs agrandi, leur drapeau en fond, icône de leur poste, et joueurs présents résumés en haut du Plateau. Carte de personnage, page Matériel et commerces redessinés, menu « Jouer » en boutons sous la carte, PV, PM et PP avec leur maximum. Rien n'est supprimé.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -191,6 +191,8 @@
 
   // Démarre le script. Appelé tout en bas du fichier, une fois les tables d'icônes définies.
   function start() {
+    if (alreadyRunning()) return;
+    document.documentElement.dataset.krrActif = '1';
     // Hors rapport, et avant lui : une erreur dans le rapport ne doit pas bloquer l'étiquette « Employé »
     attempt(startBoard);
 
@@ -208,8 +210,14 @@
     attempt(scan);
     attempt(applyFilters);
     watchReport();
-    // En capture, pour que nos boutons ne déclenchent pas les actions de la ligne
-    document.addEventListener('click', onClick, true);
+    // En capture, pour que nos boutons ne déclenchent pas les actions de la ligne. Sur la fenêtre, donc avant une ancienne
+    // copie du script (« Kraland Confort »), qui écoute le document : sinon elle annulerait aussitôt chaque clic.
+    window.addEventListener('click', onClick, true);
+  }
+
+  // Une autre copie du script est déjà active : celle-ci, ou « Kraland Confort », reconnue à ses styles
+  function alreadyRunning() {
+    return !!document.documentElement.dataset.krrActif || [...document.querySelectorAll('style')].some((s) => s.textContent.includes('.krr-btn'));
   }
 
   // Le rapport peut changer après coup (défilement infini, scripts du site)
@@ -230,7 +238,7 @@
     try {
       fn();
     } catch (err) {
-      console.warn('Kraland Confort : étape ignorée', err);
+      console.warn('Kralifting : étape ignorée', err);
     }
   }
 
@@ -309,7 +317,7 @@
     try {
       return enhance(cell);
     } catch (err) {
-      console.warn('Kraland Confort : ligne laissée telle quelle', err);
+      console.warn('Kralifting : ligne laissée telle quelle', err);
       cell.replaceChildren(...original.childNodes);
       return false;
     }
@@ -1095,7 +1103,7 @@
       if (missing) exportIncomplete(btn, missing);
       else exportIdle(btn);
     } catch (err) {
-      console.warn('Kraland Confort : export impossible', err);
+      console.warn('Kralifting : export impossible', err);
       exportShow(btn, 'exclamation-triangle', 'Échec');
       btn.title = 'Export impossible : ' + err.message;
       setTimeout(() => exportIdle(btn), 4000);

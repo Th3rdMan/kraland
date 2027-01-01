@@ -537,7 +537,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     const player = (name, flag, text = '', pnj = '') => `<tr><td><a class="list-group-item ds_game alert1" href="#" style="display:block;width:300px;height:60px"><span class="mention pull-right" style="float:right"><div style="font-size:4px;">`
       + `<img src="/2/world/f${flag}.png" alt="${flag}" width="20" height="13"><br><img src="/2/pdv1.png" width="20" height="8"></div></span>`
       + `<img src="/avatars/x.gif" width="32" height="32" class="pull-left" alt=""><h4 class="list-group-item-heading nomargin">${name}${pnj}</h4><p class="list-group-item-text">${text}</p></a></td></tr>`;
-    const body = '<!DOCTYPE html><meta charset="utf-8"><style>img { object-fit: cover; }</style><table id="g">' + player('Gaspard <i></i>Tournesol', 8) + player('Zoé Lune', 8) + player('Léon Sable', 8, '[Ministre de la Guerre]')
+    const body = '<!DOCTYPE html><meta charset="utf-8"><style>img { object-fit: cover; object-position: left top; }</style><table id="g">' + player('Gaspard <i></i>Tournesol', 8) + player('Zoé Lune', 8) + player('Léon Sable', 8, '[Ministre de la Guerre]')
       + player('Ana Brume', 1) + player('Carriole', 8, '[Roi]', ' <button class="xmini">PNJ</button>') + player('Hugo Vent', 9) + player('Casse Image', 8) + '</table>';
     const citizen = ([name, code, title]) => `<tr><td><a href="#">${name}</a></td><td><span class="invisible">2</span></td><td><span class="invisible">${code}</span>${title}</td><td></td></tr>`;
     const lists = {
@@ -562,7 +562,7 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
         const v = a.querySelector('[src*="/pdv"]').getBoundingClientRect();
         // Deux carrés égaux côte à côte, et la barre dessous, d'un bord à l'autre
         return [icon.src.split('/rank/')[1], icon.title, i.width === 24 && i.height === 24 && f.width === 24 && f.height === 24
-          && getComputedStyle(a.querySelector('[src*="/pdv"]')).objectFit === 'fill' && i.top === f.top && i.right < f.left && v.left === i.left && v.right === f.right && v.top >= f.bottom];
+          && getComputedStyle(a.querySelector('[src*="/pdv"]')).objectFit === 'fill' && getComputedStyle(a.querySelector('[src*="/world/"]')).objectPosition === '50% 50%' && i.top === f.top && i.right < f.left && v.left === i.left && v.right === f.right && v.top >= f.bottom];
       }));
     };
     const expected = [['8_8.png', 'Ministre de l\'Information', true], ['52.png', 'Capitaine Lunaire', true], null, ['51_1.png', 'Gouverneure Brume', true], null, null, null];

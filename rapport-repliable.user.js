@@ -2375,7 +2375,7 @@
     ${PLAYER_SIDE} > div { display: contents; }
     ${PLAYER_SIDE} br { display: none; }
     ${PLAYER_SIDE} :is(.krr-poste, img[src*="/2/world/f"]) { grid-area: 1 / 1; width: 24px; height: 24px; border-radius: 3px; }
-    ${PLAYER_SIDE} img[src*="/2/world/f"] { grid-column: 2; object-fit: cover; }
+    ${PLAYER_SIDE} img[src*="/2/world/f"] { grid-column: 2; object-fit: cover; object-position: center; }
     ${PLAYER_SIDE} img[src*="/2/pdv"] { grid-area: 2 / 1 / auto / span 2; width: 52px; height: 8px; object-fit: fill; image-rendering: pixelated; }
     ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `${PLAYER_SIDE} img[src$="/2/world/f${n}.png"] { content: ${flagUrl(n)}; }`).join('\n    ')}
     .krr-masque { display: none !important; }

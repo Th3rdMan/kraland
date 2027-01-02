@@ -1544,6 +1544,26 @@ const isShown = (page, sel) => page.$eval(sel, (n) => getComputedStyle(n).displa
     }
   });
 
+  await test('options : icônes coupées, le rapport reste replié ; rapport coupé, la page du site est intacte', async () => {
+    const look = async (off) => {
+      const p2 = await browser.newPage(); // stockage à part
+      await p2.goto(page.url());
+      await p2.evaluate((keys) => localStorage.setItem('krr-options-coupees', JSON.stringify(keys)), off);
+      const before = await p2.evaluate(() => document.body.innerHTML);
+      await p2.addScriptTag({ path: SCRIPT });
+      const result = await p2.evaluate((html) => ({
+        boutons: !!document.querySelector('.krr-btn'),
+        icones: [...document.querySelectorAll('.krr-icone')].some((i) => i.offsetWidth > 0),
+        intacte: document.body.innerHTML === html,
+      }), before);
+      await p2.close();
+      return result;
+    };
+    assert.deepEqual(await look([]), { boutons: true, icones: true, intacte: false });
+    assert.deepEqual(await look(['icones']), { boutons: true, icones: false, intacte: false });
+    assert.deepEqual(await look(['rapport']), { boutons: false, icones: false, intacte: true });
+  });
+
   await test('aucune erreur JavaScript', async () => {
     assert.deepEqual(errors.map(String), []);
   });

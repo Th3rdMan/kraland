@@ -1,6 +1,6 @@
 # ✨ Kralifting
 
-![Version](https://img.shields.io/badge/Version-1.34.0-blue)
+![Version](https://img.shields.io/badge/Version-1.36.0-blue)
 ![License](https://img.shields.io/badge/License-GPLv3-teal)
 [![Installer depuis Greasy Fork](https://img.shields.io/badge/Install-Greasy%20Fork-670000.svg)](https://greasyfork.org/fr/scripts/610192-kraland-rapport-%C3%A9pur%C3%A9)
 [![Installer depuis GitHub](https://img.shields.io/badge/Install-GitHub-red.svg)](https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js)  
@@ -18,6 +18,9 @@ Le script s’appelait « Kraland – Rapport épuré » jusqu’à la 1.10.1, p
 ---
 
 ## 🔍 Fonctionnalités
+
+- ⚙️ **Options**  
+  La roue dentée, en haut de la carte de ton personnage, ouvre la liste des fonctions à activer ou désactiver : carte redessinée, barres, joueurs présents, drapeaux, matériel, commerces, rapport… Tout est actif d’office. **Appliquer** enregistre tes choix et rouvre la page ; fermer la fenêtre ne change rien. Une fonction coupée rend l’affichage du site, et ne lit plus les pages dont elle seule avait besoin.
 
 - 📝 **Texte repliable**  
   Ce que dit ou écrit le personnage passe derrière un bouton **bulle**.

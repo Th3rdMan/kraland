@@ -1442,6 +1442,82 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.deepEqual(st, { etoile: false, etiquettes: ['Employé'], couleur: ['krr-rouge'], apresEtoile: true });
   });
 
+  await test('dédicaces Paninaar : album relevé là-bas, petite carte à côté du nom ici', async () => {
+    const context = await browser.newContext({ viewport: { width: 900, height: 700 } });
+    // Stockage de l'extension, commun aux deux sites : ici, gardé par le test
+    let stored = '{}';
+    await context.exposeFunction('garder', (value) => { stored = value; });
+    await context.addInitScript(() => { window.GM_getValue = (key, empty) => window.coffre || empty; window.GM_setValue = (key, value) => { window.coffre = value; window.garder(value); }; });
+    const card = (name, signed) => `<button class="mini" ${signed ? `aria-label="${name}, Dédicacée"` : ''}><span class="pied"><b>${name}</b><small>Rare</small></span></button>`;
+    const views = (mine) => `<button aria-pressed="${!mine}">Classement</button><button aria-pressed="${mine}">Toutes les cartes</button>`;
+    const empty = '<button class="vide"><b>001</b><span>Booker</span><small>Rare</small></button>';
+    const album = (mine, cards) => `<section data-ecran="album"><div id="vues">${views(mine)}</div><div class="grille">${cards}</div></section><dialog data-fiche></dialog>`;
+    await context.route('https://metord.tech/**', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!DOCTYPE html><meta charset="utf-8"><body></body>' }));
+    const p2 = await context.newPage();
+    const errs = [];
+    p2.on('pageerror', (e) => errs.push(String(e)));
+    await p2.goto('https://metord.tech/paninaar/');
+    await p2.evaluate(() => { window.coffre = JSON.stringify({ Booker: { etat: 'due' }, Koshka: { etat: 'due' } }); });
+    await p2.addScriptTag({ path: SCRIPT });
+    const draw = async (html) => {
+      await p2.evaluate((h) => { document.body.innerHTML = h; }, html);
+      await p2.waitForTimeout(400);
+      return p2.evaluate(() => JSON.parse(window.coffre));
+    };
+    // L'album d'un autre, dans le classement : rien n'est lu
+    assert.deepEqual(Object.keys(await draw(album(false, card('Felony')))), ['Booker', 'Koshka']);
+    // Le mien : vendue (Booker) ou signée, elle disparaît ; un objet n'est pas retenu ; une seule des deux ZeOrator est signée
+    const cards = [card('Noctis le Repenti'), card('Koshka'), card('Logan Komikov'), card('Alice Ravenloft', true), card('Lampe du Génie'), card('ZeOrator', true), card('ZeOrator')].join('') + empty;
+    const due = { etat: 'due' };
+    assert.deepEqual(await draw(album(true, cards)), { Koshka: due, 'Noctis le Repenti': due, 'Logan Komikov': due, ZeOrator: due });
+    // Fiche d'une carte dont la dédicace est demandée, puis retour à la grille : l'attente est gardée
+    const soon = new Date(Date.now() + 20 * 86400000);
+    const end = `${soon.getDate()} ${['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][soon.getMonth()]}`;
+    const sheet = (name, text, button) => `<dialog data-fiche open aria-label="${name}"><div class="dedicace"><p>${text}</p><button>${button}</button></div></dialog>`;
+    const waiting = `Dédicace demandée. En attente d’une tarte de Koshka, jusqu’au ${end}. La signature apparaît dans la demi-heure.`;
+    await draw(album(true, cards).replace(/<dialog.*/, sheet('Koshka', waiting, 'Annuler la dédicace')));
+    const after = (await draw(album(true, cards))).Koshka;
+    assert.deepEqual([after.etat, after.fin], ['wait', end]);
+    assert.ok(Math.abs(after.limite - soon.getTime()) < 2 * 86400000, 'date limite : ' + new Date(after.limite));
+    // Demande annulée
+    assert.deepEqual((await draw(album(true, cards).replace(/<dialog.*/, sheet('Koshka', '', 'Demander une dédicace')))).Koshka, due);
+    await draw(album(true, cards).replace(/<dialog.*/, sheet('Koshka', waiting, 'Annuler la dédicace')));
+
+    // Sur Kraland : par le numéro même si le nom a changé, sinon par le nom (personnage recréé)
+    const saved = { ...JSON.parse(stored), 'Stévène': due, Felony: { etat: 'wait', fin: '1 mars', limite: 1000 } };
+    const unit = (id, name, pnj = '') => `<tr><td><a class="list-group-item ds_game alert3${id}" href="#"><span class="mention pull-right"><div><img src="/2/world/f5.png"></div></span><img src="/avatars/a.gif" width="32" height="32" class="pull-left">`
+      + `<h4 class="list-group-item-heading">${name}${pnj}</h4></a></td></tr>`;
+    const rows = [unit(182667, 'Noctis le Sage'), unit(182841, 'Koshka'), unit(181995, 'LoganKomikov', ' <button class="xmini">PNJ</button>'), unit(182435, 'Alice Ravenloft'), unit(199999, 'Stévène'), unit(182731, 'Felony'), unit(282667, 'Mouton')];
+    await context.route(/\/jouer\/plateau/, (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!DOCTYPE html><meta charset="utf-8"><div class="panel"><div class="panel-heading">Groupe</div><div class="panel-body"><table>' + rows.join('') + '</table></div></div><div id="ajax-order"></div>' }));
+    await context.route('**/2/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>' }));
+    await p2.goto(url.replace('/groupes', '/jouer/plateau'));
+    await p2.evaluate((v) => { window.coffre = JSON.stringify(v); window.ouvert = []; window.open = (u) => { window.ouvert.push(u); }; }, saved);
+    await p2.addScriptTag({ path: SCRIPT });
+    const marks = () => p2.$$eval('td > a.ds_game', (l) => l.map((a) => [...a.querySelectorAll('.krr-dedicace')].map((m) => m.title + (m.querySelector('.fa-hourglass-half') ? ' *' : '')).join('+')));
+    const ask = 'Dédicace Paninaar à demander';
+    const wait = `Dédicace Paninaar demandée : tarte attendue jusqu'au ${end} *`;
+    assert.deepEqual(await marks(), [ask, wait, ask, '', ask, ask, '']);
+    // Dans le cadre des joueurs présents : une pastille, et le nom reste le nom
+    assert.deepEqual(await p2.$$eval('.krr-present', (l) => l.map((b) => [b.title.split(' — ')[0], b.querySelectorAll('.krr-present-dedicace').length])),
+      [['Noctis le Sage', 1], ['Koshka', 1], ['Alice Ravenloft', 0], ['Stévène', 1], ['Felony', 1]]);
+    // Le clic ouvre l'album, pas le personnage
+    await p2.evaluate(() => { window.clics = 0; document.querySelectorAll('a.ds_game').forEach((a) => a.addEventListener('click', () => { window.clics++; })); });
+    await p2.click('.krr-dedicace');
+    assert.deepEqual(await p2.evaluate(() => [window.clics, window.ouvert]), [0, ['https://metord.tech/paninaar/#album']]);
+    // Fenêtre du personnage : la même carte après le nom
+    await p2.evaluate(() => { document.getElementById('ajax-order').innerHTML = '<form><select name="top"><option value="182841" selected>x</option></select><h3><div class="pull-right"><img src="/avatars/a.gif" width="80" height="80"></div><a class="btn" href="#"><i class="fa fa-user-friends"></i></a> Koshka</h3><div>Texte</div></form>'; });
+    await p2.waitForSelector('#ajax-order .krr-fiche-nom > .krr-dedicace.krr-attente');
+    // Groupe rechargé : une seule carte ; signée entre-temps, elle part au retour sur l'onglet
+    await p2.evaluate(() => { const t = document.querySelector('table'); t.innerHTML = String(t.innerHTML); });
+    await p2.waitForTimeout(60);
+    assert.deepEqual(await marks(), [ask, wait, ask, '', ask, ask, '']);
+    await p2.evaluate(() => { window.coffre = '{}'; window.dispatchEvent(new Event('focus')); });
+    await p2.waitForTimeout(60);
+    assert.deepEqual([(await marks()).join(''), await p2.$$eval('.krr-present-dedicace, #ajax-order .krr-dedicace', (l) => l.length)], ['', 0]);
+    assert.deepEqual(errs, []);
+    await context.close();
+  });
+
   await test('aucune erreur JavaScript', async () => {
     assert.deepEqual(errors.map(String), []);
   });

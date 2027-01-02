@@ -109,6 +109,10 @@ Le script s’appelait « Kraland – Rapport épuré » jusqu’à la 1.10.1, p
 - 🔢 **Nombre d’objets toujours visible** (hors rapport)  
   Dans les fenêtres d’action comme « Donner », un objet au nom très long écrasait les listes, et le chiffre choisi ne se voyait plus. Elles gardent maintenant leur largeur.
 
+- 🃏 **Dédicaces Paninaar** (hors rapport)  
+  Sur [Paninaar](https://metord.tech/paninaar/), un personnage signe sa carte en te lançant une tarte à la crème. Une petite carte suit le nom de ceux que tu croises : **dorée** s’il reste une dédicace à demander, **grise avec un sablier** si elle est demandée (date limite dans l’infobulle), rien si ta carte est signée ou si tu ne l’as pas. Elle est aussi dans la fenêtre du personnage, en pastille dans le cadre des joueurs présents, et un clic ouvre ton album.  
+  Pour la mettre à jour, ouvre ton album Paninaar sur **Toutes les cartes**. Une demande déjà en cours n’est connue qu’en ouvrant la fiche de la carte.
+
 - 🪪 **Fenêtre d’un personnage** (hors rapport)  
   Quand tu cliques sur un personnage, l’en-tête de la fenêtre reprend sa carte du Plateau : avatar, nom, statut, poste, empire et vie, avec le drapeau en fond pour un joueur. Les boutons groupe, profil et kramail sont réunis à droite. Les PV de tes employés, que le site écrit dans leur nom, deviennent une barre. La description s’ouvre en cliquant sur « Description », et le reste quand tu changes d’onglet. Ses couleurs trop proches du fond sont éclaircies (ou foncées en thème clair). Pour un personnage absent du Plateau, il n’y a que ce que dit la fenêtre.
 
@@ -131,9 +135,9 @@ Le script s’appelait « Kraland – Rapport épuré » jusqu’à la 1.10.1, p
 Kralifting ne change que l’affichage. Il reste volontairement simple et passif :
 
 - **rien n’est supprimé** : tout est replié ou masqué ;
-- **aucune donnée envoyée ailleurs** : les réglages, et le nom et l’avatar de ton personnage, restent dans le `localStorage` du navigateur.
+- **aucune donnée envoyée ailleurs** : les réglages, et le nom et l’avatar de ton personnage, restent dans le `localStorage` du navigateur. La liste de tes dédicaces Paninaar reste dans le stockage de l’extension, commun aux deux sites.
 
-Il est actif sur tout `kraland.org`. Les filtres et les icônes d’action n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré.
+Il est actif sur tout `kraland.org`, et sur Paninaar, où il ne fait que lire l’album affiché. Les filtres et les icônes d’action n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré.
 
 ### Ce que le script lit sur le site
 
@@ -216,6 +220,7 @@ Le fichier contient tes messages et des noms de joueurs : ne le partage pas tel 
 - Le rapport ne donne pas l’année : le jour de la semaine et les dates de l’export supposent l’année en cours, ou la précédente si la date tombe plus tard qu’après-demain. Une ligne de plus d’un an aurait une année fausse.
 - L’export suit les adresses des pages du rapport (`/report`, puis `/report/<personnage>/2`, `/3`…, le personnage étant lu dans les liens de pagination) et s’arrête à la première page vide, introuvable ou identique à la précédente. Si le site change ces adresses, il n’exporte plus que la page affichée. Avec le défilement infini, les pages déjà affichées ne sont pas exportées deux fois. Une ligne arrivée pendant l’export peut apparaître deux fois, en bas d’une page et en haut de la suivante.
 - La couleur du % suit le jet de l’infobulle (« 13/38% » : réussi si le jet ne dépasse pas la chance). Si le site change ce format, le script se rabat sur la tournure (« n’avez pas réussi », « bafouillé », « tenté de »…), et une autre formulation compte alors comme une réussite.
+- Les cartes Paninaar sont reliées aux personnages par leur numéro, dans une table relevée le 2 janvier 2027, puis par leur nom. Un personnage recréé sous un autre nom n’est pas reconnu.
 - Seuls tes trajets sont regroupés (« Vous êtes sorti du bâtiment… » puis « Vous êtes entré dans le bâtiment… », à une minute près) ; ceux du chef de groupe restent sur deux lignes.
 - Comme le script est actif sur tout le site, un autre tableau `table-condensed` dont les lignes commencent par une date `jj/mm (hh:mm)` serait replié lui aussi.
 

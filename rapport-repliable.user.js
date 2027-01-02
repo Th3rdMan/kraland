@@ -3,15 +3,17 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.34.0
+// @version      1.35.0
 // @description  Un coup de neuf pour Kraland : un rapport plus court, des groupes plus lisibles, et une carte de personnage, un matériel et des commerces redessinés.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
 // @match        http://kraland.org/*
 // @match        https://kraland.org/*
+// @match        https://metord.tech/paninaar/*
 // @icon         http://img7.kraland.org/2/mat/75/7567.gif
 // @run-at       document-idle
-// @grant        none
+// @grant        GM_getValue
+// @grant        GM_setValue
 // @downloadURL  https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js
 // @updateURL    https://raw.githubusercontent.com/Th3rdMan/kraland/main/rapport-repliable.user.js
 // ==/UserScript==
@@ -34,6 +36,17 @@
   const BUILDING_KEY = 'krr-batiment';
   const RANKS_KEY = 'krr-postes-2';
   const PRESENT_CLOSED_KEY = 'krr-presents-replies';
+  // Clé du stockage de l'extension, commun à Kraland et à Paninaar
+  const DEDICACES_KEY = 'paninaar-dedicaces';
+
+  // Paninaar, le jeu de cartes des personnages de Kraland
+  const PANINAAR_HOST = 'metord.tech';
+  const PANINAAR_ALBUM = 'https://metord.tech/paninaar/#album';
+  const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  // Carte d'un personnage de joueur : « alert3 », puis 1 et son numéro, le même que dans l'adresse de son profil (2-82793).
+  // Un PNJ a un autre premier chiffre. Certains joueurs ont un bouton PNJ : on ne se fie pas à lui.
+  const CHARACTERS = 'td > a.ds_game[class*="alert31"]';
+  const CHARACTER_RE = /(?:^|\s)alert31(\d+)(?:\s|$)/;
 
   // Ce qui se replie : icône (Font Awesome, chargé par le site), nom du bouton, et pluriel pour la barre du haut
   const KINDS = {
@@ -195,6 +208,10 @@
 
   // Démarre le script. Appelé tout en bas du fichier, une fois les tables d'icônes définies.
   function start() {
+    if (location.hostname === PANINAAR_HOST) {
+      attempt(startPaninaar);
+      return;
+    }
     if (alreadyRunning()) return;
     document.documentElement.dataset.krrActif = '1';
     // Hors rapport, et avant lui : une erreur dans le rapport ne doit pas bloquer l'étiquette « Employé »
@@ -1329,9 +1346,17 @@
     scanStars(document);
     scanTypes(document);
     attempt(scanRanks);
+    attempt(scanDedicaces);
     attempt(scanPresent);
     attempt(scanSheets);
     attempt(scanVocations);
+    // L'album a pu changer dans un autre onglet
+    window.addEventListener('focus', () => attempt(() => {
+      dedicaces = loadDedicaces();
+      scanDedicaces();
+      scanPresent();
+      scanSheets();
+    }));
     new MutationObserver((mutations) => {
       for (const mu of mutations) {
         if (mu.type === 'childList') {
@@ -1357,6 +1382,7 @@
       attempt(scanInstalls);
       attempt(scanBuildings);
       attempt(scanRanks);
+      attempt(scanDedicaces);
       attempt(scanPresent);
       attempt(scanSheets);
       attempt(scanVocations);
@@ -1537,6 +1563,139 @@
     } catch (_) { return []; } // réseau indisponible
   }
 
+  // ─── Dédicaces Paninaar ────────────────────────────────────────────────────────────────────────
+
+  // Sur Paninaar, un personnage signe sa carte en lançant une tarte à la crème à son propriétaire. Le script y lit l'album
+  // affiché, sans rien demander ni cliquer, et Kraland montre une petite carte à côté du nom des personnages concernés.
+  // { nom de la carte: { etat: 'due' ou 'wait', fin: '1 février', limite: date en ms } } ; une carte signée n'y est plus.
+  let dedicaces = loadDedicaces();
+
+  function loadDedicaces() {
+    try {
+      const saved = typeof GM_getValue === 'function' ? JSON.parse(GM_getValue(DEDICACES_KEY, '{}')) : null;
+      return saved && typeof saved === 'object' ? saved : {};
+    } catch (_) { return {}; } // stockage bloqué ou abîmé
+  }
+
+  // L'album et la fiche d'une carte se redessinent à chaque geste
+  function startPaninaar() {
+    let pending = false;
+    const read = () => {
+      pending = false;
+      attempt(readPaninaar);
+    };
+    new MutationObserver(() => {
+      if (pending) return;
+      pending = true;
+      setTimeout(read, 300);
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label', 'aria-pressed', 'open'] });
+    read();
+  }
+
+  function readPaninaar() {
+    const before = loadDedicaces();
+    const after = { ...before };
+    readAlbum(after);
+    readCard(after);
+    if (JSON.stringify(after) !== JSON.stringify(before)) GM_setValue(DEDICACES_KEY, JSON.stringify(after));
+  }
+
+  // Grille « Toutes les cartes » : les miennes (.mini), signées ou non, et les cases vides. Le classement montre aussi
+  // des cartes, mais celles des autres.
+  function readAlbum(all) {
+    const album = document.querySelector('[data-ecran="album"]:not([hidden])');
+    if (!album || ![...album.querySelectorAll('button[aria-pressed="true"]')].some((b) => squish(b.textContent) === 'Toutes les cartes')) return;
+    const unsigned = new Set();
+    const others = new Set();
+    album.querySelectorAll('.grille > .mini').forEach((card) => {
+      const name = card.querySelector('.pied > b');
+      if (name) (/dédicacée/i.test(card.getAttribute('aria-label') || '') ? others : unsigned).add(squish(name.textContent));
+    });
+    album.querySelectorAll('.grille > .vide > span').forEach((name) => others.add(squish(name.textContent)));
+    // Un même personnage peut avoir deux cartes : il suffit qu'une ne soit pas signée
+    others.forEach((name) => { if (!unsigned.has(name)) delete all[name]; });
+    // Seules les cartes de personnages se signent, et la grille ne dit pas lesquelles : on s'en tient à la table
+    unsigned.forEach((name) => {
+      if (CARD_NUMBERS.has(name) && !isWaiting(all[name])) all[name] = { etat: 'due' };
+    });
+  }
+
+  // Fiche d'une de mes cartes : elle seule dit si la dédicace est déjà demandée, et jusqu'à quand
+  function readCard(all) {
+    const sheet = document.querySelector('[data-fiche][open]');
+    const block = sheet && sheet.querySelector('.dedicace');
+    const name = squish((sheet && sheet.getAttribute('aria-label')) || '');
+    if (!block || !name) return;
+    const buttons = [...block.querySelectorAll('button')].map((b) => squish(b.textContent));
+    if (buttons.includes('Annuler la dédicace')) {
+      const m = /jusqu['’]au (\d{1,2})(?:er)? (\p{L}+)/u.exec(block.textContent);
+      all[name] = { etat: 'wait', ...(m && MONTHS.includes(m[2]) ? { fin: m[1] + ' ' + m[2], limite: deadline(Number(m[1]), MONTHS.indexOf(m[2])) } : {}) };
+    } else if (buttons.includes('Demander une dédicace')) {
+      all[name] = { etat: 'due' };
+    }
+  }
+
+  // Fin de ce jour-là. Paninaar ne donne pas l'année : un mois déjà loin derrière est celui de l'an prochain.
+  function deadline(day, month) {
+    const now = new Date();
+    const end = new Date(now.getFullYear(), month, day + 1);
+    if (now - end > 180 * 86400000) end.setFullYear(end.getFullYear() + 1);
+    return end.getTime();
+  }
+
+  function isWaiting(one) {
+    return !!one && one.etat === 'wait' && !(one.limite < Date.now());
+  }
+
+  // '' (rien à montrer), 'due' (à demander), ou 'wait' suivi de la date limite
+  function dedicaceOf(number, name) {
+    const key = nameKey(name);
+    const card = Object.keys(dedicaces).find((c) => CARD_NUMBERS.get(c) === number)
+      // Personnage recréé, ou carte plus récente que la table
+      || Object.keys(dedicaces).find((c) => nameKey(c) === key);
+    if (!card) return '';
+    return isWaiting(dedicaces[card]) ? 'wait ' + (dedicaces[card].fin || '') : 'due';
+  }
+
+  // Paninaar et Kraland n'écrivent pas toujours pareil : « Logan Komikov » et « LoganKomikov »
+  function nameKey(name) {
+    return name.normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+  }
+
+  function scanDedicaces() {
+    document.querySelectorAll(CHARACTERS).forEach((card) => {
+      const number = CHARACTER_RE.exec(card.className);
+      const title = card.querySelector('h4');
+      if (!number || !title) return;
+      const old = title.querySelector('.krr-dedicace');
+      const name = [...title.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+      const state = name ? dedicaceOf(Number(number[1]), name.textContent) : '';
+      if ((old ? old.dataset.krrDedicace : '') === state) return;
+      if (old) old.remove();
+      if (state) title.append(dedicaceMark(state));
+    });
+  }
+
+  function dedicaceTitle(state) {
+    const end = state.slice(5);
+    return state === 'due' ? 'Dédicace Paninaar à demander' : 'Dédicace Paninaar demandée : tarte attendue' + (end ? ' jusqu\'au ' + end : '');
+  }
+
+  // Petite carte dorée (à demander), ou grise avec un sablier (tarte attendue). Un clic ouvre l'album, pas le personnage.
+  function dedicaceMark(state) {
+    const mark = el('span', 'krr-dedicace' + (state === 'due' ? '' : ' krr-attente'));
+    mark.dataset.krrDedicace = state;
+    mark.title = dedicaceTitle(state);
+    mark.innerHTML = CARD_SVG;
+    if (state !== 'due') mark.append(faIcon('hourglass-half'));
+    mark.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      window.open(PANINAAR_ALBUM, '_blank', 'noopener');
+    });
+    return mark;
+  }
+
   // Cadre en haut du Plateau : l'avatar de chaque joueur présent, dans l'ordre de la page. Un clic mène à sa carte.
   let presentBox = null;
   let presentKey = '';
@@ -1548,7 +1707,8 @@
       const avatar = card.querySelector('img.pull-left');
       const rank = card.querySelector('.krr-poste');
       const empire = /\/f(\d)\.png$/.exec(flag.src);
-      return { card, name: name ? squish(name.textContent) : '', avatar: avatar ? avatar.src : '', rank: rank ? rank.title : '', empire: empire ? Number(empire[1]) : 0 };
+      const mark = card.querySelector('.krr-dedicace');
+      return { card, mark: mark ? mark.dataset.krrDedicace : '', name: name ? squish(name.textContent) : '', avatar: avatar ? avatar.src : '', rank: rank ? rank.title : '', empire: empire ? Number(empire[1]) : 0 };
     }).filter((p) => p.name && p.avatar);
   }
 
@@ -1567,7 +1727,7 @@
     }
     const npcs = document.querySelectorAll('td > a.ds_game:has(> .mention img[src*="/2/world/f"])').length - players.length;
     // Refait seulement si quelque chose a changé : cette fonction passe à chaque retouche de la page
-    const key = JSON.stringify([npcs, players.map((p) => [p.name, p.avatar, p.rank, p.empire])]);
+    const key = JSON.stringify([npcs, players.map((p) => [p.name, p.avatar, p.rank, p.empire, p.mark])]);
     if (presentBox && presentBox.isConnected && presentKey === key) return;
     if (presentBox) presentBox.remove();
     presentKey = key;
@@ -1586,6 +1746,10 @@
       image.src = p.avatar;
       image.alt = p.name;
       button.append(image);
+      if (p.mark) {
+        button.append(el('span', 'krr-present-dedicace' + (p.mark === 'due' ? '' : ' krr-attente')));
+        button.title += ' — ' + dedicaceTitle(p.mark);
+      }
       button.addEventListener('click', () => showPlayer(p.name, index));
       list.append(button);
     });
@@ -2156,7 +2320,8 @@
     const line = card && card.querySelector('.list-group-item-text');
     const status = line ? squish(line.textContent) : '';
     const images = card ? [...card.querySelectorAll('.mention img')].map((img) => img.src) : [];
-    const key = JSON.stringify([badges.map((b) => b.className), status, images]);
+    const mark = card && card.querySelector('.krr-dedicace');
+    const key = JSON.stringify([badges.map((b) => b.className), status, images, mark && mark.dataset.krrDedicace]);
     if (sheet.shown === key) return;
     sheet.shown = key;
     name.querySelectorAll('span').forEach((badge) => badge.remove());
@@ -2166,6 +2331,7 @@
       copy.textContent = badge.textContent;
       name.append(' ', copy);
     }
+    if (mark) name.append(dedicaceMark(mark.dataset.krrDedicace));
     if (status) {
       const text = el('div', 'krr-fiche-statut');
       text.textContent = status;
@@ -2882,6 +3048,31 @@
     'tarte': ['0 0 24 24', '<g transform="translate(15.4 12) rotate(78) scale(1.02) translate(-12 -13.1)"><path d="M2.5 14.6h19l-2.1 5.1a1.3 1.3 0 0 1-1.2.8H5.8a1.3 1.3 0 0 1-1.2-.8z"/><circle cx="7" cy="11.3" r="3"/><circle cx="12" cy="9.7" r="4"/><circle cx="17" cy="11.3" r="3"/><rect x="4" y="11" width="16" height="2.7" rx="1"/></g><path d="M1 7.4h3.8M.7 12h3.2M1 16.6h3.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'], // dessin original
   };
 
+  // Dessin original : une carte à collectionner, penchée, avec un portrait et la ligne du nom
+  const CARD_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path transform="rotate(10 12 12)" fill="currentColor" fill-rule="evenodd" d="M6.9 1.5h10.2a2.4 2.4 0 0 1 2.4 2.4v16.2a2.4 2.4 0 0 1-2.4 2.4H6.9a2.4 2.4 0 0 1-2.4-2.4V3.9a2.4 2.4 0 0 1 2.4-2.4z'
+    + 'M7.7 3.7a1 1 0 0 0-1 1V15a1 1 0 0 0 1 1h8.6a1 1 0 0 0 1-1V4.7a1 1 0 0 0-1-1zM12 5.9a2.4 2.4 0 1 1 0 4.8a2.4 2.4 0 0 1 0-4.8zM7.6 16c0-3 1.9-4.5 4.4-4.5s4.4 1.5 4.4 4.5z'
+    + 'M8.4 18.2a.9.9 0 0 0 0 1.8h7.2a.9.9 0 0 0 0-1.8z"/></svg>';
+
+  // Cartes de Paninaar -> numéro du personnage sur Kraland, qui ne change pas quand il change de nom.
+  // Relevé le 2 janvier 2027, sans les personnages disparus. Une carte absente est cherchée par son nom.
+  const CARD_NUMBERS = new Map(`
+    Jade May Metord=82836|Lord Golgoth le Vagabond=81999|Bladimir Bladimirovitch Mutin=82249|Patrick DePouch=82261|
+    Emile Liarr=82206|Martina D. DeiMachiavelli=81895|Karen Vanderbilt=82376|Elbereth Khan Nomura=82325|
+    Emir Nasser Al Khaïd=82711|Alice Ravenloft=82435|Précieuse Liarr=82083|Gronullos du paté=82652|Elyna=82123|
+    Kether DelMuto=82650|Felony=82731|Rosalia de Pont-Krivell=82070|Noctis le Repenti=82667|Morgann Velvet=82781|
+    Sysson=82602|Jean-Michel Très Normal=82258|Walter Zouille=82777|Bob le très très terrible=82186|
+    Fulbert de la Bretelle=82793|Coach Frogg’=82797|Thalassa=82747|fRAN9OIS=81927|Pr Jean-Michel Nobyl=82090|
+    Bohé d’Umont=82365|Ernst Blofeld VI=81925|ZeOrator=82664|Naël Wells=82812|Marius Cliff=82842|
+    Serbitar Seraven=82055|ArmiñoMoon=82227|La Pacificatrice=82655|K’ Velzard=82028|Sheherazade=82686|Agatha=82041|
+    Olga LaBlonde=82695|Silice de Pont-Krivell=81909|Logan Komikov=81995|Bressia Al Khaïd=82668|
+    Golshifteh Rafani Al Khaïd=82191|Booker=82656|Aya Ravenloft=82011|Silas des Sables=81908|Pr Bob Prouvetoult=82223|
+    Zoum=82766|Kalogr von Krarovich=82040|Koshka=82841|Keera R.=82749|Lachésis=82278|Edouard Gaine=81952|Charlie=82891|
+    Såtomi E.=81913|Korail=81938|Baquirturi=82199|Eglantine Delépine=82066|Trøels=81967|Falkorn=81953|
+    La fée Tide=81997|Evan Garcia Liszt=81926|Simone Voile=82693|TifaLockHeart=82019|Cassandra=82904|Zøra=82515|
+    Cassandre Lemage Garinali=81865|Ronald Pompe=82284|Lucette Circulaire=82029|Alex KidoWski=81863|Kath Khanova=82499|
+    Sophos=82118|Tina Plurien=82669|Big R=82056|Sinzicula=81910
+  `.split('|').map((entry) => entry.trim().split('=')).map(([name, number]) => [name, Number(number)]));
+
   // Icônes des vocations, à la place des images du site : voc/<domaine>/<numéro>.png -> [nom, icône, tracé].
   // Une seule table, une icône par vocation. Trait de 2 dans un cadre de 24 × 24, à la couleur du texte.
   // Les noms en « x- » sont dessinés pour ce script ; les autres viennent de Lucide 1.8.0 (https://lucide.dev) :
@@ -3094,11 +3285,22 @@
       aspect-ratio: 1; min-width: 0; padding: 0; overflow: hidden; cursor: pointer;
       border: 0; border-bottom: 3px solid var(--krr-empire); border-radius: 4px; background: none;
     }
+    .krr-present { position: relative; }
     .krr-present > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
     .krr-present:is(:hover, :focus-visible) { outline: 2px solid #fff; outline-offset: 1px; }
     html:not(.krr-sombre) .krr-present:is(:hover, :focus-visible) { outline-color: #333; }
     @keyframes krr-vise { 0%, 60% { outline-color: #f2c94c; } 100% { outline-color: transparent; } }
     .krr-vise { outline: 3px solid transparent; outline-offset: -3px; animation: krr-vise 2.4s; }
+    /* Dédicace Paninaar. !important : au survol, le site passe tout le texte de la carte en blanc */
+    .krr-dedicace { display: inline-block; margin-left: 6px; color: #f2c94c !important; white-space: nowrap; cursor: pointer; }
+    .krr-dedicace.krr-attente { color: #9aa0a6 !important; }
+    html:not(.krr-sombre) .krr-dedicace { color: #b8860b !important; }
+    html:not(.krr-sombre) .krr-dedicace.krr-attente { color: #767b80 !important; }
+    .krr-dedicace > svg { width: 18px; height: 18px; vertical-align: -4px; }
+    .krr-dedicace > .fa { margin-left: 3px; color: inherit !important; font-size: 11px; }
+    .krr-fiche-nom > .krr-dedicace { margin-left: 0; }
+    .krr-present-dedicace { position: absolute; top: 2px; right: 2px; width: 10px; height: 10px; border: 1px solid #1c1e22; border-radius: 50%; background: #f2c94c; }
+    .krr-present-dedicace.krr-attente { background: #9aa0a6; }
     .krr-masque { display: none !important; }
     /* Vocations : notre icône à la place de l'image */
     img[data-krr-voc]:not([data-krr-voc=""]) { display: none !important; }

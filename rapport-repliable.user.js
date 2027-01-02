@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.35.1
+// @version      1.36.0
 // @description  Un coup de neuf pour Kraland : un rapport plus court, des groupes plus lisibles, et une carte de personnage, un matériel et des commerces redessinés.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -36,8 +36,41 @@
   const BUILDING_KEY = 'krr-batiment';
   const RANKS_KEY = 'krr-postes-2';
   const PRESENT_CLOSED_KEY = 'krr-presents-replies';
+
+  // Options de la roue dentée, sur la carte de personnage : [clé, nom, précision, option dont elle dépend].
+  // Tout est actif d'office ; seules les options coupées sont enregistrées, donc une nouvelle option est active pour tous.
+  const OPTIONS = {
+    'Ton personnage': [
+      ['carte', 'Carte redessinée', 'Bannière de l’empire, avatar en entier, actions alignées'],
+      ['jauges', 'Faim et charge', 'Deux barres de plus sur la carte redessinée', 'carte'],
+      ['stats', 'PV, PM et PP en trait fin', 'Avec leur maximum ; points du bâtiment compris'],
+      ['vocations', 'Icônes de vocation', 'À la place des images du site'],
+      ['boutons', 'Pages « Jouer » en boutons', 'Sous la carte, à la place du menu déroulant'],
+    ],
+    'Matériel et bâtiments': [
+      ['materiel', 'Matériel compact', 'Un objet par ligne, charge en barre'],
+      ['commerces', 'Commerces compacts', 'Un article par ligne, catégories repliables'],
+      ['installations', 'Installations en images', 'Le nom au survol'],
+    ],
+    Rapport: [
+      ['rapport', 'Rapport épuré', 'Textes repliés, lecture par jour, filtres et export'],
+      ['icones', 'Icône par type d’action', 'Entre l’heure et l’action', 'rapport'],
+    ],
+    'Groupes et personnages': [
+      ['presents', 'Joueurs présents', 'Cadre des avatars en haut du Plateau'],
+      ['avatars', 'Grands avatars', '50 × 50 pour les joueurs'],
+      ['drapeaux', 'Drapeau en fond de carte', 'Sur la carte des joueurs'],
+      ['postes', 'Icône du poste', 'Ministre, juge, chef de ville…'],
+      ['vie', 'Barre de vie en trait fin', 'Sous le drapeau'],
+      ['employes', 'Employés et PNJ en clair', 'Étiquette « Employé » et type des PNJ en entier'],
+      ['fiches', 'Fenêtre d’un personnage', 'En-tête redessiné, description repliée'],
+      ['dedicaces', 'Dédicaces Paninaar', 'Petite carte après le nom'],
+    ],
+  };
   // Clé du stockage de l'extension, commun à Kraland et à Paninaar
   const DEDICACES_KEY = 'paninaar-dedicaces';
+  // Même stockage : les options valent pour toutes les adresses du site (avec ou sans « www »)
+  const OPTIONS_OFF_KEY = 'krr-options-coupees';
 
   // Paninaar, le jeu de cartes des personnages de Kraland
   const PANINAAR_HOST = 'metord.tech';
@@ -203,6 +236,9 @@
   // Image d'une vocation -> { key, icon } : l'icône qui la remplace
   const vocationIcons = new WeakMap();
   let uid = 0;
+  // Options coupées dans la roue dentée, lues une fois : un changement recharge la page
+  const optionsOff = loadOptionsOff();
+  const optionParents = new Map(Object.values(OPTIONS).flat().map(([key, , , parent]) => [key, parent]));
 
   // ─── Démarrage et suivi ────────────────────────────────────────────────────────────────────────
 
@@ -216,6 +252,8 @@
     document.documentElement.dataset.krrActif = '1';
     // Hors rapport, et avant lui : une erreur dans le rapport ne doit pas bloquer l'étiquette « Employé »
     attempt(startBoard);
+    if (hasLightText()) document.documentElement.classList.add('krr-sombre');
+    if (!enabled('rapport')) return;
 
     tabList = findTabs();
     tabs = tabList && tabList.onReport ? tabList : null;
@@ -224,8 +262,7 @@
     onlyMe = !!tabs && loadFlag(ONLY_ME_KEY);
     hideMoves = !!tabs && loadFlag(MOVES_KEY);
 
-    addStyle(REPORT_CSS);
-    if (hasLightText()) document.documentElement.classList.add('krr-sombre');
+    addStyle(REPORT_CSS + (enabled('icones') ? '' : ICONS_OFF_CSS));
     if (!siteStylesButtons()) document.documentElement.classList.add('krr-sans-theme');
     attempt(addOnlyMeTab);
     attempt(scan);
@@ -1334,7 +1371,8 @@
 
   // Retouche les pages du jeu (cartes des groupes, carte de personnage, PV, PM et PP, matériel, commerce), y compris quand elles se rechargent
   function startBoard() {
-    addStyle(GROUP_CSS + STAT_CSS + CARD_CSS + PAGES_CSS + ITEMS_CSS + INSTALL_CSS + SHOP_CSS + SHEET_CSS + WINDOW_CSS);
+    addStyle((enabled('vie') ? LIFE_CSS : '') + GROUP_CSS + (enabled('postes') || enabled('vie') ? SIDE_CSS : '') + (enabled('avatars') ? AVATAR_CSS : '') + (enabled('drapeaux') ? FLAG_CSS : '')
+      + STAT_CSS + CARD_CSS + (enabled('stats') ? '' : STATS_OFF_CSS) + PAGES_CSS + ITEMS_CSS + INSTALL_CSS + SHOP_CSS + SHEET_CSS + WINDOW_CSS + OPTIONS_CSS);
     attempt(watchImages);
     attempt(() => scanCards(document));
     attempt(directPlay);
@@ -1394,10 +1432,18 @@
     root.querySelectorAll(STARS).forEach(replaceStar);
   }
 
+  // Option dont dépend une étoile : celle des employés, ou celle qui met en forme les objets à cet endroit
+  function starOption(img) {
+    if (!img.parentElement.matches('.mention')) return 'employes';
+    if (ITEMS_PAGE.test(location.pathname)) return 'materiel';
+    return img.closest(SHOPS) ? 'commerces' : 'installations';
+  }
+
   // L'étoile est masquée, pas supprimée ; l'étiquette prend sa place, à la taille du bouton PNJ.
   // On ne touche aux classes que si elles changent : même sans changement, classList.add
   // réécrit l'attribut, ce qui relancerait l'observateur sans fin.
   function replaceStar(img) {
+    if (!enabled(starOption(img))) return;
     const m = img.src.match(STAR_RE);
     let label = img.parentElement.querySelector(':scope > .krr-employe');
     if (!m) {
@@ -1422,6 +1468,7 @@
   // Icône de chaque vocation (carte de personnage, menus et titres des règles) à la place de son image,
   // qui est masquée et non supprimée. Une vocation inconnue garde la sienne.
   function scanVocations() {
+    if (!enabled('vocations')) return;
     for (const img of document.querySelectorAll(VOCATION_IMAGES)) {
       const m = VOCATION_RE.exec(img.src);
       const key = m && VOCATIONS[m[1]] ? m[1] : '';
@@ -1470,6 +1517,7 @@
   }
 
   function scanTypes(root) {
+    if (!enabled('employes')) return;
     root.querySelectorAll(NPC_TYPES).forEach(moveType);
   }
 
@@ -1529,6 +1577,7 @@
 
   // [nom, numéro, titre], ou rien si ce joueur n'a pas de poste
   async function findRank(name, empire) {
+    if (!enabled('postes')) return undefined;
     rankLists[empire] = rankLists[empire] || readRanks(empire);
     return (await rankLists[empire]).find((r) => r[0] === name);
   }
@@ -1693,6 +1742,7 @@
   }
 
   function scanDedicaces() {
+    if (!enabled('dedicaces')) return;
     document.querySelectorAll(CHARACTERS).forEach((card) => {
       const number = CHARACTER_RE.exec(card.className);
       const title = card.querySelector('h4');
@@ -1747,7 +1797,7 @@
   }
 
   function scanPresent() {
-    if (!BOARD_PAGE.test(location.pathname)) return;
+    if (!enabled('presents') || !BOARD_PAGE.test(location.pathname)) return;
     const players = presentPlayers();
     const group = players.length >= PRESENT_MIN ? groupOf(players[0].card) : null;
     if (!group) {
@@ -1821,7 +1871,13 @@
   // ─── Carte de personnage ───────────────────────────────────────────────────────────────────────
 
   function scanCards(root) {
-    root.querySelectorAll(CARD_AVATAR).forEach(drawCard);
+    root.querySelectorAll(CARD_AVATAR).forEach((avatar) => {
+      const card = avatar.closest('.list-group');
+      if (enabled('carte')) attempt(() => drawCard(avatar));
+      // Sans la carte redessinée, les boutons et la roue dentée vont sur celle du site
+      else attempt(() => addPageButtons(card));
+      attempt(() => addGear(card));
+    });
   }
 
   // Bannière au drapeau, avatar, nom, fonction, argent et classes en haut, puis une section par
@@ -1901,6 +1957,7 @@
   // Sous l'horloge, la faim ; sous les PV, PM et PP, la charge. Leur place est gardée dès le départ,
   // pour que les boutons du dessous ne bougent pas quand les réponses du site arrivent.
   async function addGauges(card) {
+    if (!enabled('jauges')) return;
     const state = card.querySelector('.krr-carte-etat');
     const [food, load] = [el('div', 'krr-jauge krr-faim'), el('div', 'krr-jauge krr-poids')];
     state.append(food, load);
@@ -2008,6 +2065,7 @@
   // Menu « Jouer » : ses pages, sauf celle où l'on est, passent en boutons sous la carte, dans l'ordre du menu
   // (Plateau d'abord).
   function addPageButtons(card) {
+    if (!enabled('boutons')) return;
     const column = card.parentElement;
     const board = document.querySelector(PLAY_MENU);
     if (!board || column.querySelector(':scope > .krr-pages')) return;
@@ -2016,7 +2074,8 @@
     const nav = el('div', 'krr-pages');
     nav.setAttribute('role', 'navigation');
     nav.setAttribute('aria-label', 'Pages « Jouer »');
-    nav.style.setProperty('--krr-pages-fond', card.style.getPropertyValue('--krr-carte-fond'));
+    const background = cardBackground(card);
+    nav.style.setProperty('--krr-pages-fond', background);
     // /jouer tout court affiche le Plateau. Une page peut aussi avoir une suite : /jouer/plateau/200002-8647-…
     const here = (/^\/jouer\/?$/.test(location.pathname) ? board.pathname : location.pathname) + '/';
     menu.querySelectorAll('a[href]').forEach((link) => {
@@ -2034,13 +2093,14 @@
     if (!reopen) return;
     reopen.classList.add('krr-page');
     reopen.setAttribute('role', 'button');
-    reopen.style.setProperty('--krr-pages-fond', card.style.getPropertyValue('--krr-carte-fond'));
+    reopen.style.setProperty('--krr-pages-fond', background);
     reopen.style.setProperty('--krr-page-couleur', '#4fc3b0');
     reopen.append(el('i', 'fa fa-id-card'), 'Fiche');
   }
 
   // « Jouer » mène droit au Plateau, sans menu déroulant, sur tout le site (forum, règles… compris)
   function directPlay() {
+    if (!enabled('boutons')) return;
     const board = document.querySelector(PLAY_MENU);
     if (!board) return;
     const play = board.closest('.dropdown-menu').parentElement.querySelector(':scope > a');
@@ -2050,11 +2110,158 @@
     play.parentElement.classList.add('krr-jouer');
   }
 
+  // Couleur des panneaux du site, donc du thème. Une fois la carte redessinée, son panneau est transparent : elle l'a gardée.
+  function cardBackground(card) {
+    const panel = card.querySelector(':scope > .panel-body');
+    return card.style.getPropertyValue('--krr-carte-fond') || (panel ? getComputedStyle(panel).backgroundColor : '');
+  }
+
   // « Ministre Informat... » -> le nom entier, que le site donne dans l'infobulle
   function completeJob(job) {
     const full = job.dataset.originalTitle || job.title;
     const node = [...job.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim().endsWith('...'));
     if (full && node) node.textContent = ' ' + full;
+  }
+
+  // ─── Options ───────────────────────────────────────────────────────────────────────────────────
+
+  // Une option est active si ni elle ni celle dont elle dépend n'est coupée
+  function enabled(key) {
+    const parent = optionParents.get(key);
+    return !optionsOff.has(key) && (!parent || enabled(parent));
+  }
+
+  function loadOptionsOff() {
+    try {
+      const saved = JSON.parse((typeof GM_getValue === 'function' ? GM_getValue(OPTIONS_OFF_KEY, '') : localStorage.getItem(OPTIONS_OFF_KEY)) || '[]');
+      return new Set(Array.isArray(saved) ? saved : []);
+    } catch (_) {
+      return new Set(); // stockage bloqué ou abîmé : tout est actif
+    }
+  }
+
+  function saveOptionsOff(off) {
+    const value = JSON.stringify([...off]);
+    if (typeof GM_setValue === 'function') GM_setValue(OPTIONS_OFF_KEY, value);
+    else localStorage.setItem(OPTIONS_OFF_KEY, value);
+  }
+
+  // Roue dentée en haut de la carte de personnage, à côté de la croix qui la ferme
+  function addGear(card) {
+    const header = card.querySelector(':scope > .list-group-item.active');
+    if (!header || header.querySelector(':scope > .krr-roue')) return;
+    const gear = el('button', 'krr-roue');
+    gear.type = 'button';
+    gear.title = 'Options de Kralifting';
+    gear.setAttribute('aria-label', gear.title);
+    gear.append(faIcon('cog'));
+    gear.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openOptions(cardBackground(card));
+    });
+    const close = header.querySelector(':scope > #slide-submenu');
+    if (close) close.after(gear);
+    else header.append(gear);
+  }
+
+  // Rien n'est enregistré avant « Appliquer ». <dialog> gère la touche Échap et le clavier.
+  function openOptions(background) {
+    const dialog = el('dialog', 'krr-options');
+    dialog.setAttribute('aria-label', 'Options de Kralifting');
+    dialog.style.setProperty('--krr-options-fond', background);
+    const title = el('h3', '');
+    title.append(faIcon('cog'), ' Options de Kralifting');
+    const close = el('button', 'krr-options-fermer');
+    close.type = 'button';
+    close.title = 'Fermer';
+    close.setAttribute('aria-label', close.title);
+    close.append(faIcon('times'));
+    const head = el('div', 'krr-options-titre');
+    head.append(title, close);
+
+    const off = loadOptionsOff(); // relu : un autre onglet a pu le changer
+    const boxes = new Map();
+    const list = el('div', 'krr-options-liste');
+    for (const [group, options] of Object.entries(OPTIONS)) {
+      const section = el('fieldset', '');
+      const legend = el('legend', '');
+      legend.textContent = group;
+      section.append(legend);
+      for (const [key, name, note, parent] of options) {
+        const line = el('label', 'krr-option' + (parent ? ' krr-option-liee' : ''));
+        const box = el('input', '');
+        box.type = 'checkbox';
+        box.setAttribute('role', 'switch');
+        box.name = key;
+        box.checked = !off.has(key);
+        const text = el('span', '');
+        const label = el('b', '');
+        label.textContent = name;
+        const small = el('small', '');
+        small.textContent = note;
+        text.append(label, small);
+        line.append(text, box);
+        section.append(line);
+        boxes.set(key, box);
+      }
+      list.append(section);
+    }
+
+    const all = button('krr-options-tout', 'btn-sm');
+    all.textContent = 'Tout activer';
+    const apply = button('krr-options-appliquer', 'btn-sm');
+    apply.classList.replace('btn-default', 'btn-primary');
+    apply.textContent = 'Appliquer';
+    const foot = el('div', 'krr-options-bas');
+    foot.append(all, apply);
+
+    const update = () => {
+      for (const [key, box] of boxes) {
+        const parent = boxes.get(optionParents.get(key));
+        box.disabled = !!parent && !parent.checked;
+      }
+      all.disabled = [...boxes.values()].every((box) => box.checked);
+      // Rien à faire si ces choix sont déjà enregistrés, et déjà ceux de la page
+      apply.disabled = [off, optionsOff].every((set) => [...boxes].every(([key, box]) => box.checked === !set.has(key)));
+    };
+    list.addEventListener('change', update);
+    all.addEventListener('click', () => {
+      boxes.forEach((box) => { box.checked = true; });
+      update();
+    });
+    apply.addEventListener('click', () => {
+      // Relu : un autre onglet a pu enregistrer entre-temps. On n'y change que ce qui a bougé dans cette fenêtre.
+      const latest = loadOptionsOff();
+      for (const [key, box] of boxes) {
+        if (box.checked === !off.has(key)) continue;
+        if (box.checked) latest.delete(key);
+        else latest.add(key);
+      }
+      try {
+        saveOptionsOff(latest);
+      } catch (_) {
+        apply.textContent = 'Enregistrement bloqué par le navigateur';
+        return;
+      }
+      location.assign(optionsPage());
+    });
+    close.addEventListener('click', () => dialog.close());
+    // Clic à côté de la fenêtre : la cible est alors le dialogue lui-même
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+    dialog.addEventListener('close', () => dialog.remove());
+
+    dialog.append(head, list, foot);
+    document.body.append(dialog);
+    update();
+    dialog.showModal();
+  }
+
+  // Page à ouvrir pour appliquer. Jamais location.reload(), qui pourrait renvoyer un formulaire, ni l'adresse complète,
+  // dont la suite (/jouer/plateau/200002-…) pourrait refaire une action : seulement /jouer/<page>.
+  function optionsPage() {
+    const m = /^\/jouer(\/[a-z]+)?(?=\/|$)/.exec(location.pathname);
+    return m ? m[0] : '/jouer/plateau';
   }
 
   // ─── Images mortes ─────────────────────────────────────────────────────────────────────────────
@@ -2103,6 +2310,7 @@
   // Page Matériel : chaque colonne devient une seule carte, avec un objet par ligne. Tout est fait en CSS
   // sur les éléments du site ; ici, on pose seulement les classes et on retouche les espaces des noms.
   function scanItems() {
+    if (!enabled('materiel')) return;
     if (!ITEMS_PAGE.test(location.pathname)) return;
     document.querySelectorAll(LOAD).forEach(showLoad);
     document.querySelectorAll(ITEMS).forEach((item) => {
@@ -2170,6 +2378,7 @@
   // et leur infobulle (le nom). Seuls les tableaux et les sculptures gardent leur ligne, sans la charge.
   // Tout est recalculé à chaque passage : si le site change le contenu du cadre, rien de périmé ne reste.
   function scanInstalls() {
+    if (!enabled('installations')) return;
     document.querySelectorAll(INSTALLS).forEach((body) => {
       let found = false;
       body.querySelectorAll(':scope > a.ds_game').forEach((item) => {
@@ -2195,6 +2404,7 @@
   // Un article par ligne, sous des catégories repliables. Les lignes restent celles du site,
   // avec leur clic et leur infobulle.
   function scanShops() {
+    if (!enabled('commerces')) return;
     document.querySelectorAll(SHOPS).forEach((shop) => {
       const rows = shop.querySelectorAll(SHOP_ROWS);
       if (!rows.length) return;
@@ -2308,6 +2518,7 @@
   const sheets = new WeakMap();
 
   function scanSheets() {
+    if (!enabled('fiches')) return;
     // Fenêtre fermée : le site la retire de la page. À la prochaine, la description repart fermée.
     if (!document.getElementById('ajax-order')) openSheet = null;
     document.querySelectorAll(SHEETS).forEach(drawSheet);
@@ -2473,6 +2684,7 @@
   // en place, avec son clic et son infobulle ; son texte et l'ancienne barre sont seulement masqués.
   // Pour les points de bâtiment, le maximum est déjà dans le texte : « PdB 250/250 ».
   function showStat(btn) {
+    if (!enabled('stats')) return;
     if (btn.querySelector('.krr-stat-trait')) return;
     const column = btn.closest('[class*="col-"]');
     const barColumn = column && column.nextElementSibling;
@@ -3265,7 +3477,7 @@
   // Un niveau inconnu garde l'image du site
   const LIFE = [1, 2, 3, 4, 5].map((n) => `img[src*="/2/pdv${n}."][height="8"]`).join(', ');
 
-  const GROUP_CSS = `
+  const LIFE_CSS = `
     /* Barre de vie sous le drapeau : un trait fin et arrondi, comme les PV. L'image du site (20 × 8, pixelisée, à tour
        blanc) est poussée hors de son cadre, et la barre est peinte en fond. Son numéro donne le niveau, de 1 (plein) à 5 (vide). */
     ${LIFE} {
@@ -3277,15 +3489,17 @@
     img[src*="/2/pdv2."] { --krr-vie: #f2c94c; --krr-niveau: 75%; }
     img[src*="/2/pdv3."] { --krr-vie: #f89406; --krr-niveau: 50%; }
     img[src*="/2/pdv4."] { --krr-vie: #e5534b; --krr-niveau: 25%; }
-    /* Avatars centrés entre le bord de la carte et le nom, qui ne bouge pas : le site laisse 16 px à gauche
-       et 3 à droite (posés dans la balise, d'où !important) */
-    td > a.ds_game > img.pull-left[width="32"]:not([src*="/2/mat/"], [src*="/2/map/"]) {
-      margin-left: -6px; margin-right: 9px !important;
-    }
+    ${PLAYER_SIDE} :is(${LIFE}) { width: 52px; height: 5px; max-width: none; clip-path: inset(0 round 3px); }
+  `;
+
+  const AVATAR_CSS = `
     /* Avatar des joueurs en 50 × 50 au lieu de 32 × 32. La marge le centre dans la carte, haute de 60. */
     ${PLAYER_CARD} > img.pull-left[width="32"] {
       width: 50px; height: 50px; margin-top: -6px; margin-bottom: -6px; object-fit: cover;
     }
+  `;
+
+  const FLAG_CSS = `
     /* Drapeau du joueur en fond, estompé : par-dessus la couleur de la carte (survol compris), sous son contenu.
        Un peu plus large que la carte, pour cacher le bord sombre de l'image.
        À 15 %, le statut sous le nom garde un contraste d'au moins 4,5 sur les neuf drapeaux. */
@@ -3294,6 +3508,10 @@
       content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
       background: center / 106% auto no-repeat; opacity: .15;
     }${flagCss(PLAYER_CARD, 'background-image')}
+  `;
+
+  // À droite de la carte d'un joueur : sert à l'icône du poste et à la barre de vie
+  const SIDE_CSS = `
     /* Icône du poste et drapeau en deux carrés égaux, et la barre de vie dessous, sur la largeur des deux (même sans poste,
        pour que les barres se comparent). Le petit drapeau (20 × 13) est flou à cette taille : le grand le recouvre, symbole au centre.
        S'il ne se charge pas, le petit reste visible. */
@@ -3302,11 +3520,18 @@
     ${PLAYER_SIDE} br { display: none; }
     ${PLAYER_SIDE} :is(.krr-poste, img[src*="/2/world/f"]) { grid-area: 1 / 1; width: 24px; height: 24px; border-radius: 3px; }
     ${PLAYER_SIDE} img[src*="/2/world/f"] { grid-column: 2; object-fit: cover; object-position: center; }
-    ${PLAYER_SIDE} img[src*="/2/pdv"] { grid-area: 2 / 1 / auto / span 2; }
-    ${PLAYER_SIDE} :is(${LIFE}) { width: 52px; height: 5px; max-width: none; clip-path: inset(0 round 3px); }
+    ${PLAYER_SIDE} img[src*="/2/pdv"] { grid-area: 2 / 1 / auto / span 2; justify-self: end; }
     ${PLAYER_SIDE}::after {
       content: ""; grid-area: 1 / 2; width: 24px; height: 24px; border-radius: 3px; background: center / cover no-repeat;
     }${flagCss(PLAYER_SIDE, 'background-image', '::after')}
+  `;
+
+  const GROUP_CSS = `
+    /* Avatars centrés entre le bord de la carte et le nom, qui ne bouge pas : le site laisse 16 px à gauche
+       et 3 à droite (posés dans la balise, d'où !important) */
+    td > a.ds_game > img.pull-left[width="32"]:not([src*="/2/mat/"], [src*="/2/map/"]) {
+      margin-left: -6px; margin-right: 9px !important;
+    }
     /* Joueurs présents, en haut du Plateau */
     .krr-presents-plier { cursor: pointer; }
     .krr-presents > .panel-body:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 6px; }
@@ -3474,6 +3699,57 @@
     .krr-carte-actions > :not(.btn) { grid-column: 1 / -1; }
     .krr-carte-actions > .btn { padding: 6px 1px 5px; font-size: 11px; line-height: 1.3; white-space: normal; }
     .krr-carte-actions > .btn > i { display: block; margin-bottom: 3px; font-size: 16px; }
+  `;
+
+  // PV, PM et PP du site dans la carte redessinée, plus étroite : le bouton et sa barre côte à côte
+  const STATS_OFF_CSS = `
+    .krr-carte-etat .row { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 4px 6px; align-items: center; margin-bottom: 4px; }
+    .krr-carte-etat .row::before, .krr-carte-etat .row::after { display: none; }
+    .krr-carte-etat .row > * { float: none; width: auto; padding: 0; }
+    .krr-carte-etat .row .btn { padding: 1px 4px; font-size: 11px; line-height: 1.5; }
+    .krr-carte-etat .row .progress { margin: 0; }
+  `;
+
+  // Roue dentée et sa fenêtre
+  const OPTIONS_CSS = `
+    .krr-roue { float: right; margin: 0 10px 0 0; padding: 0; border: 0; background: none; color: inherit; line-height: inherit; cursor: pointer; }
+    .krr-carte-entete > .krr-roue {
+      position: absolute; top: 8px; right: 38px; width: 24px; height: 24px; margin: 0; border-radius: 4px;
+      background: rgba(0, 0, 0, .55); color: #fff; font-size: 13px; line-height: 24px; text-shadow: none;
+    }
+    .krr-roue:hover > .fa { transform: rotate(45deg); }
+    .krr-roue > .fa { transition: transform .2s; }
+    .krr-options {
+      box-sizing: border-box; width: 680px; max-width: calc(100vw - 20px); max-height: calc(100vh - 40px); margin: auto; padding: 0; overflow: hidden;
+      border: 1px solid rgba(0, 0, 0, .5); border-radius: 8px; background: var(--krr-options-fond, #fff); color: inherit; box-shadow: 0 10px 40px rgba(0, 0, 0, .5);
+    }
+    .krr-options[open] { display: flex; flex-direction: column; }
+    .krr-options::backdrop { background: rgba(0, 0, 0, .55); }
+    .krr-options-titre, .krr-options-bas { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; background: rgba(127, 127, 127, .15); }
+    .krr-options-titre > h3 { margin: 0; font-size: 17px; line-height: 1.3; }
+    .krr-options-fermer { padding: 2px 6px; border: 0; background: none; color: inherit; font-size: 15px; opacity: .75; }
+    .krr-options-fermer:hover { opacity: 1; }
+    .krr-options-liste { flex: 1; min-height: 0; overflow: auto; padding: 4px 16px 14px; columns: 2; column-gap: 28px; }
+    .krr-options fieldset { min-width: 0; margin: 0; padding: 12px 0 0; border: 0; break-inside: avoid; }
+    .krr-options legend { float: left; width: 100%; margin: 0 0 4px; padding: 0; border: 0; color: inherit; font-size: 12px; line-height: 16px; opacity: .75; }
+    .krr-option { clear: both; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 5px 0; font-weight: normal; cursor: pointer; }
+    .krr-option-liee { padding-left: 14px; }
+    .krr-option:has(:disabled) { opacity: .45; cursor: default; }
+    .krr-option b { display: block; font-size: 13.5px; line-height: 1.3; }
+    .krr-option small { display: block; font-size: 11.5px; line-height: 1.3; opacity: .75; }
+    .krr-option > input {
+      appearance: none; flex: none; position: relative; width: 34px; height: 18px; margin: 0; border-radius: 9px;
+      background: rgba(127, 127, 127, .6); cursor: inherit; transition: background .15s;
+    }
+    .krr-option > input::before {
+      content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left .15s;
+    }
+    .krr-option > input:checked { background: #3d9a50; }
+    .krr-option > input:checked::before { left: 18px; }
+    .krr-option > input:focus { outline: none; }
+    .krr-option > input:focus-visible { outline: 2px solid #5bc0de; outline-offset: 2px; }
+    @media (max-width: 600px) { .krr-options-liste { columns: 1; } }
+    @media (prefers-reduced-motion: reduce) { .krr-roue > .fa, .krr-option > input, .krr-option > input::before { transition: none; } }
   `;
 
   // Boutons des pages « Jouer », sous la carte
@@ -3841,6 +4117,10 @@
 
   // Les boutons reprennent les classes Bootstrap du site, donc son thème.
   // Si le site ne stylise pas .btn, on leur donne un style neutre.
+  const ICONS_OFF_CSS = `
+    table tr > .krr-icone { display: none; }
+  `;
+
   const REPORT_CSS = `
     /* Lignes colorées par le site : ses teintes foncées, faites pour un fond clair, sont illisibles en thème sombre */
     .krr-sombre .table-condensed tr.green { color: #6fcf6f; }

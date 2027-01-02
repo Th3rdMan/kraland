@@ -1549,6 +1549,148 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     await context.close();
   });
 
+  // Page avec tout ce que les options touchent ; les lectures du site restent sans réponse
+  const optionPage = async (off, address = '/jouer/plateau') => {
+    const context = await browser.newContext();
+    const p2 = await context.newPage();
+    p2.on('pageerror', (e) => errors.push(e));
+    const player = (n) => `<tr><td><a class="list-group-item ds_game alert31${n}" href="#"><img src="/avatars/${n}.gif" width="32" height="32" class="pull-left" alt=""><h4 class="list-group-item-heading">Joueur ${n}</h4>`
+      + '<p class="list-group-item-text">[Libraire]</p><div class="mention"><div><img src="/2/world/f3.png" width="20" height="13"><br><img src="/2/pdv2.png" width="20" height="8"></div></div></a></td></tr>';
+    const body = CARD + '<div id="stats">' + STATS.map(statRow).join('') + '</div><div class="panel"><div class="panel-heading">Groupe</div><table>' + [1, 2, 3, 4, 5].map(player).join('') + '</table></div>'
+      + siteCard('employe', 'Fiacre', '', 'btn-warning', 1) + '<table>' + TYPES.slice(0, 1).map(typeRow).join('') + '</table>'
+      + '<div id="col-right">' + shopPanel('hand-holding-usd', SHOP_BODY) + '<div class="dashboard">' + shopPanel('charging-station', INSTALLED.join('')) + '</div></div>'
+      + '<div id="ajax-order"><form><select name="top"><option value="1">A</option></select><h3><div class="pull-right"><img src="/2/npc/1.jpg" width="80" height="80"></div><a class="btn"><i class="fa fa-user-friends"></i></a> Zoé</h3><p></p><div>Texte</div></form></div>'
+      + '<table class="table table-condensed"><tr><td>10/12 (18:27)</td><td>Gaspard a dit : « Bonjour à tous »</td></tr></table>';
+    await p2.route('**/jouer/**', (route) => (route.request().isNavigationRequest()
+      ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: new URL(route.request().url()).pathname === '/jouer/materiel' ? ITEMS_PAGE : menuPage(body) })
+      : route.fulfill({ status: 404, body: '' })));
+    await p2.route('**/monde/citoyens/*', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<table><tr><td>Joueur 1</td><td></td><td><span class="invisible">1008</span>Ministre</td></tr></table>' }));
+    await p2.route('**/2/rank/*', (route) => route.fulfill({ contentType: 'image/gif', body: GIF }));
+    await p2.addInitScript((keys) => {
+      // Stockage de l'extension, gardé d'une page à l'autre : les options, et une dédicace à demander à Joueur 1
+      if (keys && !localStorage.getItem('gm krr-options-coupees')) localStorage.setItem('gm krr-options-coupees', JSON.stringify(keys));
+      localStorage.setItem('gm paninaar-dedicaces', '{"Joueur 1":{"etat":"due"}}');
+      window.GM_getValue = (key, other) => localStorage.getItem('gm ' + key) ?? other;
+      window.GM_setValue = (key, value) => localStorage.setItem('gm ' + key, value);
+      window.demandes = [];
+      const real = window.fetch;
+      window.fetch = (u, o) => { window.demandes.push(new URL(u).pathname); return real(u, o); };
+    }, off);
+    await p2.goto(url.replace('/groupes', address));
+    await p2.addScriptTag({ path: SCRIPT });
+    await p2.waitForTimeout(150);
+    return { p2, context };
+  };
+  // Ce que chaque option laisse dans la page
+  const traces = (p2) => p2.evaluate(() => {
+    const has = (selector) => !!document.querySelector(selector);
+    const avatar = document.querySelector('a.alert311 > img');
+    return {
+      carte: has('.krr-carte'), jauges: window.demandes.includes('/jouer/materiel'), stats: has('.krr-stat'), vocations: has('svg.krr-voc'),
+      boutons: has('.krr-pages') && has('.krr-jouer'), presents: has('.krr-presents'), avatars: avatar.offsetWidth === 50,
+      drapeaux: getComputedStyle(avatar.parentElement, '::before').backgroundImage.includes('flag3'), postes: has('a.alert311 .krr-poste'),
+      vie: getComputedStyle(document.querySelector('a.alert311 img[src*="pdv"]')).height === '5px', employes: has('#employe .krr-employe') && has('.krr-type'),
+      dedicaces: has('.krr-dedicace') || has('.krr-present-dedicace'), fiches: has('.krr-fiche'), commerces: has('.krr-commerce'), installations: has('.krr-installation'), rapport: has('.krr-btn'),
+      icones: has('.krr-icone') && getComputedStyle(document.querySelector('.krr-icone')).display !== 'none',
+    };
+  });
+
+  await test('options : chacune ne coupe que ce qu’elle annonce, et toutes sont actives d’office', async () => {
+    const run = async (off) => {
+      const { p2, context } = await optionPage(off);
+      const result = await traces(p2);
+      const gears = await p2.$$eval('.krr-roue', (g) => g.length);
+      await context.close();
+      assert.equal(gears, 1, 'roue dentée avec ' + off);
+      return result;
+    };
+    const all = await run(null);
+    // Les icônes du rapport n'existent que sur sa page : vérifiées dans rapport.test.cjs
+    const keys = Object.keys(all).filter((key) => key !== 'icones');
+    assert.deepEqual(keys.filter((key) => !all[key]), []);
+    await Promise.all(keys.map(async (key) => {
+      const cut = await run([key]);
+      const expected = key === 'carte' ? ['carte', 'jauges'] : [key]; // la faim et la charge sont sur la carte redessinée
+      assert.deepEqual(keys.filter((k) => !cut[k]), expected);
+    }));
+    const none = await run([...keys, 'materiel', 'icones']);
+    assert.deepEqual(keys.filter((key) => none[key]), []);
+  });
+
+  await test('options : réglage abîmé, tout reste actif ; matériel coupé, lignes du site', async () => {
+    const { p2, context } = await optionPage('abîmé');
+    assert.equal((await traces(p2)).carte, true);
+    await context.close();
+    // [option coupée, lignes redessinées, étoiles redessinées] : les étoiles du matériel ne dépendent pas des employés
+    for (const [off, lines, stars] of [[null, 4, 2], [['employes'], 4, 2], [['materiel'], 0, 0]]) {
+      const items = await optionPage(off, '/jouer/materiel');
+      assert.deepEqual(await items.p2.evaluate(() => [
+        document.querySelectorAll('.krr-ligne').length, document.querySelectorAll('.krr-objet').length,
+        [...document.querySelectorAll('.dashboard a.ds_game')].filter((a) => a.offsetHeight > 0 && a.querySelector('h4').offsetHeight > 0).length,
+      ]), [lines, stars, 4], String(off));
+      await items.context.close();
+    }
+  });
+
+  await test('options : deux onglets ouverts, les choix de l’un n’effacent pas ceux de l’autre', async () => {
+    const { p2, context } = await optionPage(null);
+    const store = (keys) => p2.evaluate((k) => localStorage.setItem('gm krr-options-coupees', JSON.stringify(k)), keys);
+    const disabled = () => p2.isDisabled('.krr-options-appliquer');
+    // Coupée par l'autre onglet avant l'ouverture : la fenêtre la montre, et on peut la réactiver
+    await store(['avatars']);
+    await p2.click('.krr-roue');
+    await p2.click('.krr-options input[name="avatars"]');
+    assert.equal(await disabled(), false);
+    await p2.click('.krr-options input[name="vie"]');
+    // Et une autre pendant qu'elle est ouverte : gardée
+    await store(['avatars', 'postes']);
+    await Promise.all([p2.waitForEvent('load'), p2.click('.krr-options-appliquer')]);
+    assert.deepEqual(await p2.evaluate(() => JSON.parse(localStorage.getItem('gm krr-options-coupees'))), ['postes', 'vie']);
+    await context.close();
+  });
+
+  await test('options : poste et barre de vie coupés, le côté de la carte garde la place du site', async () => {
+    const sides = [];
+    for (const off of [null, ['vie'], ['vie', 'postes']]) {
+      const { p2, context } = await optionPage(off);
+      sides.push(await p2.$eval('a.alert311 > .mention', (m) => getComputedStyle(m).display));
+      await context.close();
+    }
+    assert.deepEqual(sides, ['grid', 'grid', 'block']);
+  });
+
+  await test('roue dentée : rien d’enregistré avant « Appliquer », puis page rechargée sans la suite de l’adresse', async () => {
+    const { p2, context } = await optionPage(null, '/jouer/plateau/200002-8647-1');
+    const saved = () => p2.evaluate(() => localStorage.getItem('gm krr-options-coupees'));
+    const box = (name) => p2.locator('.krr-options input[name="' + name + '"]');
+    await p2.click('.krr-roue');
+    assert.deepEqual(await p2.$$eval('.krr-options input', (l) => [l.length, l.every((i) => i.checked)]), [18, true]);
+    assert.equal(await p2.isDisabled('.krr-options-appliquer'), true);
+    // Une option qui dépend d'une autre est grisée avec elle
+    await box('carte').click();
+    assert.equal(await box('jauges').isDisabled(), true);
+    assert.equal(await p2.isDisabled('.krr-options-appliquer'), false);
+    await p2.click('.krr-options-tout');
+    assert.equal(await p2.isDisabled('.krr-options-appliquer'), true);
+    await box('presents').click();
+    await p2.keyboard.press('Escape');
+    await p2.waitForSelector('.krr-options', { state: 'detached' });
+    assert.equal(await saved(), null);
+    // Au clavier aussi
+    await p2.focus('.krr-roue');
+    await p2.keyboard.press('Enter');
+    await box('presents').focus();
+    await p2.keyboard.press('Space');
+    await p2.evaluate(() => { window.anciennePage = true; });
+    await Promise.all([p2.waitForURL('**/jouer/plateau'), p2.click('.krr-options-appliquer')]);
+    assert.equal(await p2.evaluate(() => window.anciennePage), undefined); // vraie navigation, pas seulement l'adresse
+    assert.equal(await saved(), '["presents"]');
+    await p2.addScriptTag({ path: SCRIPT });
+    await p2.click('.krr-roue');
+    assert.equal(await box('presents').isChecked(), false);
+    await context.close();
+  });
+
   await test('aucune erreur JavaScript', async () => {
     assert.deepEqual(errors.map(String), []);
   });

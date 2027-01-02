@@ -36,7 +36,6 @@
   const BUILDING_KEY = 'krr-batiment';
   const RANKS_KEY = 'krr-postes-2';
   const PRESENT_CLOSED_KEY = 'krr-presents-replies';
-  const OPTIONS_OFF_KEY = 'krr-options-coupees';
 
   // Options de la roue dentée, sur la carte de personnage : [clé, nom, précision, option dont elle dépend].
   // Tout est actif d'office ; seules les options coupées sont enregistrées, donc une nouvelle option est active pour tous.
@@ -70,6 +69,8 @@
   };
   // Clé du stockage de l'extension, commun à Kraland et à Paninaar
   const DEDICACES_KEY = 'paninaar-dedicaces';
+  // Même stockage : les options valent pour toutes les adresses du site (avec ou sans « www »)
+  const OPTIONS_OFF_KEY = 'krr-options-coupees';
 
   // Paninaar, le jeu de cartes des personnages de Kraland
   const PANINAAR_HOST = 'metord.tech';
@@ -1370,7 +1371,7 @@
 
   // Retouche les pages du jeu (cartes des groupes, carte de personnage, PV, PM et PP, matériel, commerce), y compris quand elles se rechargent
   function startBoard() {
-    addStyle((enabled('vie') ? LIFE_CSS : '') + GROUP_CSS + (enabled('avatars') ? AVATAR_CSS : '') + (enabled('drapeaux') ? FLAG_CSS : '')
+    addStyle((enabled('vie') ? LIFE_CSS : '') + GROUP_CSS + (enabled('postes') || enabled('vie') ? SIDE_CSS : '') + (enabled('avatars') ? AVATAR_CSS : '') + (enabled('drapeaux') ? FLAG_CSS : '')
       + STAT_CSS + CARD_CSS + (enabled('stats') ? '' : STATS_OFF_CSS) + PAGES_CSS + ITEMS_CSS + INSTALL_CSS + SHOP_CSS + SHEET_CSS + WINDOW_CSS + OPTIONS_CSS);
     attempt(watchImages);
     attempt(() => scanCards(document));
@@ -1427,15 +1428,22 @@
   }
 
   function scanStars(root) {
-    if (!enabled('employes')) return;
     if (root.matches && root.matches(STARS)) replaceStar(root);
     root.querySelectorAll(STARS).forEach(replaceStar);
+  }
+
+  // Option dont dépend une étoile : celle des employés, ou celle qui met en forme les objets à cet endroit
+  function starOption(img) {
+    if (!img.parentElement.matches('.mention')) return 'employes';
+    if (ITEMS_PAGE.test(location.pathname)) return 'materiel';
+    return img.closest(SHOPS) ? 'commerces' : 'installations';
   }
 
   // L'étoile est masquée, pas supprimée ; l'étiquette prend sa place, à la taille du bouton PNJ.
   // On ne touche aux classes que si elles changent : même sans changement, classList.add
   // réécrit l'attribut, ce qui relancerait l'observateur sans fin.
   function replaceStar(img) {
+    if (!enabled(starOption(img))) return;
     const m = img.src.match(STAR_RE);
     let label = img.parentElement.querySelector(':scope > .krr-employe');
     if (!m) {
@@ -2125,11 +2133,17 @@
 
   function loadOptionsOff() {
     try {
-      const saved = JSON.parse(localStorage.getItem(OPTIONS_OFF_KEY) || '[]');
+      const saved = JSON.parse((typeof GM_getValue === 'function' ? GM_getValue(OPTIONS_OFF_KEY, '') : localStorage.getItem(OPTIONS_OFF_KEY)) || '[]');
       return new Set(Array.isArray(saved) ? saved : []);
     } catch (_) {
       return new Set(); // stockage bloqué ou abîmé : tout est actif
     }
+  }
+
+  function saveOptionsOff(off) {
+    const value = JSON.stringify([...off]);
+    if (typeof GM_setValue === 'function') GM_setValue(OPTIONS_OFF_KEY, value);
+    else localStorage.setItem(OPTIONS_OFF_KEY, value);
   }
 
   // Roue dentée en haut de la carte de personnage, à côté de la croix qui la ferme
@@ -2208,8 +2222,8 @@
         box.disabled = !!parent && !parent.checked;
       }
       all.disabled = [...boxes.values()].every((box) => box.checked);
-      // Comparé à ce que la page affiche
-      apply.disabled = [...boxes].every(([key, box]) => box.checked === !optionsOff.has(key));
+      // Rien à faire si ces choix sont déjà enregistrés, et déjà ceux de la page
+      apply.disabled = [off, optionsOff].every((set) => [...boxes].every(([key, box]) => box.checked === !set.has(key)));
     };
     list.addEventListener('change', update);
     all.addEventListener('click', () => {
@@ -2217,9 +2231,15 @@
       update();
     });
     apply.addEventListener('click', () => {
-      const closed = [...boxes].filter(([, box]) => !box.checked).map(([key]) => key);
+      // Relu : un autre onglet a pu enregistrer entre-temps. On n'y change que ce qui a bougé dans cette fenêtre.
+      const latest = loadOptionsOff();
+      for (const [key, box] of boxes) {
+        if (box.checked === !off.has(key)) continue;
+        if (box.checked) latest.delete(key);
+        else latest.add(key);
+      }
       try {
-        localStorage.setItem(OPTIONS_OFF_KEY, JSON.stringify(closed));
+        saveOptionsOff(latest);
       } catch (_) {
         apply.textContent = 'Enregistrement bloqué par le navigateur';
         return;
@@ -3490,12 +3510,8 @@
     }${flagCss(PLAYER_CARD, 'background-image')}
   `;
 
-  const GROUP_CSS = `
-    /* Avatars centrés entre le bord de la carte et le nom, qui ne bouge pas : le site laisse 16 px à gauche
-       et 3 à droite (posés dans la balise, d'où !important) */
-    td > a.ds_game > img.pull-left[width="32"]:not([src*="/2/mat/"], [src*="/2/map/"]) {
-      margin-left: -6px; margin-right: 9px !important;
-    }
+  // À droite de la carte d'un joueur : sert à l'icône du poste et à la barre de vie
+  const SIDE_CSS = `
     /* Icône du poste et drapeau en deux carrés égaux, et la barre de vie dessous, sur la largeur des deux (même sans poste,
        pour que les barres se comparent). Le petit drapeau (20 × 13) est flou à cette taille : le grand le recouvre, symbole au centre.
        S'il ne se charge pas, le petit reste visible. */
@@ -3508,6 +3524,14 @@
     ${PLAYER_SIDE}::after {
       content: ""; grid-area: 1 / 2; width: 24px; height: 24px; border-radius: 3px; background: center / cover no-repeat;
     }${flagCss(PLAYER_SIDE, 'background-image', '::after')}
+  `;
+
+  const GROUP_CSS = `
+    /* Avatars centrés entre le bord de la carte et le nom, qui ne bouge pas : le site laisse 16 px à gauche
+       et 3 à droite (posés dans la balise, d'où !important) */
+    td > a.ds_game > img.pull-left[width="32"]:not([src*="/2/mat/"], [src*="/2/map/"]) {
+      margin-left: -6px; margin-right: 9px !important;
+    }
     /* Joueurs présents, en haut du Plateau */
     .krr-presents-plier { cursor: pointer; }
     .krr-presents > .panel-body:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 6px; }

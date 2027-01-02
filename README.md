@@ -20,7 +20,7 @@ Le script s’appelait « Kraland – Rapport épuré » jusqu’à la 1.10.1, p
 ## 🔍 Fonctionnalités
 
 - ⚙️ **Options**  
-  La roue dentée, en haut de la carte de ton personnage, ouvre la liste des fonctions à activer ou désactiver : carte redessinée, barres, joueurs présents, drapeaux, matériel, commerces, rapport… Tout est actif d’office. **Appliquer** enregistre tes choix et rouvre la page ; fermer la fenêtre ne change rien. Une fonction coupée rend l’affichage du site, et ne lit plus les pages dont elle seule avait besoin.
+  La roue dentée, en haut de la carte de ton personnage, ouvre la liste des fonctions à activer ou désactiver : carte redessinée, barres, joueurs présents, drapeaux, matériel, commerces, rapport… Tout est actif d’office. **Appliquer** enregistre tes choix et rouvre la page ; fermer la fenêtre ne change rien. Une fonction coupée rend l’affichage du site (les dédicaces disparaissent aussi du cadre des joueurs présents), et ne lit plus les pages dont elle seule avait besoin.
 
 - 📝 **Texte repliable**  
   Ce que dit ou écrit le personnage passe derrière un bouton **bulle**.
@@ -138,7 +138,7 @@ Le script s’appelait « Kraland – Rapport épuré » jusqu’à la 1.10.1, p
 Kralifting ne change que l’affichage. Il reste volontairement simple et passif :
 
 - **rien n’est supprimé** : tout est replié ou masqué ;
-- **aucune donnée envoyée ailleurs** : les réglages, et le nom et l’avatar de ton personnage, restent dans le `localStorage` du navigateur. La liste de tes dédicaces Paninaar reste dans le stockage de l’extension, commun aux deux sites.
+- **aucune donnée envoyée ailleurs** : les réglages, et le nom et l’avatar de ton personnage, restent dans le `localStorage` du navigateur. Les options de la roue dentée et la liste de tes dédicaces Paninaar restent dans le stockage de l’extension, commun à toutes les adresses de Kraland et à Paninaar.
 
 Il est actif sur tout `kraland.org`, et sur Paninaar, où il ne fait que lire ton album. Les filtres et les icônes d’action n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré.
 
@@ -149,8 +149,8 @@ Pour compléter l’affichage, il lit quelques pages de Kraland sans les ouvrir 
 | Page lue | Quand | Pour |
 | --- | --- | --- |
 | Bâtiments | à l’ouverture des pages Employés et Personnage | retrouver ton nom |
-| Fenêtre « Dormir » | à chaque page « Jouer » | la barre de faim |
-| Matériel | à chaque page « Jouer » | la barre de charge |
+| Fenêtre « Dormir » | à chaque page « Jouer », si l’option « Faim et charge » est active | la barre de faim |
+| Matériel | à chaque page « Jouer », si l’option « Faim et charge » est active | la barre de charge |
 | Fenêtre du bâtiment où tu es | quand son nom est coupé | l’afficher en entier |
 | Citoyens de chaque empire des joueurs présents | une fois par heure au plus et par empire | l’icône de leur poste |
 | Pages du rapport, une à une | quand tu demandes l’export | le fichier JSON |

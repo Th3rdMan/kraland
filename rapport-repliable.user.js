@@ -3,7 +3,7 @@
 // @namespace    https://github.com/Th3rdMan/kraland
 // @author       Th3rD
 // @license      GPL-3.0-or-later
-// @version      1.35.0
+// @version      1.35.1
 // @description  Un coup de neuf pour Kraland : un rapport plus court, des groupes plus lisibles, et une carte de personnage, un matériel et des commerces redessinés.
 // @match        http://www.kraland.org/*
 // @match        https://www.kraland.org/*
@@ -1565,8 +1565,8 @@
 
   // ─── Dédicaces Paninaar ────────────────────────────────────────────────────────────────────────
 
-  // Sur Paninaar, un personnage signe sa carte en lançant une tarte à la crème à son propriétaire. Le script y lit l'album
-  // affiché, sans rien demander ni cliquer, et Kraland montre une petite carte à côté du nom des personnages concernés.
+  // Sur Paninaar, un personnage signe sa carte en lançant une tarte à la crème à son propriétaire. Le script y lit l'album,
+  // sans rien demander au site, et Kraland montre une petite carte à côté du nom des personnages concernés.
   // { nom de la carte: { etat: 'due' ou 'wait', fin: '1 février', limite: date en ms } } ; une carte signée n'y est plus.
   let dedicaces = loadDedicaces();
 
@@ -1588,23 +1588,53 @@
       if (pending) return;
       pending = true;
       setTimeout(read, 300);
-    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label', 'aria-pressed', 'open'] });
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label', 'aria-pressed', 'open', 'hidden'] });
     read();
   }
 
   function readPaninaar() {
     const before = loadDedicaces();
     const after = { ...before };
-    readAlbum(after);
+    readWholeAlbum(after);
     readCard(after);
     if (JSON.stringify(after) !== JSON.stringify(before)) GM_setValue(DEDICACES_KEY, JSON.stringify(after));
+  }
+
+  const albumScreen = () => document.querySelector('[data-ecran="album"]:not([hidden])');
+  const albumView = (album, name) => [...album.querySelectorAll('button[aria-pressed]')].find((b) => squish(b.textContent) === name);
+  const isPressed = (view) => !!view && view.getAttribute('aria-pressed') === 'true';
+
+  // L'album s'ouvre sur « Le livre », qui ne montre que huit cartes. À chaque ouverture, on passe une fois par « Toutes les
+  // cartes », puis on revient au livre, à la même page. Tout se fait d'un coup : rien ne clignote.
+  let albumRead = false;
+
+  function readWholeAlbum(all) {
+    const album = albumScreen();
+    if (!album) albumRead = false;
+    const whole = album && albumView(album, 'Toutes les cartes');
+    if (!whole) return;
+    if (albumRead || !isPressed(albumView(album, 'Le livre')) || document.querySelector('dialog[open]')) {
+      readAlbum(all);
+      return;
+    }
+    albumRead = true;
+    whole.click();
+    try {
+      readAlbum(all);
+    } finally {
+      // Les boutons sont refaits à chaque vue
+      const book = albumView(album, 'Le livre');
+      if (book) book.click();
+      // Le site met le bouton en évidence, comme après un vrai clic
+      if (album.contains(document.activeElement)) document.activeElement.blur();
+    }
   }
 
   // Grille « Toutes les cartes » : les miennes (.mini), signées ou non, et les cases vides. Le classement montre aussi
   // des cartes, mais celles des autres.
   function readAlbum(all) {
-    const album = document.querySelector('[data-ecran="album"]:not([hidden])');
-    if (!album || ![...album.querySelectorAll('button[aria-pressed="true"]')].some((b) => squish(b.textContent) === 'Toutes les cartes')) return;
+    const album = albumScreen();
+    if (!album || !isPressed(albumView(album, 'Toutes les cartes'))) return;
     const unsigned = new Set();
     const others = new Set();
     album.querySelectorAll('.grille > .mini').forEach((card) => {

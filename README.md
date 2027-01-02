@@ -111,7 +111,7 @@ Le script s’appelait « Kraland – Rapport épuré » jusqu’à la 1.10.1, p
 
 - 🃏 **Dédicaces Paninaar** (hors rapport)  
   Sur [Paninaar](https://metord.tech/paninaar/), un personnage signe sa carte en te lançant une tarte à la crème. Une petite carte suit le nom de ceux que tu croises : **dorée** s’il reste une dédicace à demander, **grise avec un sablier** si elle est demandée (date limite dans l’infobulle), rien si ta carte est signée ou si tu ne l’as pas. Elle est aussi dans la fenêtre du personnage, en pastille dans le cadre des joueurs présents, et un clic ouvre ton album.  
-  Pour la mettre à jour, ouvre ton album Paninaar sur **Toutes les cartes**. Une demande déjà en cours n’est connue qu’en ouvrant la fiche de la carte.
+  Pour la mettre à jour, ouvre ton album Paninaar : le script passe un instant par **Toutes les cartes** pour lire la liste, puis revient au livre. Une demande déjà en cours n’est connue qu’en ouvrant la fiche de la carte.
 
 - 🪪 **Fenêtre d’un personnage** (hors rapport)  
   Quand tu cliques sur un personnage, l’en-tête de la fenêtre reprend sa carte du Plateau : avatar, nom, statut, poste, empire et vie, avec le drapeau en fond pour un joueur. Les boutons groupe, profil et kramail sont réunis à droite. Les PV de tes employés, que le site écrit dans leur nom, deviennent une barre. La description s’ouvre en cliquant sur « Description », et le reste quand tu changes d’onglet. Ses couleurs trop proches du fond sont éclaircies (ou foncées en thème clair). Pour un personnage absent du Plateau, il n’y a que ce que dit la fenêtre.
@@ -137,7 +137,7 @@ Kralifting ne change que l’affichage. Il reste volontairement simple et passif
 - **rien n’est supprimé** : tout est replié ou masqué ;
 - **aucune donnée envoyée ailleurs** : les réglages, et le nom et l’avatar de ton personnage, restent dans le `localStorage` du navigateur. La liste de tes dédicaces Paninaar reste dans le stockage de l’extension, commun aux deux sites.
 
-Il est actif sur tout `kraland.org`, et sur Paninaar, où il ne fait que lire l’album affiché. Les filtres et les icônes d’action n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré.
+Il est actif sur tout `kraland.org`, et sur Paninaar, où il ne fait que lire ton album. Les filtres et les icônes d’action n’agissent que sur la page Rapport. Sur la page Combats, l’onglet **Seulement moi** est là aussi et mène au rapport filtré.
 
 ### Ce que le script lit sur le site
 

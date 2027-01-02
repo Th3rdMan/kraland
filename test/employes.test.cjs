@@ -1483,8 +1483,39 @@ const state = (page, id) => page.$eval(`#${id} h4`, (h4) => {
     assert.deepEqual((await draw(album(true, cards).replace(/<dialog.*/, sheet('Koshka', '', 'Demander une dédicace')))).Koshka, due);
     await draw(album(true, cards).replace(/<dialog.*/, sheet('Koshka', waiting, 'Annuler la dédicace')));
 
+    const kept = stored;
+    // Ouvert sur « Le livre » : lu une fois par la grille, puis retour au livre, sans reprendre la main ensuite
+    await p2.evaluate((grid) => {
+      window.vues = [];
+      const empty = JSON.stringify({});
+      window.coffre = empty;
+      document.body.innerHTML = '<section data-ecran="album" hidden></section>';
+      const album = document.querySelector('section');
+      window.vue = (name) => {
+        window.vues.push(name);
+        album.innerHTML = ['Le livre', 'Toutes les cartes'].map((n) => `<button aria-pressed="${n === name}">${n}</button>`).join('') + (name === 'Le livre' ? '<div class="emplacements"></div>' : `<div class="grille">${grid}</div>`);
+        album.querySelectorAll('[aria-pressed]').forEach((b) => b.addEventListener('click', () => { window.vue(b.textContent); album.querySelector('[aria-pressed="true"]').focus(); }));
+      };
+      window.vue('Le livre');
+    }, cards);
+    await p2.waitForTimeout(400);
+    assert.deepEqual(await p2.evaluate(() => [window.vues, window.coffre]), [['Le livre'], '{}']); // album encore caché
+    const shown = async (hidden) => {
+      await p2.evaluate((h) => { const s = document.querySelector('section'); if (s.hidden === h) s.append(document.createElement('i')); s.hidden = h; }, hidden);
+      await p2.waitForTimeout(800);
+      return p2.evaluate(() => [window.vues.splice(0), Object.keys(JSON.parse(window.coffre)).length, document.activeElement === document.body]);
+    };
+    assert.deepEqual(await shown(false), [['Le livre', 'Toutes les cartes', 'Le livre'], 4, true]);
+    assert.deepEqual(await shown(false), [[], 4, true]);
+    // Le joueur va lui-même sur la grille : on l'y laisse. Album quitté puis rouvert : relu
+    await p2.evaluate(() => window.vue('Toutes les cartes'));
+    assert.deepEqual((await shown(false))[0], ['Toutes les cartes']);
+    await p2.evaluate(() => window.vue('Le livre'));
+    await shown(true);
+    assert.deepEqual((await shown(false))[0], ['Toutes les cartes', 'Le livre']);
+
     // Sur Kraland : par le numéro même si le nom a changé, sinon par le nom (personnage recréé)
-    const saved = { ...JSON.parse(stored), 'Stévène': due, Felony: { etat: 'wait', fin: '1 mars', limite: 1000 } };
+    const saved = { ...JSON.parse(kept), 'Stévène': due, Felony: { etat: 'wait', fin: '1 mars', limite: 1000 } };
     const unit = (id, name, pnj = '') => `<tr><td><a class="list-group-item ds_game alert3${id}" href="#"><span class="mention pull-right"><div><img src="/2/world/f5.png"></div></span><img src="/avatars/a.gif" width="32" height="32" class="pull-left">`
       + `<h4 class="list-group-item-heading">${name}${pnj}</h4></a></td></tr>`;
     const rows = [unit(182667, 'Noctis le Sage'), unit(182841, 'Koshka'), unit(181995, 'LoganKomikov', ' <button class="xmini">PNJ</button>'), unit(182435, 'Alice Ravenloft'), unit(199999, 'Stévène'), unit(182731, 'Felony'), unit(282667, 'Mouton')];
